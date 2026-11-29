@@ -292,7 +292,24 @@ function paintTile(ctx: CanvasRenderingContext2D, id: BlockId, random: Random): 
       grain(ctx, random, paint.dark, 40, 1);
       beads(ctx, random, paint);
       break;
+    case 'silverOre':
+      // Silver: bright round beads, like copper's but pale.
+      blotches(ctx, random, paint.light, 5, 0.45);
+      grain(ctx, random, paint.dark, 40, 1);
+      beads(ctx, random, paint);
+      break;
+    case 'ruby':
+    case 'sapphire':
+    case 'emerald':
+      // A gem: two shards of its colour in hard rock.
+      blotches(ctx, random, paint.light, 5, 0.4);
+      for (let i = 0; i < 2; i += 1) {
+        shard(ctx, random, paint);
+      }
+      break;
     case 'ironOre':
+    case 'tinOre':
+    case 'goldOre':
     case 'unstableOre':
     case 'relic':
       // Ore: stone with bright nuggets of the ore's colour.

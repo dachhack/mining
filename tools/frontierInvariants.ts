@@ -562,10 +562,17 @@ export function checkStep(
       say(`camp ${camp.id}'s smelter is level ${camp.smelterLevel}`);
     if (!camp.smelter && camp.smelterLevel !== 0)
       say(`camp ${camp.id} has no smelter but smelter level ${camp.smelterLevel}`);
-    const loads = [camp.smeltIron, camp.smeltCopper, camp.smeltCoal];
+    const ores = [
+      camp.smeltIron,
+      camp.smeltCopper,
+      camp.smeltTin,
+      camp.smeltSilver,
+      camp.smeltGold,
+    ];
+    const loads = [...ores, camp.smeltCoal];
     if (loads.some((n) => n < 0 || !Number.isInteger(n)))
       say(`camp ${camp.id}'s smelter holds ${loads.join(', ')}`);
-    if (camp.smeltIron + camp.smeltCopper > (data?.ore ?? 0) || camp.smeltCoal > (data?.coal ?? 0))
+    if (ores.reduce((a, b) => a + b, 0) > (data?.ore ?? 0) || camp.smeltCoal > (data?.coal ?? 0))
       say(`camp ${camp.id}'s smelter holds more than it has room for: ${loads.join(', ')}`);
   }
 

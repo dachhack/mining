@@ -63,7 +63,17 @@ export type ItemId =
   | 'carrot'
   | 'potato'
   // A miner hired at the market: one more of the crew (owner, after the 0.20.0 build).
-  | 'miner';
+  | 'miner'
+  // More ores, their bars and three gems (owner, after the 0.28.0 build).
+  | 'rawTinOre'
+  | 'rawSilverOre'
+  | 'rawGoldOre'
+  | 'bronzeIngot'
+  | 'silverIngot'
+  | 'goldIngot'
+  | 'ruby'
+  | 'sapphire'
+  | 'emerald';
 
 // Fuel is a gauge, not an item, so it is not here. The torch and the safety
 // lamp are gone with light (design doc v0.2, section 7). Items have no weight:
@@ -80,7 +90,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rawCopperOre: { name: 'Raw copper ore' },
   crystal: { name: 'Crystal' },
   rareOre: { name: 'Rare ore' },
-  relic: { name: 'Relic' },
+  // The family's heirlooms (owner, after the 0.28.0 build): the id is still 'relic'.
+  relic: { name: 'Heirlooms' },
   keystone: { name: 'Keystone' },
   support: { name: 'Support' },
   // Camp-made items (design doc 7.2).
@@ -125,4 +136,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   miner: { name: 'Miners' },
   appleSapling: { name: 'Apple saplings' },
   copperLantern: { name: 'Copper lantern' },
+  rawTinOre: { name: 'Raw tin ore' },
+  rawSilverOre: { name: 'Raw silver ore' },
+  rawGoldOre: { name: 'Raw gold ore' },
+  bronzeIngot: { name: 'Bronze ingot' },
+  silverIngot: { name: 'Silver ingot' },
+  goldIngot: { name: 'Gold ingot' },
+  ruby: { name: 'Rubies' },
+  sapphire: { name: 'Sapphires' },
+  emerald: { name: 'Emeralds' },
 };

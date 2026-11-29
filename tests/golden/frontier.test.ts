@@ -49,7 +49,7 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
     });
   }
 
-  it('between them, they place camps, upgrade one, build a smelter, load it to smelt, make a pickaxe, make or buy the drills, mine with them, hang a lantern, reach level 4, catch animals, take plants, mine clay, sell and buy at the market, plant saplings, make hay, keep a pen that breeds, take and deliver contracts, place a deep camp, buy an axe, build a saw house and fell trees for more wood, grow maples, tap their sap and boil it into syrup at a sugar shack, saw lumber, deliver a surface contract, pick mushrooms, fill a square with dirt, sow seeds and harvest the crops, hire miners and dig a 3 x 3 with them, build a work camp and hire a worker, see rain fill a pit, hit water and pump it out, set off gas and put out its fires, let a fire burn, meet a dragon and drive one off, build defenses, be raided and turn raiders away, finish a run, and go short of upkeep, so a shift has fewer taps', () => {
+  it('between them, they place camps, upgrade one, build a smelter, load it to smelt, load tin for bronze, make a pickaxe, make or buy the drills, mine with them, hang a lantern, reach level 4, catch animals, take plants, mine clay, sell and buy at the market, plant saplings, make hay, keep a pen that breeds, take and deliver contracts, place a deep camp, buy an axe, build a saw house and fell trees for more wood, grow maples, tap their sap and boil it into syrup at a sugar shack, saw lumber, deliver a surface contract, pick mushrooms, fill a square with dirt, sow seeds and harvest the crops, hire miners and dig a 3 x 3 with them, build a work camp and hire a worker, see rain fill a pit, hit water and pump it out, set off gas and put out its fires, let a fire burn, meet a dragon and drive one off, build defenses, be raided and turn raiders away, finish a run, and go short of upkeep, so a shift has fewer taps', () => {
     const seen = new Set<string>();
     const fireCount = (x: FrontierState): number => x.hazards.fires.filter((f) => f).length;
     for (const name of files) {
@@ -86,6 +86,7 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         if (verb !== 'tap') {
           seen.add(verb);
           if (step === 'make iron-pickaxe') seen.add('pickaxe');
+          if (/^loadSmelter \d+ rawTinOre$/.test(step)) seen.add('loadTin');
           if (step === 'make iron-drill' || step === 'buy drill 1') seen.add('drill');
           if (step === 'buy steelDrill 1') seen.add('steelDrill');
           if (verb === 'plant') seen.add('planting');
@@ -152,6 +153,8 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         'takeContract',
         'buildSmelter',
         'loadSmelter',
+        // Tin loaded to smelt bronze (owner, after the 0.28.0 build).
+        'loadTin',
         'hay',
         'buy',
         'catch',

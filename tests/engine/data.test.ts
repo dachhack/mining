@@ -437,6 +437,13 @@ describe('M2 data (decision note 0014)', () => {
       relic: 2,
       keystone: 2,
       sealed: 2,
+      // More ores (2) and three gems (3, as crystal), in the new game.
+      tinOre: 2,
+      silverOre: 2,
+      goldOre: 2,
+      ruby: 3,
+      sapphire: 3,
+      emerald: 3,
     });
   });
 

@@ -11,13 +11,17 @@
 // got.)
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { BLOCKS } from '../../src/data';
 import {
+  FRONTIER_HEIRLOOMS,
   FRONTIER_LANTERN,
   FRONTIER_PICKAXE,
   FRONTIER_SHIFT,
   FRONTIER_SMELTER,
+  FRONTIER_TREASURE,
 } from '../../src/data/frontier';
-import { campRadius, createFrontier, previewTap, saveFrontier } from '../../src/engine';
+import { campRadius, createFrontier, depthAt, previewTap, saveFrontier } from '../../src/engine';
+import { setBlock } from '../../src/engine/state';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -197,4 +201,76 @@ test('an iron pickaxe doubles a mining tap; a copper lantern hung at a camp wide
     'data-taps',
     String(FRONTIER_SHIFT.taps - 4),
   );
+});
+
+test('tin and copper loaded together smelt into bronze overnight (owner, after the 0.28.0 build)', async ({
+  page,
+}) => {
+  const base = levelTwoWorld({ rawTinOre: 3, rawCopperOre: 3, coal: 5, wood: 9, apple: 9 }, true);
+  const state: FrontierState = {
+    ...base,
+    camps: base.camps.map((c) => ({ ...c, smelterLevel: 1 })),
+  };
+  const canvas = await openGame(page, state);
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  await tapSquare(page, canvas, camp.x, camp.y);
+  const smelter = page.getByTestId('lab2-camp-smelter');
+  // "Load tin" shows because tin is held; silver and gold are not held, so their buttons are not there.
+  await expect(page.getByTestId('lab2-smelter-load-rawSilverOre')).toHaveCount(0);
+  await expect(page.getByTestId('lab2-smelter-load-rawGoldOre')).toHaveCount(0);
+  await page.getByTestId('lab2-smelter-load-rawTinOre').click();
+  await expect(smelter).toHaveAttribute('data-tin', '3');
+  await page.getByTestId('lab2-smelter-load-rawCopperOre').click();
+  await expect(smelter).toHaveAttribute('data-copper', '3');
+  await expect(smelter).toContainText('ore 6/20 (3 copper, 3 tin)');
+  await page.getByTestId('lab2-camp-close').click();
+  await page.getByTestId('lab2-end-shift').click();
+  const night = page.getByTestId('lab2-night');
+  await expect(page.getByTestId('lab2-night-summary')).toContainText(
+    'The smelters 🔥 made 6 bronze ingot',
+  );
+  await night.click();
+  await expect.poll(() => count(page, 'bronzeIngot')).toBe(6);
+});
+
+test('an heirloom dug up is named, and the contracts card lists it (owner, after the 0.28.0 build)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const state: FrontierState = { ...start, inventory: new Map([['steelDrill', 1]]) };
+  // A bare square in the ring: its top block is made an heirloom.
+  let square: { x: number; y: number } | null = null;
+  for (let dx = 2; dx < campRadius(1) && square === null; dx += 1) {
+    for (const [x, y] of [
+      [camp.x + dx, camp.y],
+      [camp.x - dx, camp.y],
+      [camp.x, camp.y + dx],
+      [camp.x, camp.y - dx],
+    ] as const) {
+      if (previewTap(state, x, y).kind === 'mined') {
+        square = { x, y };
+        break;
+      }
+    }
+  }
+  if (square === null) throw new Error('no bare square to mine near the camp');
+  setBlock(
+    state.cube,
+    { x: square.x, y: square.y, z: depthAt(state.cube, square.x, square.y) },
+    BLOCKS.relic.code,
+  );
+  const canvas = await openGame(page, state);
+  await tapSquare(page, canvas, square.x, square.y);
+  await expect(page.getByTestId('lab-hint')).toContainText(
+    `You found ${FRONTIER_HEIRLOOMS[0] ?? ''} 🏺: heirloom 1 of ${FRONTIER_TREASURE.relics}.`,
+  );
+  await page.getByTestId('lab2-goals').click();
+  const head = page.getByTestId('lab2-heirlooms-head');
+  await expect(head).toHaveAttribute('data-heirlooms', '1');
+  await expect(head).toHaveAttribute('data-keystones', '0');
+  const rows = page.getByTestId('lab2-heirlooms').locator('p');
+  await expect(rows).toHaveCount(FRONTIER_TREASURE.relics);
+  await expect(rows.first()).toContainText(FRONTIER_HEIRLOOMS[0] ?? '');
+  await expect(rows.nth(1)).toContainText('Still in the deep');
 });

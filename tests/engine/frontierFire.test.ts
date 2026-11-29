@@ -3,6 +3,7 @@
 // blocks and starts fires on combustable squares. You need to put out each
 // fire with a click."
 import { describe, expect, it } from 'vitest';
+import { BLOCKS } from '../../src/data';
 import type { Vec3 } from '../../src/data';
 import { FRONTIER_GAS, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { frontierAct, previewTap } from '../../src/engine';
@@ -12,7 +13,7 @@ import { GRASS, NO_FEATURE, TREE } from '../../src/engine/frontier/state';
 import type { Feature } from '../../src/engine/frontier/state';
 import { depthAt } from '../../src/engine/heightmap';
 import { createRng, nextFloat } from '../../src/engine/rng';
-import { gasAt } from '../../src/engine/state';
+import { blockAt, gasAt, setBlock } from '../../src/engine/state';
 import { buildState } from './helpers';
 import { MID, SIDE, world } from './frontierHelpers';
 
@@ -95,6 +96,18 @@ describe('gas (hazards plan, section 3)', () => {
         expect(Math.abs(d - depthAt(out.state.cube, x, y + 1))).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('a blast never takes an heirloom or a keystone (owner, after the 0.28.0 build)', () => {
+    const w = gasWorld(true);
+    // An heirloom is the top block of the square east of the pocket, a keystone of the one west.
+    setBlock(w.cube, { x: PX + 1, y: PY, z: 3 }, BLOCKS.relic.code);
+    setBlock(w.cube, { x: PX - 1, y: PY, z: 3 }, BLOCKS.keystone.code);
+    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    expect(out.tap?.gas).toBe('exploded');
+    expect(out.tap?.blown.length).toBe(6);
+    expect(blockAt(out.state.cube, { x: PX + 1, y: PY, z: 3 })).toBe(BLOCKS.relic.code);
+    expect(blockAt(out.state.cube, { x: PX - 1, y: PY, z: 3 })).toBe(BLOCKS.keystone.code);
   });
 
   it('sometimes vents instead, harmlessly', () => {

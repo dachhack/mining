@@ -55,9 +55,22 @@ export function itemInfo(item: string): string | null {
     case 'rareOre':
       return 'Treasure: worth most to a tier-3 contract.';
     case 'relic':
-      return 'An heirloom of your family, buried in the deep when the floods took the valley. Worth most to a tier-3 contract.';
+      return 'An heirloom of your family, buried in the deep when the floods took the valley. It is not for sale: bringing it up is its own reward.';
     case 'keystone':
-      return 'A keystone of the old hall, buried deepest of all. Worth most to a tier-3 contract.';
+      return 'A keystone of the old hall, buried deepest of all. It is not for sale: bringing it up is its own reward.';
+    case 'rawTinOre':
+      return 'Load it in a smelter with copper ore and coal: together they smelt into bronze.';
+    case 'rawSilverOre':
+    case 'rawGoldOre':
+      return 'Smelt it with coal at a smelter: 2 ore make 2 ingots. The steel drill mines it.';
+    case 'bronzeIngot':
+    case 'silverIngot':
+    case 'goldIngot':
+      return 'Sells well, and contracts ask for it.';
+    case 'ruby':
+    case 'sapphire':
+    case 'emerald':
+      return 'A gem from the deep: sells well, and the richest contracts ask for it.';
     case 'sapling':
       return `Plant it with 🌱 on bare dirt: a tree in ${FRONTIER_SAPLINGS.saplingGrowShifts} shifts.`;
     case 'mapleSapling':
@@ -95,9 +108,9 @@ export function itemInfo(item: string): string | null {
     case FRONTIER_DRAGON.sword:
       return 'Tap a dragon with it to drive it off. You keep the sword.';
     case FRONTIER_DRILL.item:
-      return 'Mines iron and copper ore on any camp’s ground, while you have one.';
+      return 'Mines iron, copper and tin ore on any camp’s ground, while you have one.';
     case FRONTIER_STEEL_DRILL.item:
-      return 'Mines iron, copper, crystal, rare ore, relics and keystones, while you have one.';
+      return 'Mines every ore, crystal, gems, heirlooms and keystones, while you have one.';
     case FRONTIER_AXE.item:
       return `A felled tree gives ${FRONTIER_AXE.woodPerTree} wood, not ${FRONTIER_SURFACE.woodPerTree}, while you have one.`;
     case FRONTIER_PICKAXE.item:

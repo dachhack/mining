@@ -64,6 +64,13 @@ export const BLOCK_CHARS: Record<string, BlockId> = {
   R: 'rubble',
   S: 'sealed',
   C: 'clay',
+  // More ores and three gems (the new game).
+  n: 'tinOre',
+  s: 'silverOre',
+  g: 'goldOre',
+  y: 'ruby',
+  p: 'sapphire',
+  e: 'emerald',
 };
 
 /** The character that stands for each kind of surface cell in `surface` rows. */

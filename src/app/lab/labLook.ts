@@ -133,6 +133,51 @@ export const BLOCK_PAINT: Record<BlockId, BlockPaint> = {
     accent: '#8a7a50',
     accentLight: '#ffffff',
   },
+  // More ores and three gems (owner, after the 0.28.0 build). Tin is pale
+  // and dull in grey stone; silver bright beads; gold yellow nuggets in dark
+  // rock; each gem its own colour in hard rock.
+  tinOre: {
+    base: '#8a8580',
+    dark: '#6b6762',
+    light: '#a29d97',
+    accent: '#c9d2d4',
+    accentLight: '#f2f6f6',
+  },
+  silverOre: {
+    base: '#5f6770',
+    dark: '#474e56',
+    light: '#77808a',
+    accent: '#dfe5ea',
+    accentLight: '#8fa0b0',
+  },
+  goldOre: {
+    base: '#5f6770',
+    dark: '#474e56',
+    light: '#77808a',
+    accent: '#e8b923',
+    accentLight: '#fff0a0',
+  },
+  ruby: {
+    base: '#5f6770',
+    dark: '#474e56',
+    light: '#77808a',
+    accent: '#d6243f',
+    accentLight: '#ffc2cc',
+  },
+  sapphire: {
+    base: '#5f6770',
+    dark: '#474e56',
+    light: '#77808a',
+    accent: '#2b5fe0',
+    accentLight: '#c7d8ff',
+  },
+  emerald: {
+    base: '#5f6770',
+    dark: '#474e56',
+    light: '#77808a',
+    accent: '#1fa85a',
+    accentLight: '#c4f5d6',
+  },
   bedrock: {
     base: '#141414',
     dark: '#070707',

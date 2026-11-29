@@ -374,8 +374,17 @@ export const FRONTIER_SMELTER = {
   /** What each raw ore smelts into, in the order a night smelts them. */
   smelts: [
     { ore: 'rawIronOre', ingot: 'ironIngot' },
+    // Bronze (owner, after the 0.28.0 build: "Tin plus copper smelts into
+    // bronze ingots"): a batch is half tin ore, half copper ore, both loaded
+    // in the same smelter. It comes before copper, so copper loaded beside
+    // tin goes to bronze first. Tin alone smelts into nothing.
+    { ore: 'rawTinOre', with: 'rawCopperOre', ingot: 'bronzeIngot' },
     { ore: 'rawCopperOre', ingot: 'copperIngot' },
-  ] as { ore: ItemId; ingot: ItemId }[],
+    { ore: 'rawSilverOre', ingot: 'silverIngot' },
+    { ore: 'rawGoldOre', ingot: 'goldIngot' },
+  ] as { ore: ItemId; with?: ItemId; ingot: ItemId }[],
+  /** Every raw ore a smelter can be loaded with, in the order its panel lists them. */
+  ores: ['rawIronOre', 'rawCopperOre', 'rawTinOre', 'rawSilverOre', 'rawGoldOre'] as ItemId[],
   /** The kit that takes a smelter to level 2, then to level 3: bought at the market, used from the camp's panel for 1 tap. */
   kits: ['smelterKit2', 'smelterKit3'] as ItemId[],
 };
@@ -512,6 +521,8 @@ export const FRONTIER_PEN = {
 export const FRONTIER_PICKAXE = {
   item: 'ironPickaxe' as ItemId,
   yieldTimes: 2,
+  /** Never doubled: there is one of each heirloom and keystone (owner, after the 0.28.0 build). */
+  single: ['relic', 'keystone'] as ItemId[],
 };
 
 /**
@@ -649,7 +660,8 @@ export interface FrontierTool {
  */
 export const FRONTIER_DRILL: FrontierTool = {
   item: 'drill',
-  mines: ['ironOre', 'copperOre'],
+  // Tin too: it lies with iron and copper (owner, after the 0.28.0 build; asked, split by depth).
+  mines: ['ironOre', 'copperOre', 'tinOre'],
 };
 
 /**
@@ -658,7 +670,21 @@ export const FRONTIER_DRILL: FrontierTool = {
  */
 export const FRONTIER_STEEL_DRILL: FrontierTool = {
   item: 'steelDrill',
-  mines: ['ironOre', 'copperOre', 'crystal', 'unstableOre', 'relic', 'keystone'],
+  mines: [
+    'ironOre',
+    'copperOre',
+    'tinOre',
+    'crystal',
+    'unstableOre',
+    'relic',
+    'keystone',
+    // The deeper ores and the gems (owner, after the 0.28.0 build).
+    'silverOre',
+    'goldOre',
+    'ruby',
+    'sapphire',
+    'emerald',
+  ],
 };
 
 /**
@@ -739,7 +765,18 @@ export const FRONTIER_MARKET = {
     { item: 'copperIngot', count: 1, coins: 5 },
     { item: 'crystal', count: 1, coins: 20 },
     { item: 'rareOre', count: 1, coins: 15 },
-    { item: 'relic', count: 1, coins: 40 },
+    // Heirlooms and keystones are not sold: they are the family's (owner,
+    // after the 0.28.0 build: "no contracts for those, they are just game goals").
+    // More ores, their bars and three gems (owner, after the 0.28.0 build).
+    { item: 'rawTinOre', count: 1, coins: 2 },
+    { item: 'bronzeIngot', count: 1, coins: 6 },
+    { item: 'rawSilverOre', count: 1, coins: 6 },
+    { item: 'silverIngot', count: 1, coins: 14 },
+    { item: 'rawGoldOre', count: 1, coins: 10 },
+    { item: 'goldIngot', count: 1, coins: 22 },
+    { item: 'ruby', count: 1, coins: 30 },
+    { item: 'sapphire', count: 1, coins: 35 },
+    { item: 'emerald', count: 1, coins: 40 },
     // Maple sap and the syrup boiled from it (owner, after the 0.17.0 build).
     { item: 'sap', count: 2, coins: 1 },
     { item: 'syrup', count: 1, coins: 8 },
@@ -887,6 +924,23 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     name: 'Raw copper',
     asks: [{ item: 'rawCopperOre', count: 20 }],
     pays: 80,
+  },
+  // Tin, and the bronze smelted from it and copper (owner, after the 0.28.0 build).
+  {
+    id: 't1-tin',
+    tier: 1,
+    stage: 2,
+    name: 'Raw tin',
+    asks: [{ item: 'rawTinOre', count: 20 }],
+    pays: 80,
+  },
+  {
+    id: 't1-bronze',
+    tier: 1,
+    stage: 4,
+    name: 'Bronze for bells',
+    asks: [{ item: 'bronzeIngot', count: 10 }],
+    pays: 140,
   },
   {
     id: 't1-iron-ingots',
@@ -1101,6 +1155,14 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     pays: 450,
   },
   {
+    id: 't2-bronze',
+    tier: 2,
+    stage: 4,
+    name: 'Bronze for a foundry',
+    asks: [{ item: 'bronzeIngot', count: 40 }],
+    pays: 440,
+  },
+  {
     id: 't2-road',
     tier: 2,
     stage: 4,
@@ -1182,13 +1244,77 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     asks: [{ item: 'rareOre', count: 15 }],
     pays: 900,
   },
+  // No contract asks for an heirloom or a keystone: they are the family's,
+  // and the run's goals (owner, after the 0.28.0 build). Until then three did.
+  // Silver, gold and the gems (owner, after the 0.28.0 build): the steel drill mines them.
   {
-    id: 't3-relics',
-    stage: 5,
+    id: 't3-silver-ore',
     tier: 3,
-    name: 'Relics',
-    asks: [{ item: 'relic', count: 3 }],
-    pays: 800,
+    stage: 5,
+    name: 'Raw silver',
+    asks: [{ item: 'rawSilverOre', count: 30 }],
+    pays: 500,
+  },
+  {
+    id: 't3-silver',
+    tier: 3,
+    stage: 5,
+    name: 'Silver for a mint',
+    asks: [{ item: 'silverIngot', count: 20 }],
+    pays: 650,
+  },
+  {
+    id: 't3-gold-ore',
+    tier: 3,
+    stage: 5,
+    name: 'Raw gold',
+    asks: [{ item: 'rawGoldOre', count: 20 }],
+    pays: 520,
+  },
+  {
+    id: 't3-gold',
+    tier: 3,
+    stage: 5,
+    name: 'Gold for a crown',
+    asks: [{ item: 'goldIngot', count: 12 }],
+    pays: 650,
+  },
+  {
+    id: 't3-rubies',
+    tier: 3,
+    stage: 5,
+    name: 'Rubies',
+    asks: [{ item: 'ruby', count: 8 }],
+    pays: 550,
+  },
+  {
+    id: 't3-sapphires',
+    tier: 3,
+    stage: 5,
+    name: 'Sapphires',
+    asks: [{ item: 'sapphire', count: 8 }],
+    pays: 600,
+  },
+  {
+    id: 't3-emeralds',
+    tier: 3,
+    stage: 5,
+    name: 'Emeralds',
+    asks: [{ item: 'emerald', count: 6 }],
+    pays: 600,
+  },
+  {
+    id: 't3-jeweller',
+    tier: 3,
+    stage: 5,
+    name: 'A jeweller’s order',
+    asks: [
+      { item: 'goldIngot', count: 6 },
+      { item: 'ruby', count: 3 },
+      { item: 'sapphire', count: 3 },
+      { item: 'emerald', count: 3 },
+    ],
+    pays: 1200,
   },
   {
     id: 't3-collection',
@@ -1197,17 +1323,9 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     name: 'A collector’s order',
     asks: [
       { item: 'crystal', count: 20 },
-      { item: 'relic', count: 2 },
+      { item: 'silverIngot', count: 10 },
     ],
     pays: 1500,
-  },
-  {
-    id: 't3-keystone',
-    tier: 3,
-    stage: 5,
-    name: 'The keystone',
-    asks: [{ item: 'keystone', count: 1 }],
-    pays: 2000,
   },
 ];
 
@@ -1399,6 +1517,8 @@ export const FRONTIER_GAS = {
   explodeChance: 0.5,
   blastRadius: 1,
   fireRadius: 3,
+  /** Blocks a blast never takes: the family's heirlooms and the keystones (owner, after the 0.28.0 build). */
+  spares: ['relic', 'keystone'] as BlockId[],
 };
 
 /**
@@ -1503,6 +1623,9 @@ export const FRONTIER_RAID = {
   /** What they never take: coins (question 190) and tools. */
   neverStolen: [
     'coin',
+    // The family's own (owner, after the 0.28.0 build).
+    'relic',
+    'keystone',
     'pump',
     'sword',
     'drill',
@@ -1532,6 +1655,47 @@ export const FRONTIER_TREASURE = {
   keystones: 2,
   keystoneFromDepth: 20,
 };
+
+/**
+ * The family's heirlooms (owner, after the 0.28.0 build; asked, the relics
+ * renamed): the names of the FRONTIER_TREASURE.relics heirlooms, in the
+ * order they are brought up. The item is still 'relic'.
+ */
+export const FRONTIER_HEIRLOOMS: string[] = [
+  'Grandfather’s pocket watch',
+  'The family seal',
+  'Grandmother’s wedding ring',
+  'The hall’s silver bell',
+  'The founder’s pick',
+  'The family ledger',
+  'A locket with two portraits',
+  'The old hall’s door key',
+];
+
+/**
+ * More ores and three gems (owner, after the 0.28.0 build: "Let's do the ores
+ * and three gems"). The old game's generation places none of them; each
+ * frontier world gets, for each entry, `veins` veins of `block`, each
+ * `minSize` to `maxSize` cells grown through plain rock between depth
+ * `fromDepth` and `toDepth`, placed with a generator of their own drawn from
+ * the seed (as FRONTIER_COAL's seams are). Tin lies with iron and copper;
+ * silver and gold deeper; the gems are single cells in the deep.
+ */
+export const FRONTIER_ORES: {
+  block: BlockId;
+  veins: number;
+  minSize: number;
+  maxSize: number;
+  fromDepth: number;
+  toDepth: number;
+}[] = [
+  { block: 'tinOre', veins: 30, minSize: 4, maxSize: 8, fromDepth: 4, toDepth: 11 },
+  { block: 'silverOre', veins: 20, minSize: 3, maxSize: 6, fromDepth: 12, toDepth: 24 },
+  { block: 'goldOre', veins: 14, minSize: 2, maxSize: 5, fromDepth: 16, toDepth: 31 },
+  { block: 'ruby', veins: 14, minSize: 1, maxSize: 1, fromDepth: 14, toDepth: 31 },
+  { block: 'sapphire', veins: 12, minSize: 1, maxSize: 1, fromDepth: 18, toDepth: 31 },
+  { block: 'emerald', veins: 10, minSize: 1, maxSize: 1, fromDepth: 22, toDepth: 31 },
+];
 
 /**
  * More coal (owner, after the 0.16.0 build: "We need to add more coal. It
@@ -1593,14 +1757,20 @@ export const FRONTIER_FEATS: FrontierFeat[] = [
   {
     id: 'first-relic',
     name: 'What was ours',
-    how: 'Bring up one of the family’s relics.',
+    how: 'Bring up one of the family’s heirlooms.',
     glory: 20,
   },
   { id: 'keystone', name: 'The keystone', how: 'Bring up a keystone of the old hall.', glory: 40 },
   {
+    id: 'both-keystones',
+    name: 'The hall’s two keystones',
+    how: `Bring up both keystones of the old hall.`,
+    glory: 40,
+  },
+  {
     id: 'all-relics',
     name: 'Everything we left',
-    how: `Hold all ${FRONTIER_TREASURE.relics} relics at once.`,
+    how: `Bring up all ${FRONTIER_TREASURE.relics} of the family’s heirlooms.`,
     glory: 60,
   },
   {

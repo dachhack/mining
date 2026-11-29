@@ -10,6 +10,7 @@ import {
   FRONTIER_SHIFT,
   FRONTIER_SURFACE,
   FRONTIER_COAL,
+  FRONTIER_ORES,
   FRONTIER_START_REACH,
   FRONTIER_TREASURE,
 } from '../../data/frontier';
@@ -68,23 +69,29 @@ function frontierCube(seed: number): GameState {
   }
   placeTreasure(cube, seed);
   placeCoal(cube, seed);
+  placeOres(cube, seed);
   return cube;
 }
 
 /** The extra coal's own generator is seeded from the world's seed mixed with this. */
 const COAL_SEED_MIX = 0x3c0a1f17;
+/** So is the generator of the ores and gems of FRONTIER_ORES. */
+const ORES_SEED_MIX = 0x51e7a2b9;
 
 /**
- * Grow FRONTIER_COAL's extra seams of coal in `cube`: each from a cell of
- * plain rock (dirt, stone or hard rock) between its depths, holding no water,
- * lava or gas, spreading through face neighbours of the same kind until it
- * has its size (or can spread no further). Drawn from the seed.
+ * Grow `veins` veins of block `code` in `cube`: each from a cell of plain
+ * rock (dirt, stone or hard rock) between its depths, holding no water, lava
+ * or gas, spreading through face neighbours of the same kind until it has
+ * its size (or can spread no further). Drawn from `rng`.
  */
-function placeCoal(cube: GameState, seed: number): void {
-  const rng = createRng((seed ^ COAL_SEED_MIX) >>> 0);
+function growVeins(
+  cube: GameState,
+  rng: RngState,
+  code: number,
+  veins: { veins: number; minSize: number; maxSize: number; fromDepth: number; toDepth: number },
+): void {
   const plain = new Set((['stone', 'hardRock', 'dirt'] as BlockId[]).map((id) => BLOCKS[id].code));
-  const coal = BLOCKS.coalSeam.code;
-  const { extraSeams, minSize, maxSize, fromDepth, toDepth } = FRONTIER_COAL;
+  const { minSize, maxSize, fromDepth, toDepth } = veins;
   const fits = (pos: { x: number; y: number; z: number }): boolean =>
     pos.x >= 0 &&
     pos.y >= 0 &&
@@ -105,7 +112,7 @@ function placeCoal(cube: GameState, seed: number): void {
     [0, 0, 1],
     [0, 0, -1],
   ] as const;
-  for (let seam = 0; seam < extraSeams; seam += 1) {
+  for (let vein = 0; vein < veins.veins; vein += 1) {
     const size = minSize + Math.floor(nextFloat(rng) * (maxSize - minSize + 1));
     let start: { x: number; y: number; z: number } | null = null;
     for (let tries = 0; tries < 200 && start === null; tries += 1) {
@@ -118,16 +125,33 @@ function placeCoal(cube: GameState, seed: number): void {
     }
     if (start === null) continue;
     const cells = [start];
-    setBlock(cube, start, coal);
+    setBlock(cube, start, code);
     for (let tries = 0; cells.length < size && tries < size * 20; tries += 1) {
       const from = cells[Math.floor(nextFloat(rng) * cells.length)] ?? start;
       const [dx, dy, dz] = steps[Math.floor(nextFloat(rng) * steps.length)] ?? [1, 0, 0];
       const pos = { x: from.x + dx, y: from.y + dy, z: from.z + dz };
       if (!fits(pos)) continue;
-      setBlock(cube, pos, coal);
+      setBlock(cube, pos, code);
       cells.push(pos);
     }
   }
+}
+
+/** Put FRONTIER_ORES' ores and gems into `cube` (owner, after the 0.28.0 build), drawn from the seed. */
+function placeOres(cube: GameState, seed: number): void {
+  const rng = createRng((seed ^ ORES_SEED_MIX) >>> 0);
+  for (const ore of FRONTIER_ORES) growVeins(cube, rng, BLOCKS[ore.block].code, ore);
+}
+
+/**
+ * Grow FRONTIER_COAL's extra seams of coal in `cube`: each from a cell of
+ * plain rock (dirt, stone or hard rock) between its depths, holding no water,
+ * lava or gas, spreading through face neighbours of the same kind until it
+ * has its size (or can spread no further). Drawn from the seed.
+ */
+function placeCoal(cube: GameState, seed: number): void {
+  const rng = createRng((seed ^ COAL_SEED_MIX) >>> 0);
+  growVeins(cube, rng, BLOCKS.coalSeam.code, { ...FRONTIER_COAL, veins: FRONTIER_COAL.extraSeams });
 }
 
 /**
@@ -422,6 +446,9 @@ export function createFrontier(seed: number): FrontierState {
       smelterLevel: 0,
       smeltIron: 0,
       smeltCopper: 0,
+      smeltTin: 0,
+      smeltSilver: 0,
+      smeltGold: 0,
       smeltCoal: 0,
       deep: false,
       defense: 0,

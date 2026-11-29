@@ -25,14 +25,14 @@ v0.2 is in the git history, as v0.1 is.
 The owner, after the 0.26.0 build: "Let's go with old hold. On your grandpa's death bed he relates the story of lost treasures and beseeches you to reclaim the lost glory of the family."
 
 - **The story** (the owner's own words, after the first draft): when the player's grandfather was young the family lived in the valley past the last town, and found many treasures and valuable ores in its fertile soil. Then floods washed the valley away and buried everything in soil and rock; the family ran with what they could carry, and left the family's relics and the keystones of the old hall in the deep. On his last night the grandfather asks the player to go back, light the camps again, dig until they find what is theirs, and bring back the family's name. The player has one camp, a rusty shovel, and the run's 100 shifts before winter closes the pass.
-- **What it explains:** everything is buried because the floods buried it (and rain and water are still hazards: sections 4.4, 4.5); relics and keystones are the family's own (section 8, stage 5); the run's length is the season. Dragons and marauders are the valley's dangers now, not what drove the family out.
+- **What it explains:** everything is buried because the floods buried it (and rain and water are still hazards: sections 4.4, 4.5); the heirlooms and keystones are the family's own (never sold, never asked for by a contract: section 3.5); the run's length is the season. Dragons and marauders are the valley's dangers now, not what drove the family out.
 - **On screen** (`src/app/lab/story.ts`): a brand-new run opens with the story, four short pages over the whole screen: a tap turns the page, the last tap starts the run, Skip ends it. It is told on the first launch and after New run, not when a saved run is carried on. The relic's and the keystone's info lines name them as the family's. The story changes no rule.
 
 ## 0a. Accomplishments and family glory [Decided; the list and numbers Default]
 
 The owner, after the 0.26.0 build: "We also need a accomplishment system." Asked, the owner chose **per run**, each worth **family glory**.
 
-- **The list** (`FRONTIER_FEATS`, 22 of them): a second camp (5 glory); a camp at level 2, 3, 4 (5, 10, 20); a smelter (5); 1, 5, 15 contracts delivered (5, 10, 20); a square dug 10 or 20 deep (10, 25); a deep camp (15); a worker hired (10); 4 miners (15); a dragon driven off (15); marauders turned away (10); a fortress (20); 500 or 2,000 coins held (10, 30); a relic brought up (20); a keystone brought up (40); all 8 relics held at once (60); the run seen through to its last shift (20). 380 glory in all.
+- **The list** (`FRONTIER_FEATS`, 23 of them): a second camp (5 glory); a camp at level 2, 3, 4 (5, 10, 20); a smelter (5); 1, 5, 15 contracts delivered (5, 10, 20); a square dug 10 or 20 deep (10, 25); a deep camp (15); a worker hired (10); 4 miners (15); a dragon driven off (15); marauders turned away (10); a fortress (20); 500 or 2,000 coins held (10, 30); an heirloom brought up (20); a keystone brought up (40); both keystones (40); all 8 heirlooms brought up (60); the run seen through to its last shift (20). 420 glory in all.
 - **Earning:** each is earned once a run, by the action that does it; the run's state keeps them (`feats`; the engine's feats.ts), so they are saved with the run and a new run starts with none.
 - **Glory and standing:** a run's glory is the sum of its accomplishments'. The family's standing follows it (`FRONTIER_STANDINGS`): Forgotten (0), Remembered (30), Respected (90), Renowned (170), Restored (260).
 - **On screen:** a gold toast over the map when one is earned (a tap, or 4.5 s, sends it away); the contracts card lists them all, earned or not, with the run's glory and standing; the end-of-run banner gives the glory and standing with the coins. The best glory of any run is kept on the phone and shown in the card.
@@ -97,13 +97,13 @@ The level rule, the cube, determinism and meta-progression rows are unchanged fr
 
 ### 3.3 Depth bands [Default]
 
-The cube keeps its bands; they shape where things lie. Ore, crystal and the contract's relics lie deep, behind the higher camp levels.
+The cube keeps its bands; they shape where things lie. Ore, crystal, gems and the family's heirlooms lie deep, behind the higher camp levels.
 
 | Band | Layers | Materials |
 |---|---|---|
 | Upper | 0–3 | Dirt, stone, coal (none in layer 0), clay (layers 1–3) |
 | Middle | 4–11 | Stone and hard rock, iron, copper |
-| Deep | 12–31 | Hard rock, crystal, rare ore, relics |
+| Deep | 12–31 | Hard rock, crystal, rare ore, silver, gold, rubies, sapphires, emeralds, heirlooms, keystones |
 
 The old bands' hazards (water and gas pockets, lava, unstable ore) are not in play for now (section 10).
 
@@ -128,8 +128,26 @@ The old bands' hazards (water and gas pockets, lava, unstable ore) are not in pl
 | Iron / copper ore | Raw iron / raw copper | any camp, with an iron drill (or a steel drill) |
 | Crystal | Crystal | any camp, with a steel drill |
 | Unstable ore | Rare ore | any camp, with a steel drill |
-| Relic / keystone | Contract item | any camp, with a steel drill |
+| Tin ore | Raw tin | any camp, with an iron drill (or a steel drill) |
+| Silver / gold ore | Raw silver / raw gold | any camp, with a steel drill |
+| Ruby / sapphire / emerald | The gem | any camp, with a steel drill |
+| Heirloom (`relic`) / keystone | The family's own: a goal, never sold | any camp, with a steel drill |
 | Sealed rock, bedrock | — | never |
+
+**More ores and three gems** (owner, after the 0.28.0 build: "Let's do the ores and three gems. Don't change the tool ladder, just fit the new ores and gems into the existing. They should sell for contracts."; `FRONTIER_ORES`, every number [Default]). Each world gets, grown through plain rock with a generator of their own:
+
+| Block | Veins | Cells a vein | Depth |
+|---|---|---|---|
+| Tin ore | 30 | 4 to 8 | 4 to 11 (with iron and copper) |
+| Silver ore | 20 | 3 to 6 | 12 to 24 |
+| Gold ore | 14 | 2 to 5 | 16 to 31 |
+| Ruby | 14 | 1 | 14 to 31 |
+| Sapphire | 12 | 1 | 18 to 31 |
+| Emerald | 10 | 1 | 22 to 31 |
+
+The tool ladder is unchanged (owner's choice, "Split by depth"): the iron drill mines tin; the steel drill mines the rest. All of them are sold at the market and asked for by contracts (sections 7 and 8).
+
+**The family's heirlooms** (owner, after the 0.28.0 build: "Family heirlooms are good with the key stones and no contracts for those, they are just game goals"; asked, "The relics, renamed"; "Glory only"). The 8 relics are the family's 8 heirlooms, each with a name (`FRONTIER_HEIRLOOMS`: Grandfather's pocket watch, the family seal, ...), named in the order they are brought up; the item's id is still `relic`. With the 2 keystones they are goals: bringing them up earns glory (section 0), the hint names each one found, and the contracts card lists those found. They are never sold, no contract asks for them, marauders never take them, a gas blast never destroys them, and a pickaxe never doubles them.
 
 (Progression plan section 2.2, owner 2026-11-23: "You can't dig hard rock or ore unless your camp is upgraded"; the base camp mines neither rock nor coal.)
 
@@ -291,6 +309,7 @@ There is no avatar. The crew is abstract: it has no position, and it does the wo
 
     A kit is used from the camp's panel, for 1 tap. Marauders never take kits.
   - The smelter's load and its upgrades are lost with it (a camp demolished, a fire or a raid that takes the smelter).
+  - **More ores** (owner, after the 0.28.0 build; asked, "Bars and bronze"): a smelter is also loaded with raw tin, silver and gold ore ("Load tin" and so on, shown once some is held); every ore shares its room. Silver and gold smelt into silver and gold ingots at the same ratio. **Bronze** takes tin and copper ore loaded in the same smelter, half of each: 1 tin, 1 copper and 1 coal for 2 bronze ingots. Tin alone smelts into nothing and stays loaded. A night smelts iron first, then bronze, copper, silver, gold.
   - The tap-to-smelt recipes are gone (owner's choice, "Remove it"): until engine 0.28.0 the recipe book smelted 2 ore and 1 coal into 2 ingots for 1 tap.
 - **Made from ingots** (question 163), in the recipe book while a smelter stands anywhere, 1 tap each:
   - **The iron pickaxe**, [Default] 3 iron ingots + 2 wood. While the store holds one, every mining tap yields [Default] twice as much. Taking from the surface is unchanged. It does not wear out, and a second one adds nothing.
@@ -305,7 +324,7 @@ There is no avatar. The crew is abstract: it has no position, and it does the wo
   - **Farm camp** ("2 by 2 that allows you to hire farmers to auto-harvest crops (planted)"): [Default] 20 wood and 10 clay; farmers [Default] 50 coins, up to 3. They harvest **every** ripe crop in reach (owner's choice: "Everything in reach"), with the seed back half the time.
   - **Hermit camp** ("Hire a gatherer to auto harvest sap, mushrooms, apples"): [Default] 15 wood and 5 stone; gatherers [Default] 50 coins, up to 3. They take every apple, every maple's sap and every mushroom in reach.
   - **Upkeep**, on the nights the crew eats: [Default] 1 food for each worker and horse, and at the lumberjack camp 1 syrup for each lumberjack and horse too. If the store cannot pay a camp's whole upkeep, nothing is paid and its workers skip that night (owner's choice: "They skip that night"). The night's news says what the workers brought in, and which camps went unfed.
-- **The steel drill** (bought only, question 172): mines what the iron drill does, and crystal, unstable ore, relics and the keystone.
+- **The steel drill** (bought only, question 172): mines what the iron drill does (iron, copper and tin ore), and crystal, unstable ore, silver and gold ore, the three gems, heirlooms and keystones.
 - **One is enough** (owner, after the 0.17.0 build: "Recipe book can hide items where it doesn't help to have a second"): while the store holds an item a second of which adds nothing (the pickaxe, the drills, the axe, the sword; `FRONTIER_MARKET.uselessWhenHeld`), the recipe book leaves out its recipe and it cannot be made, as the market leaves it out.
 - **The recipe book** lists what a new camp and each upgrade cost, and what is made with a smelter (with a Make button). Pinned recipes show, in the tray, how much of each item the player holds against what is needed. Pins are saved (question 143).
 
@@ -316,7 +335,7 @@ There is no avatar. The crew is abstract: it has no position, and it does the wo
 - **When:** a market day comes every **10** shifts while the best camp standing is level 1, every **5** at level 2, every **3** at level 3 (owner, 2026-11-23), and [Default] 3 at level 4 (question 167). The market opens **after the night that starts a market day, before the day** (owner, decision note 0063): the night says "Market day", the market's card opens, the player trades, and closing it starts the day. That is the only time it is open.
 - **Money** is an item, **coins** (question 170). A run starts with none.
 - **Trading:** while the market is open, the player sells or buys any whole number of one item's lots, and takes a contract; none of it costs a tap. Nothing else can be done until the market is closed. A lot is [Default] (`FRONTIER_MARKET`):
-  - sold: 5 grass, 2 wood, 2 apples or 2 clay for 1 coin; 10 stone for 1 coin; 1 animal for 3; 1 coal for 1; 1 raw iron or copper ore for 2; 1 ingot for 5; 1 crystal for 20; 1 rare ore for 15; 1 relic for 40;
+  - sold: 5 grass, 2 wood, 2 apples or 2 clay for 1 coin; 10 stone for 1 coin; 1 animal for 3; 1 coal for 1; 1 raw iron or copper ore for 2; 1 ingot for 5; 1 crystal for 20; 1 rare ore for 15; 1 raw tin for 2, 1 bronze ingot for 6; 1 raw silver for 6, 1 silver ingot for 14; 1 raw gold for 10, 1 gold ingot for 22; 1 ruby for 30, 1 sapphire for 35, 1 emerald for 40 (all [Default]); heirlooms and keystones are not sold;
   - bought: 1 animal for 8 coins; 1 clay for 1 coin; 1 sapling for 3, 1 apple sapling for 6; 1 hay for 1; 10 wood for 8 and 5 apples for 5 (from the start: owner, after the 0.17.0 build; until then after a tier-1 contract); once a tier-1 contract is done, a camp kit for 150; and, while the best camp is level 3 or more, an iron drill for 80, a steel drill for 250, an iron pickaxe for 60 and a copper lantern for 40; an axe for 25 and a maple sapling for 6 from the start. Saplings and hay join with farming (plan section 6).
   - grains and vegetables (section 7d): seeds bought from the start; the crops sold.
   - Nothing can be bought and sold back at a profit.
@@ -393,13 +412,13 @@ Owner, after the 0.19.0 build: "Let's add seeds to the market for a few grains a
   | 2 | coal, raw iron and copper, apples, lumber | a level-2 camp and 2 contracts delivered |
   | 3 | crops, animals, syrup, mushrooms | a level-3 camp and 5 delivered |
   | 4 | ingots, and every tier-2 contract (the bigger ones) | a smelter and 9 delivered |
-  | 5 | crystal, rare ore, relics, the keystone (tier 3) | a steel drill held or a deep camp, and 14 delivered |
+  | 5 | crystal, rare ore, silver, gold, gems (tier 3) | a steel drill held or a deep camp, and 14 delivered |
 
   Through stage 4, every board has a contract asking for clay and one asking for stone, whichever it could offer (stone from a level-2 camp; owner, after the 0.26.0 build: "There are no clay or stone contracts but I am at the phase of the game where I should be filling a lot of them"; asked, "A clay AND a stone every board"; `FRONTIER_BOARD.alwaysOffer`). At the day's most, one takes the place of the last contract that asks for neither.
 
 - **Surface contracts** (`surface: true`, for the goods the surface gives): 30 wood (22 coins), 20 hay (20), 3 animals (20), 20 apples (18), 5 syrup (60), 10 mushrooms (60), 20 wheat (25), 15 corn (30), 10 carrots and 10 potatoes (40), or 10 lumber (40); and bigger: 30 mushrooms (220), 40 lumber (220), 20 syrup (260), provisions (30 apples, 20 corn, 10 hay: 200) or 10 animals (80). What grows back, or is bought and made (wood, hay, animals, apples, syrup, lumber, crops: `FRONTIER_BOARD.renewable`), always counts as to be had; mushrooms are counted. (From engine 0.23.0 they and two small clay and stone ones were on the board from the start; since 0.26.0 the stages decide.)
 - **One of each a market day:** a contract taken or filled leaves that day's board (`boardUsed`, emptied every night), so the same one cannot be filled again and again. **No money pump:** where the market sells everything a contract asks for, it pays no more than buying it would cost (so the firewood, hay, apple and flock contracts pay less than the plan's tier ranges).
-- **The contracts** (`FRONTIER_CONTRACTS`, every one [Default]): tier 1 asks for coal, stone, raw ore, ingots or clay, for 40 to 120 coins; tier 2 for the same in bulk, clay too (200 or 400 for a road or a town, owner: "high volume clay contracts for bricks and pottery and roads"), for 150 to 450; tier 3 for crystal, rare ore, relics or the keystone, for 700 to 2,000. Each pays more than its items fetch at the market. The surface contracts are above.
+- **The contracts** (`FRONTIER_CONTRACTS`, every one [Default]): tier 1 asks for coal, stone, raw ore, ingots or clay, for 40 to 120 coins; tier 2 for the same in bulk, clay too (200 or 400 for a road or a town, owner: "high volume clay contracts for bricks and pottery and roads"), for 150 to 450; tier 3 for crystal, rare ore, silver and gold (raw or in bars) and gems, for 500 to 1,500. Tin is asked for raw at stage 2 and as bronze at stage 4. No contract asks for an heirloom or a keystone (owner, after the 0.28.0 build: "no contracts for those, they are just game goals"). Each pays more than its items fetch at the market. The surface contracts are above.
 - **Taking** one is done only while the market is open, for no tap. As many may be held at once as the best camp's level (owner, after the market-scene build: "Let's allow multiple contracts at a time. As many as your highest camp level"; a deep camp counts as level 3); each is delivered or dropped by itself. **Delivering** is done on any shift once the store holds everything it asks for, for no tap, even with no taps left (owner, after the 0.20.0 build: "Free, any time"; it cost 1 tap until engine 0.21.0): the items leave the store and its coins arrive ("Done on delivery", question 89). **Dropping** it is free too and gives nothing back. There is no deadline. A contract never ends the run.
 - **Filling at the market** (owner, on the hazards build: "Should be able to immediately fill contracts if you have the materials"; engine 0.14.0): while the market is open, a contract on the board whose asks the store already holds can be filled at once: it is delivered without being held, so it needs no free place, for no tap. Contracts held can be delivered at the market too, for no tap. The market's card shows Fill instead of Take for those, and lists the contracts held with Deliver.
 - **Phases** (plan section 1): the run is in phase 1 until a camp reaches level 2, phase 2 until one reaches level 3, phase 3 until a tier-1 contract is delivered, phase 4 until a tier-2 one is, then phase 5 (`runPhase`). The market's card names the phase and what moves it on (`FRONTIER_PHASES`).

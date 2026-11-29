@@ -97,6 +97,9 @@ export function stripCamp(
         smelterLevel: 0,
         smeltIron: 0,
         smeltCopper: 0,
+        smeltTin: 0,
+        smeltSilver: 0,
+        smeltGold: 0,
         smeltCoal: 0,
       };
     } else if (!next.deep && next.level > 1) {

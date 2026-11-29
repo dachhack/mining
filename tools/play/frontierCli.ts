@@ -415,9 +415,10 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     return `buildSmelter ${smelter[2] ?? ''}`;
   }
   // "load 1 iron" / "load 1 copper": load camp 1's smelter; "kit 1": upgrade it with a kit.
-  const load = /^(load|loadsmelter) (\d+) (iron|copper|rawironore|rawcopperore)$/.exec(text);
+  const load = /^(load|loadsmelter) (\d+) (iron|copper|tin|silver|gold)$/.exec(text);
   if (load !== null) {
-    const ore = (load[3] ?? '').includes('copper') ? 'rawCopperOre' : 'rawIronOre';
+    const word = load[3] ?? 'iron';
+    const ore = `raw${word.charAt(0).toUpperCase()}${word.slice(1)}Ore`; // "tin" -> "rawTinOre"
     return `loadSmelter ${load[2] ?? ''} ${ore}`;
   }
   const kit = /^(kit|upgradesmelter|smelterkit) (\d+)$/.exec(text);
@@ -542,9 +543,8 @@ export function listedSteps(session: FrontierSession): FrontierStep[] {
       if (act(session, `demolish ${camp.id}`).refused === null) steps.push(`demolish ${camp.id}`);
       if (smelterRefusal(state, camp.id) === null) steps.push(`buildSmelter ${camp.id}`);
       if (smelterUpgradeRefusal(state, camp.id) === null) steps.push(`upgradeSmelter ${camp.id}`);
-      for (const pair of FRONTIER_SMELTER.smelts) {
-        if (loadRefusal(state, camp.id, pair.ore) === null)
-          steps.push(`loadSmelter ${camp.id} ${pair.ore}`);
+      for (const ore of FRONTIER_SMELTER.ores) {
+        if (loadRefusal(state, camp.id, ore) === null) steps.push(`loadSmelter ${camp.id} ${ore}`);
       }
       if (lanternRefusal(state, camp.id) === null) steps.push(`hangLantern ${camp.id}`);
       if (defenseRefusal(state, camp.id) === null) steps.push(`buildDefense ${camp.id}`);
@@ -609,6 +609,12 @@ const BLOCK_SYMBOLS: Partial<Record<BlockId, string>> = {
   unstableOre: 'U',
   relic: 'r',
   keystone: 'K',
+  tinOre: 't',
+  silverOre: 's',
+  goldOre: 'g',
+  ruby: 'y',
+  sapphire: 'p',
+  emerald: 'e',
   rubble: 'R',
   sealed: 'S',
   bedrock: 'B',
@@ -714,7 +720,7 @@ export function frontierView(session: FrontierSession): string {
     const cost = upgradeCostFrom(camp.level);
     const up = cost === null ? 'top level' : `upgrade costs ${stacksText(cost)}`;
     const smelter = camp.smelter
-      ? `; a smelter level ${camp.smelterLevel} (${camp.smeltIron} iron ore, ${camp.smeltCopper} copper ore, ${camp.smeltCoal} coal loaded)`
+      ? `; a smelter level ${camp.smelterLevel} (${camp.smeltIron} iron, ${camp.smeltCopper} copper, ${camp.smeltTin} tin, ${camp.smeltSilver} silver, ${camp.smeltGold} gold ore and ${camp.smeltCoal} coal loaded)`
       : camp.level >= FRONTIER_SMELTER.minLevel
         ? `; a smelter costs ${stacksText(FRONTIER_SMELTER.cost)}`
         : '';

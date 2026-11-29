@@ -122,6 +122,13 @@ export const BLOCK_LOOKS: Record<BlockId, BlockLook> = {
   rubble: { colour: '#6f6359', ink: '#c9bcae', pattern: 'dots' },
   // Sealed rock: slate with horizontal bars.
   sealed: { colour: '#4b5170', ink: '#262a3e', pattern: 'bars' },
+  // The new game's ores and gems (the old game never generates them).
+  tinOre: { colour: '#b9c2c4', ink: '#5f6a6c', pattern: 'diamond' },
+  silverOre: { colour: '#d8dde2', ink: '#70787f', pattern: 'ring' },
+  goldOre: { colour: '#e0b83a', ink: '#6b4f00', pattern: 'diamond' },
+  ruby: { colour: '#c9304a', ink: '#ffffff', pattern: 'plus' },
+  sapphire: { colour: '#2f5fd0', ink: '#ffffff', pattern: 'plus' },
+  emerald: { colour: '#2fa860', ink: '#ffffff', pattern: 'plus' },
 };
 
 /** The kinds of surface cell (issue #70), as the tiles name them. */

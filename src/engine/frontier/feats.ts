@@ -93,6 +93,8 @@ function holds(id: string, after: FrontierState, news: FeatNews): boolean {
       return held('relic') >= 1;
     case 'keystone':
       return held('keystone') >= 1;
+    case 'both-keystones':
+      return held('keystone') >= FRONTIER_TREASURE.keystones;
     case 'all-relics':
       return held('relic') >= FRONTIER_TREASURE.relics;
     case 'finished':
