@@ -530,9 +530,13 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
             after === BLOCKS.coalSeam.code ||
             NEW_ORES.includes(after ?? -1))
         ) {
-          // Relics, keystones and extra coal go into plain rock (question 197;
-          // owner: "We need to add more coal").
-          expect([BLOCKS.dirt.code, BLOCKS.stone.code, BLOCKS.hardRock.code]).toContain(before);
+          // Relics, keystones, extra coal and the new ores go into plain rock
+          // (question 197; owner: "We need to add more coal").
+          const plain =
+            before === BLOCKS.dirt.code ||
+            before === BLOCKS.stone.code ||
+            before === BLOCKS.hardRock.code;
+          if (!plain) expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
         } else if (after !== before) {
           expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
         }
@@ -543,7 +547,9 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     }
     // The game's cube does have timber-root, so the swap was tested.
     expect(rootsSwapped).toBeGreaterThan(0);
-  });
+    // 30 s: 50 worlds, each checked cell by cell; with the new ores far more
+    // cells differ, and CI's machine ran over the usual 5 s.
+  }, 30_000);
 
   it('leaves the game’s own cube alone: a run on the same seed is unchanged', () => {
     const before = hashState(newLabWorld(7).state);
