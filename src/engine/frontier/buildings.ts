@@ -11,6 +11,8 @@
 //   FRONTIER_SAW_HOUSE.bonus if a saw house stands within the circle of a
 //   level-1 camp's radius round the tree (once, however many saw houses
 //   reach it). `woodFromTree` works it out.
+// - A cider house lets the recipe book press apples into cider while one
+//   stands (owner, after the 0.29.0 build).
 // - A sugar shack lets the recipe book boil sap into syrup while one stands
 //   anywhere (smelting.ts, `makeRefusal`).
 // - A building of either kind is built for its cost (`BUILDING_COSTS`) and
@@ -27,6 +29,7 @@ import type { ItemStack } from '../../data';
 import {
   FRONTIER_AXE,
   FRONTIER_SAW_HOUSE,
+  FRONTIER_CIDER_HOUSE,
   FRONTIER_SUGAR_SHACK,
   FRONTIER_SURFACE,
   FRONTIER_WORK_CAMPS,
@@ -42,6 +45,7 @@ import type { BuildingKind, FrontierBuilding, FrontierState } from './state';
 export const BUILDING_COSTS: Record<BuildingKind, ItemStack[]> = {
   sawHouse: FRONTIER_SAW_HOUSE.cost,
   sugarShack: FRONTIER_SUGAR_SHACK.cost,
+  ciderHouse: FRONTIER_CIDER_HOUSE.cost,
   lumberCamp: FRONTIER_WORK_CAMPS.lumberCamp.cost,
   farmCamp: FRONTIER_WORK_CAMPS.farmCamp.cost,
   hermitCamp: FRONTIER_WORK_CAMPS.hermitCamp.cost,

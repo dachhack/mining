@@ -2,7 +2,12 @@
 // sugar shack, built from the 🔨 tool on one bare square and drawn on the map.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_SAW_HOUSE, FRONTIER_SHIFT, FRONTIER_SUGAR_SHACK } from '../../src/data/frontier';
+import {
+  FRONTIER_SAW_HOUSE,
+  FRONTIER_SHIFT,
+  FRONTIER_SUGAR_SHACK,
+  FRONTIER_CIDER_HOUSE,
+} from '../../src/data/frontier';
 import { createFrontier, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
@@ -122,6 +127,47 @@ test('a sugar shack is built from the same tool, and the recipe book boils syrup
   await expect(page.getByTestId('lab2-recipe-why-syrup')).toHaveCount(0);
   await page.getByTestId('lab2-recipe-make-syrup').click();
   await expect(page.getByTestId('lab-res-syrup')).toHaveAttribute('data-count', '1');
+});
+
+test('a cider house is built from the same tool, and the recipe book presses cider there (owner, after the 0.29.0 build)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const width = start.cube.size.x;
+  let at: { x: number; y: number } | null = null;
+  for (let d = 2; d <= 6 && at === null; d += 1) {
+    for (const [dx, dy] of [
+      [0, d],
+      [0, -d],
+      [d, 0],
+      [-d, 0],
+    ] as const) {
+      const x = camp.x + dx;
+      const y = camp.y + dy;
+      const i = x + width * y;
+      const animal = start.animals.some((a) => a.x === x && a.y === y);
+      if (at === null && (start.features[i] ?? 0) === 0 && (start.stumps[i] ?? 0) === 0 && !animal)
+        at = { x, y };
+    }
+  }
+  if (at === null) throw new Error('a bare square near the camp');
+  const inventory = new Map(FRONTIER_CIDER_HOUSE.cost.map((c) => [c.item as string, c.count]));
+  inventory.set('apple', 3);
+  const canvas = await openGame(page, { ...start, inventory });
+  await page.getByTestId('lab2-book').click();
+  await expect(page.getByTestId('lab2-recipe-why-cider')).toContainText('cider house');
+  await page.getByTestId('lab2-book-close').click();
+  await page.getByTestId('lab2-place-tool').click();
+  await page.getByTestId('lab2-place-sawHouse').click();
+  await page.getByTestId('lab2-build-ciderHouse').click();
+  await expect(page.getByTestId('lab2-build-line')).toContainText('cider');
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-buildings', `ciderHouse@${at.x},${at.y}`);
+  await page.getByTestId('lab2-book').click();
+  await expect(page.getByTestId('lab2-recipe-why-cider')).toHaveCount(0);
+  await page.getByTestId('lab2-recipe-make-cider').click();
+  await expect(page.getByTestId('lab-res-cider')).toHaveAttribute('data-count', '1');
 });
 
 test('the recipe book saws lumber once a saw house stands (owner, after the 0.22.0 build)', async ({

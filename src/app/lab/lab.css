@@ -749,6 +749,14 @@ body[data-screen='lab2'] {
   text-overflow: ellipsis;
 }
 
+/* The place tool's line: what to do, or why a spot is refused. Two lines,
+   wrapped, so it is never cut off; the height is fixed so the tray does not move. */
+.lab2-panel-line.lab2-place-line {
+  height: 2.6em;
+  white-space: normal;
+  text-overflow: clip;
+}
+
 .lab2-panel-next {
   color: #d9c7a6;
 }

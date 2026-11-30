@@ -170,7 +170,14 @@ function randomPolicy(rng: RngState): FrontierPolicy {
     for (let k = 0; k < 4; k += 1) {
       const x = Math.floor(nextFloat(rng) * state.cube.size.x);
       const y = Math.floor(nextFloat(rng) * state.cube.size.y);
-      for (const kind of ['sawHouse', 'sugarShack', 'lumberCamp', 'farmCamp', 'hermitCamp']) {
+      for (const kind of [
+        'sawHouse',
+        'sugarShack',
+        'ciderHouse',
+        'lumberCamp',
+        'farmCamp',
+        'hermitCamp',
+      ]) {
         if (buildRefusal(state, kind, x, y) === null) options.push(`build ${kind} ${x},${y}`);
       }
     }

@@ -7,6 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   FRONTIER_AXE,
+  FRONTIER_BOARD,
+  FRONTIER_CIDER_HOUSE,
+  FRONTIER_CONTRACTS,
   FRONTIER_RECIPES,
   FRONTIER_MARKET,
   FRONTIER_SAPLINGS,
@@ -223,6 +226,61 @@ describe('maple trees', () => {
       },
     );
     expect(night.apples[at.x + SIDE * at.y]).toBe(n);
+  });
+});
+
+describe('the cider house (owner, after the 0.29.0 build: "Let\'s add a cider house one square building")', () => {
+  const HOUSE = { x: MID + 3, y: MID + 1 };
+  const enough = { wood: 30, stone: 20, apple: 7 };
+
+  it('is built as a saw house is, for 15 wood and 10 stone', () => {
+    expect(FRONTIER_CIDER_HOUSE.cost).toEqual([
+      { item: 'wood', count: 15 },
+      { item: 'stone', count: 10 },
+    ]);
+    const w = world({ inventory: enough });
+    const built = act(w, { kind: 'build', building: 'ciderHouse', ...HOUSE });
+    expect(built.buildings).toEqual([{ kind: 'ciderHouse', ...HOUSE, workers: 0, horses: 0 }]);
+    expect(built.inventory.get('wood')).toBe(15);
+    expect(built.inventory.get('stone')).toBe(10);
+    expect(previewTap(built, HOUSE.x, HOUSE.y).kind).toBe('building');
+  });
+
+  it('presses 3 apples into 1 cider while one stands, for 1 tap', () => {
+    const w = world({ inventory: enough });
+    expect(makeRefusal(w, 'cider')).toBe('noCiderHouse');
+    const built = act(w, { kind: 'build', building: 'ciderHouse', ...HOUSE });
+    const pressed = frontierAct(built, { kind: 'make', recipe: 'cider' });
+    expect(pressed.done).toBe(true);
+    expect(pressed.state.tapsLeft).toBe(built.tapsLeft - 1);
+    expect(pressed.state.inventory.get('cider')).toBe(1);
+    expect(pressed.state.inventory.get('apple')).toBe(enough.apple - 3);
+    // Too few apples: refused.
+    const few = { ...built, inventory: new Map([['apple', 2]]) };
+    expect(makeRefusal(few, 'cider')).toBe('cost');
+    // A sugar shack does not press apples.
+    const shack = act(world({ inventory: { ...enough, clay: 20 } }), {
+      kind: 'build',
+      building: 'sugarShack',
+      ...HOUSE,
+    });
+    expect(makeRefusal(shack, 'cider')).toBe('noCiderHouse');
+  });
+
+  it('cider sells for more than its apples, and contracts ask for it', () => {
+    const price = (item: string): number => {
+      const lot = FRONTIER_MARKET.sellPrices.find((l) => l.item === item);
+      return lot === undefined ? 0 : lot.coins / lot.count;
+    };
+    const recipe = FRONTIER_RECIPES.find((r) => r.id === 'cider');
+    const apples = recipe?.inputs.find((i) => i.item === 'apple')?.count ?? 0;
+    expect(apples).toBe(3);
+    expect(price('cider')).toBeGreaterThan(apples * price('apple'));
+    const asking = FRONTIER_CONTRACTS.filter((c) => c.asks.some((a) => a.item === 'cider'));
+    expect(asking.length).toBeGreaterThanOrEqual(2);
+    // Surface contracts: cider is always to be had (apple trees fill again).
+    expect(asking.every((c) => c.surface === true)).toBe(true);
+    expect(FRONTIER_BOARD.renewable).toContain('cider');
   });
 });
 

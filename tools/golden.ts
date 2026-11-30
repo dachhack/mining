@@ -372,12 +372,12 @@ const FRONTIER_RUNS: {
       'The random policy on another seed, for 42 shifts: it upgrades its camp to level 2, builds a smelter and a pen, moves animals in and out, makes hay, and buys hay at the market',
   },
   {
-    name: 'random-seed-2-fire',
-    seed: 2,
+    name: 'random-seed-7-fire',
+    seed: 7,
     policy: 'random',
     maxShifts: 25,
     description:
-      'The random policy on seed 2 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2 and 9 as the rules changed; it saws lumber too)',
+      'The random policy on seed 7 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9 and 7 as the rules changed; it saws lumber, and builds a cider house and presses cider too)',
   },
   {
     name: 'careful-seed-1-defended',

@@ -98,6 +98,52 @@ export function drawSugarShack(ctx: CanvasRenderingContext2D, box: SquareBox): v
   ctx.restore();
 }
 
+/** A cider house on a square: a hut with a red roof and a barrel by its door, an apple on the gable. */
+export function drawCiderHouse(ctx: CanvasRenderingContext2D, box: SquareBox): void {
+  const s = box.inner;
+  const left = box.left;
+  const top = box.top;
+  const p = SAW_HOUSE_PAINT;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.strokeStyle = p.wallDark;
+  // The walls, with a door.
+  ctx.fillStyle = p.shackWall;
+  ctx.beginPath();
+  ctx.rect(left + s * 0.16, top + s * 0.46, s * 0.68, s * 0.42);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = p.wallDark;
+  ctx.fillRect(left + s * 0.26, top + s * 0.62, s * 0.16, s * 0.26);
+  // A barrel beside the door: a brown oval with two hoops.
+  ctx.fillStyle = '#8a5a32';
+  ctx.beginPath();
+  ctx.ellipse(left + s * 0.66, top + s * 0.74, s * 0.11, s * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.56, top + s * 0.69);
+  ctx.lineTo(left + s * 0.76, top + s * 0.69);
+  ctx.moveTo(left + s * 0.56, top + s * 0.79);
+  ctx.lineTo(left + s * 0.76, top + s * 0.79);
+  ctx.stroke();
+  // The roof, apple red.
+  ctx.fillStyle = '#b5372c';
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.08, top + s * 0.48);
+  ctx.lineTo(left + s * 0.5, top + s * 0.2);
+  ctx.lineTo(left + s * 0.92, top + s * 0.48);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // An apple on the gable.
+  ctx.fillStyle = '#e8483c';
+  ctx.beginPath();
+  ctx.arc(left + s * 0.5, top + s * 0.38, s * 0.07, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** How many looks a mushroom has (owner, after the 0.22.0 build: "Let's have like 7 versions"). */
 export const MUSHROOM_LOOKS = 7;
 

@@ -73,7 +73,9 @@ export type ItemId =
   | 'goldIngot'
   | 'ruby'
   | 'sapphire'
-  | 'emerald';
+  | 'emerald'
+  // Pressed from apples at a cider house (owner, after the 0.29.0 build).
+  | 'cider';
 
 // Fuel is a gauge, not an item, so it is not here. The torch and the safety
 // lamp are gone with light (design doc v0.2, section 7). Items have no weight:
@@ -145,4 +147,5 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   ruby: { name: 'Rubies' },
   sapphire: { name: 'Sapphires' },
   emerald: { name: 'Emeralds' },
+  cider: { name: 'Cider' },
 };

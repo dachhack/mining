@@ -51,7 +51,14 @@ export function cropOf(feature: number | undefined): 'apple' | 'sap' | null {
 }
 
 /** The kinds of one-square building (buildings.ts). */
-export type BuildingKind = 'sawHouse' | 'sugarShack' | 'lumberCamp' | 'farmCamp' | 'hermitCamp';
+export type BuildingKind =
+  | 'sawHouse'
+  | 'sugarShack'
+  // Presses apples into cider (owner, after the 0.29.0 build).
+  | 'ciderHouse'
+  | 'lumberCamp'
+  | 'farmCamp'
+  | 'hermitCamp';
 
 /**
  * A building (buildings.ts): one square at (x, y), or for a work camp
