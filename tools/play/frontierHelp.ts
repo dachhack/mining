@@ -140,7 +140,7 @@ export function frontierHelpText(): string {
     `- An axe in your store fells a tree for ${FRONTIER_AXE.woodPerTree} wood, not ${FRONTIER_SURFACE.woodPerTree}. "saw X,Y" builds a saw house on lit, bare, undug ground`,
     `  (${cost(FRONTIER_SAW_HOUSE.cost)}; 1 tap): trees within ${campRadius(FRONTIER_SAW_HOUSE.radiusOfLevel)} squares of it give ${FRONTIER_SAW_HOUSE.bonus} more wood. Its square is never mined.`,
     `- Miners ("buy miner N", ${FRONTIER_MARKET.buyPrices.find((l) => l.item === FRONTIER_MINERS.item)?.coins ?? 0} coins each, up to ${FRONTIER_MINERS.most}) give ${FRONTIER_MINERS.levels.map((l) => l.taps).join(', ')} taps a shift; each eats ${FRONTIER_MINERS.foodEach} food when the crew eats.`,
-    `  With 2 or more, "area X,Y" digs every diggable square of the 3 x 3 round X,Y for the lesser of ${FRONTIER_MINERS.levels.map((l) => l.areaCost ?? '-').join(', ')} taps and the squares dug.`,
+    `  A miner hired adds its taps to the day at once. With miners, "area X,Y" digs every diggable square of the 3 x 3 round X,Y for the lesser of ${FRONTIER_MINERS.levels.map((l) => l.areaCost ?? '-').join(', ')} taps and the squares dug.`,
     '- "dirt X,Y" fills a dug square with one block of dirt, from nothing (1 tap); not beside a deeper square.',
     `  "shack X,Y" builds a sugar shack the same way (${cost(FRONTIER_SUGAR_SHACK.cost)}; 1 tap): while one stands, "make syrup" boils 3 sap into 1 syrup.`,
     `  "cider X,Y" builds a cider house (${cost(FRONTIER_CIDER_HOUSE.cost)}; 1 tap): while one stands, "make cider" presses 3 apples into 1 cider.`,

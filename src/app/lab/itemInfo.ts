@@ -102,7 +102,7 @@ export function itemInfo(item: string): string | null {
       return `Food for the crew: ${food === 1 ? 'one' : food} a meal. Sells at the market.`;
     }
     case FRONTIER_MINERS.item:
-      return `One more of the crew: more taps a shift, and from 2 a long press digs a 3 × 3. Eats ${FRONTIER_MINERS.foodEach} food when the crew eats. Up to ${FRONTIER_MINERS.most}.`;
+      return `One more of the crew: more taps a shift, starting today, and a cheaper long-press dig of a 3 × 3 (at most ${FRONTIER_MINERS.levels.map((l) => l.areaCost).join(', ')} taps with 1 to ${FRONTIER_MINERS.most}). Eats ${FRONTIER_MINERS.foodEach} food when the crew eats. Up to ${FRONTIER_MINERS.most}.`;
     case 'appleSapling':
       return `Plant it with 🌱 on bare dirt: an apple tree in ${FRONTIER_SAPLINGS.appleSaplingGrowShifts} shifts.`;
     case FRONTIER_PUMP.item:
