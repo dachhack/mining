@@ -13,7 +13,8 @@
 //   FRONTIER_GAS.blastRadius of the mined square, row by row, wherever the
 //   level rule allows it at that moment (the mined square itself has just
 //   gone down 1, as every mine does). It
-//   gives nothing. A camp's ground, a building, a flooded square, and a square with
+//   gives nothing. An heirloom or a keystone (FRONTIER_GAS.spares) is never
+//   taken. A camp's ground, a building, a flooded square, and a square with
 //   something growing on it or a stump are not dug. A blast that opens a
 //   water pocket floods as a mine would (water.ts).
 // - Then every combustible square (fire.ts) within FRONTIER_GAS.fireRadius
@@ -21,11 +22,12 @@
 //
 // The numbers are in src/data/frontier.ts.
 
+import { BLOCKS } from '../../data';
 import { FRONTIER_GAS } from '../../data/frontier';
 import { depthAt } from '../heightmap';
 import { labMine } from '../lab';
 import { nextFloat } from '../rng';
-import { gasAt, setGas } from '../state';
+import { blockAt, gasAt, setGas } from '../state';
 import type { GameState } from '../state';
 import { campAt } from './camps';
 import { buildingAt } from './buildings';
@@ -96,6 +98,9 @@ function explode(state: FrontierState, x: number, y: number): Blast {
     if ((state.features[i] ?? NO_FEATURE) !== NO_FEATURE) continue;
     if ((state.stumps[i] ?? NO_FEATURE) !== NO_FEATURE) continue;
     const z = depthAt(cube, sq.x, sq.y);
+    // An heirloom or a keystone is never blown away (FRONTIER_GAS.spares).
+    const top = blockAt(cube, { x: sq.x, y: sq.y, z });
+    if (FRONTIER_GAS.spares.some((id) => BLOCKS[id].code === top)) continue;
     const mined = labMine(cube, sq.x, sq.y); // refused where the level rule forbids it
     if (!mined.mined) continue;
     cube = mined.state;

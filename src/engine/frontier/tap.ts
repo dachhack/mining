@@ -123,7 +123,11 @@ export interface FrontierTap {
  */
 export function miningGain(inventory: Map<string, number>, yields: ItemStack[]): ItemStack[] {
   const times = (inventory.get(FRONTIER_PICKAXE.item) ?? 0) > 0 ? FRONTIER_PICKAXE.yieldTimes : 1;
-  return yields.map((s) => ({ item: s.item, count: s.count * times }));
+  // An heirloom or a keystone is never doubled: there is one of each.
+  return yields.map((s) => ({
+    item: s.item,
+    count: (FRONTIER_PICKAXE.single as string[]).includes(s.item) ? s.count : s.count * times,
+  }));
 }
 
 /** Tap square (x, y). See the order at the top of this file. */

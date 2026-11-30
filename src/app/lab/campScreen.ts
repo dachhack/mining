@@ -38,6 +38,8 @@ import {
   FRONTIER_PICKAXE,
   FRONTIER_PUMP,
   FRONTIER_FEATS,
+  FRONTIER_HEIRLOOMS,
+  FRONTIER_TREASURE,
   FRONTIER_RAID,
   FRONTIER_STAGES,
   FRONTIER_RUN,
@@ -2011,6 +2013,9 @@ export function mountCampLab(
         smelterLevel: 0,
         smeltIron: 0,
         smeltCopper: 0,
+        smeltTin: 0,
+        smeltSilver: 0,
+        smeltGold: 0,
         smeltCoal: 0,
         deep: false,
         defense: 0,
@@ -2217,6 +2222,9 @@ export function mountCampLab(
     for (const item of [
       'ironIngot',
       'copperIngot',
+      'bronzeIngot',
+      'silverIngot',
+      'goldIngot',
       FRONTIER_PICKAXE.item,
       FRONTIER_DRILL.item,
       FRONTIER_STEEL_DRILL.item,
@@ -2770,7 +2778,7 @@ export function mountCampLab(
       'coal, raw ore, apples, lumber',
       'crops, animals, syrup, mushrooms',
       'ingots, bigger contracts',
-      'crystal, rare ore, relics',
+      'crystal, rare ore, silver, gold, gems',
     ];
     const coming = FRONTIER_STAGES.find((st) => st.stage === stage + 1);
     const stageLine = element(
@@ -2842,6 +2850,32 @@ export function mountCampLab(
       featList.append(row);
     }
     list.append(featList);
+    // The family's heirlooms and the hall's keystones (owner, after the
+    // 0.28.0 build): the ones brought up are named, the rest are still down there.
+    const heirlooms = state.inventory.get('relic') ?? 0;
+    const keystones = state.inventory.get('keystone') ?? 0;
+    const treasureHead = element(
+      'span',
+      'lab2-market-section',
+      `Heirlooms · ${heirlooms} of ${FRONTIER_TREASURE.relics} · Keystones · ${keystones} of ${FRONTIER_TREASURE.keystones}`,
+    );
+    treasureHead.dataset['testid'] = 'lab2-heirlooms-head';
+    treasureHead.dataset['heirlooms'] = String(heirlooms);
+    treasureHead.dataset['keystones'] = String(keystones);
+    list.append(treasureHead);
+    const heirloomList = element('div', 'lab2-feats');
+    heirloomList.dataset['testid'] = 'lab2-heirlooms';
+    FRONTIER_HEIRLOOMS.forEach((name, i) => {
+      const has = i < heirlooms;
+      const row = element('p', has ? 'lab2-feat lab2-feat-earned' : 'lab2-feat');
+      row.dataset['earned'] = String(has);
+      row.append(
+        element('span', 'lab2-feat-mark', has ? '🏺' : '○'),
+        element('span', 'lab2-feat-name', has ? name : 'Still in the deep'),
+      );
+      heirloomList.append(row);
+    });
+    list.append(heirloomList);
     section('Market');
     const when = element(
       'p',
@@ -3446,7 +3480,7 @@ export function mountCampLab(
     // A drill in the store adds ore (🔩) and a steel drill crystal and relics too (⚙️), on any camp's ground.
     const held = (item: string): boolean => (world.lab.counts.get(item) ?? 0) > 0;
     const tools = held(FRONTIER_STEEL_DRILL.item)
-      ? ' · ⚙️ + ore, crystal, relics'
+      ? ' · ⚙️ + ore, crystal, gems, heirlooms'
       : held(FRONTIER_DRILL.item)
         ? ' · 🔩 + ore'
         : '';
@@ -3482,23 +3516,45 @@ export function mountCampLab(
     if (camp.smelter) {
       // Loaded here, it smelts overnight (owner, after the 0.27.0 build).
       const data = FRONTIER_SMELTER.levels[Math.max(1, camp.smelterLevel) - 1];
-      const ore = camp.smeltIron + camp.smeltCopper;
+      // Every ore shares the smelter's room; only the kinds loaded are named.
+      const ORE_WORDS: [number, string][] = [
+        [camp.smeltIron, 'iron'],
+        [camp.smeltCopper, 'copper'],
+        [camp.smeltTin, 'tin'],
+        [camp.smeltSilver, 'silver'],
+        [camp.smeltGold, 'gold'],
+      ];
+      const ore = ORE_WORDS.reduce((sum, [n]) => sum + n, 0);
+      const loaded = ORE_WORDS.filter(([n]) => n > 0)
+        .map(([n, word]) => `${n} ${word}`)
+        .join(', ');
       const has = element(
         'p',
         'lab2-panel-line',
-        `🔥 Smelter L${camp.smelterLevel} · ore ${ore}/${data?.ore ?? 0} (${camp.smeltIron} iron, ${camp.smeltCopper} copper) · coal ${camp.smeltCoal}/${data?.coal ?? 0} · makes ${data?.perNight ?? 0} ingots a night`,
+        `🔥 Smelter L${camp.smelterLevel} · ore ${ore}/${data?.ore ?? 0}${loaded === '' ? '' : ` (${loaded})`} · coal ${camp.smeltCoal}/${data?.coal ?? 0} · makes ${data?.perNight ?? 0} ingots a night`,
       );
       has.dataset['testid'] = 'lab2-camp-smelter';
       has.dataset['level'] = String(camp.smelterLevel);
       has.dataset['iron'] = String(camp.smeltIron);
       has.dataset['copper'] = String(camp.smeltCopper);
+      has.dataset['tin'] = String(camp.smeltTin);
+      has.dataset['silver'] = String(camp.smeltSilver);
+      has.dataset['gold'] = String(camp.smeltGold);
       has.dataset['coal'] = String(camp.smeltCoal);
       tray.append(has);
-      const row = element('div', 'lab2-actions');
+      // The row scrolls sideways: with tin, silver and gold there can be five loads.
+      const row = element('div', 'lab2-actions lab2-actions-scroll');
       for (const [oreItem, label] of [
         ['rawIronOre', 'Load iron'],
         ['rawCopperOre', 'Load copper'],
+        ['rawTinOre', 'Load tin'],
+        ['rawSilverOre', 'Load silver'],
+        ['rawGoldOre', 'Load gold'],
       ] as const) {
+        // Iron and copper always; the others once you hold some (owner, after
+        // the 0.28.0 build: tin, silver and gold).
+        const early = oreItem === 'rawIronOre' || oreItem === 'rawCopperOre';
+        if (!early && (world.lab.counts.get(oreItem) ?? 0) === 0) continue;
         const load = button('lab2-button', label);
         load.dataset['testid'] = `lab2-smelter-load-${oreItem}`;
         const plan = loadSmelterPlan(world, camp.id, oreItem);
@@ -4379,6 +4435,17 @@ export function mountCampLab(
     setWorld(result.world);
     // The dragons flew on a square: they glide there (hazards PR 4).
     noteFlights(dragonsBeforeTap, CAMP_LOOK.dragonStepMs);
+    // An heirloom or a keystone brought up is named (owner, after the 0.28.0
+    // build: they are the family's, and the run's goals).
+    const dug = result.tap?.result.yields ?? [];
+    let treasureFound: string | null = null;
+    if (dug.some((g) => g.item === 'relic')) {
+      const n = world.lab.counts.get('relic') ?? 0;
+      treasureFound = `You found ${FRONTIER_HEIRLOOMS[n - 1] ?? 'an heirloom'} 🏺: heirloom ${n} of ${FRONTIER_TREASURE.relics}.`;
+    } else if (dug.some((g) => g.item === 'keystone')) {
+      const n = world.lab.counts.get('keystone') ?? 0;
+      treasureFound = `A keystone of the old hall 🗝: ${n} of ${FRONTIER_TREASURE.keystones}.`;
+    }
     if (result.gas === 'exploded') {
       const n = result.fires.length;
       setHint(
@@ -4393,6 +4460,8 @@ export function mountCampLab(
         `You hit water 💧: ${n} ${n === 1 ? 'square is' : 'squares are'} flooded. A pump from the market 🏪 drains it.`,
         true,
       );
+    } else if (treasureFound !== null) {
+      setHint(treasureFound, false);
     } else {
       setHint(HINT, false);
     }

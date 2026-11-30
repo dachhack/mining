@@ -173,7 +173,8 @@ export const ROTATING_TIPS: string[] = [
   'A dragon only attacks what your camps light. A sword drives it off for good.',
   'Marauders come 1 to 4 strong. Each level of defenses takes a point off what they do; a fortress stops them all.',
   'A deep camp can stand at the bottom of a pit, 3 or more down. It needs a camp kit from the market.',
-  'Holding all 8 of the family’s relics at once is worth the most glory. Think before you sell them.',
+  'The family’s 8 heirlooms and the hall’s 2 keystones lie deep. Bringing them all up is worth the most glory.',
+  'Tin ore smelts only with copper ore beside it: together they make bronze.',
 ];
 
 /** The tip after tip `at` in the rotation (the first after the last; any number lands on a tip). */

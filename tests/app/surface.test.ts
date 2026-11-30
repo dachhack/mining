@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS } from '../../src/data';
 import type { ItemStack } from '../../src/data';
-import { FRONTIER_MARKET, FRONTIER_SHIFT } from '../../src/data/frontier';
+import { FRONTIER_MARKET, FRONTIER_ORES, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { LAB_CAMP_LEVELS, LAB_NEW_CAMP_COST, LAB_SURFACE } from '../../src/data/labCamps';
 import { blockAt, depthAt, hashState } from '../../src/engine';
 import { newLabWorld } from '../../src/app/lab/labWorld';
@@ -221,6 +221,9 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
           smelterLevel: 0,
           smeltIron: 0,
           smeltCopper: 0,
+          smeltTin: 0,
+          smeltSilver: 0,
+          smeltGold: 0,
           smeltCoal: 0,
           deep: false,
           defense: 0,
@@ -494,6 +497,8 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     // No coal at the surface is now the game's own rule (question 140), so
     // Lab 2 no longer swaps it; it only turns timber-root into dirt.
     const coal = BLOCKS.coalSeam.code;
+    // Tin, silver, gold and the gems too go into plain rock (owner, after the 0.28.0 build).
+    const NEW_ORES = FRONTIER_ORES.map((o) => BLOCKS[o.block].code);
     const root = BLOCKS.timberRoot.code;
     const rootBecomes = BLOCKS[LAB_SURFACE.timberRootBecomes].code;
     let rootsSwapped = 0;
@@ -512,6 +517,7 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
             BLOCKS.coalSeam.code,
             BLOCKS.relic.code,
             BLOCKS.keystone.code,
+            ...NEW_ORES,
           ]).toContain(after);
           rootsSwapped += 1;
         } else if (after === BLOCKS.clay.code) {
@@ -521,11 +527,16 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
           after !== before &&
           (after === BLOCKS.relic.code ||
             after === BLOCKS.keystone.code ||
-            after === BLOCKS.coalSeam.code)
+            after === BLOCKS.coalSeam.code ||
+            NEW_ORES.includes(after ?? -1))
         ) {
-          // Relics, keystones and extra coal go into plain rock (question 197;
-          // owner: "We need to add more coal").
-          expect([BLOCKS.dirt.code, BLOCKS.stone.code, BLOCKS.hardRock.code]).toContain(before);
+          // Relics, keystones, extra coal and the new ores go into plain rock
+          // (question 197; owner: "We need to add more coal").
+          const plain =
+            before === BLOCKS.dirt.code ||
+            before === BLOCKS.stone.code ||
+            before === BLOCKS.hardRock.code;
+          if (!plain) expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
         } else if (after !== before) {
           expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
         }
@@ -536,7 +547,9 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     }
     // The game's cube does have timber-root, so the swap was tested.
     expect(rootsSwapped).toBeGreaterThan(0);
-  });
+    // 30 s: 50 worlds, each checked cell by cell; with the new ores far more
+    // cells differ, and CI's machine ran over the usual 5 s.
+  }, 30_000);
 
   it('leaves the game’s own cube alone: a run on the same seed is unchanged', () => {
     const before = hashState(newLabWorld(7).state);

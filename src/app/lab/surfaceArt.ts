@@ -35,6 +35,9 @@ export const SURFACE_PAINT = {
   wood: { bark: '#6b4428', ring: '#c99a62', ringDark: '#9b7044' },
   ironIngot: { face: '#8d949c', top: '#c4cad1' },
   copperIngot: { face: '#b8673a', top: '#e39a66' },
+  bronzeIngot: { face: '#8c6a2e', top: '#c9a35a' },
+  silverIngot: { face: '#aab3bc', top: '#eef2f5' },
+  goldIngot: { face: '#c99a1a', top: '#ffe07a' },
   ironPickaxe: { head: '#aeb5bd', headDark: '#7d848c', handle: '#8a5a32' },
   drill: { bit: '#b9c0c8', bitDark: '#6f767e', band: '#c27443', handle: '#8a5a32' },
   copperLantern: { body: '#c27443', bodyDark: '#8f4f2a', glow: '#ffd36b', glowLight: '#fff2c2' },
@@ -603,9 +606,15 @@ export function labItemIcon(item: string, className: string): HTMLCanvasElement 
       ctx.arc(s / 2, s / 2, s * rr, 0, Math.PI * 2);
       ctx.stroke();
     }
-  } else if (item === 'ironIngot' || item === 'copperIngot') {
+  } else if (
+    item === 'ironIngot' ||
+    item === 'copperIngot' ||
+    item === 'bronzeIngot' ||
+    item === 'silverIngot' ||
+    item === 'goldIngot'
+  ) {
     // An ingot: a bar seen at an angle, its top lighter than its face.
-    const p = item === 'ironIngot' ? SURFACE_PAINT.ironIngot : SURFACE_PAINT.copperIngot;
+    const p = SURFACE_PAINT[item];
     ctx.fillStyle = '#2a2420';
     ctx.fillRect(0, 0, s, s);
     ctx.fillStyle = p.face;

@@ -20,7 +20,14 @@ export type BlockId =
   | 'bedrock'
   | 'rubble'
   | 'sealed'
-  | 'clay';
+  | 'clay'
+  // More ores and three gems (owner, after the 0.28.0 build).
+  | 'tinOre'
+  | 'silverOre'
+  | 'goldOre'
+  | 'ruby'
+  | 'sapphire'
+  | 'emerald';
 
 // Design doc 3.5. Every block in that table is defined here, including the
 // ones M1 does not generate yet (unstable ore, relic, keystone).
@@ -129,7 +136,8 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   },
   relic: {
     code: 10,
-    name: 'Relic',
+    // The family's heirloom in the new game (owner, after the 0.28.0 build); the id is still 'relic'.
+    name: 'Heirloom',
     solid: true,
     mineCost: 2,
     mineCostWithDrill: null,
@@ -185,5 +193,63 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
     mineCostWithDrill: null,
     yields: [{ item: 'clay', count: 1 }],
     slumpLimit: 1,
+  },
+  // More ores and three gems (owner, after the 0.28.0 build: "Let's do the
+  // ores and three gems"). Only the new game's cube has them
+  // (FRONTIER_ORES): tin with iron and copper, silver and gold deeper, the
+  // gems single cells in the deep.
+  tinOre: {
+    code: 16,
+    name: 'Tin ore',
+    solid: true,
+    mineCost: 2,
+    mineCostWithDrill: null,
+    yields: [{ item: 'rawTinOre', count: 1 }],
+    slumpLimit: 2,
+  },
+  silverOre: {
+    code: 17,
+    name: 'Silver ore',
+    solid: true,
+    mineCost: 2,
+    mineCostWithDrill: null,
+    yields: [{ item: 'rawSilverOre', count: 1 }],
+    slumpLimit: 2,
+  },
+  goldOre: {
+    code: 18,
+    name: 'Gold ore',
+    solid: true,
+    mineCost: 3,
+    mineCostWithDrill: null,
+    yields: [{ item: 'rawGoldOre', count: 1 }],
+    slumpLimit: 2,
+  },
+  ruby: {
+    code: 19,
+    name: 'Ruby',
+    solid: true,
+    mineCost: 3,
+    mineCostWithDrill: null,
+    yields: [{ item: 'ruby', count: 1 }],
+    slumpLimit: 3,
+  },
+  sapphire: {
+    code: 20,
+    name: 'Sapphire',
+    solid: true,
+    mineCost: 3,
+    mineCostWithDrill: null,
+    yields: [{ item: 'sapphire', count: 1 }],
+    slumpLimit: 3,
+  },
+  emerald: {
+    code: 21,
+    name: 'Emerald',
+    solid: true,
+    mineCost: 3,
+    mineCostWithDrill: null,
+    yields: [{ item: 'emerald', count: 1 }],
+    slumpLimit: 3,
   },
 };

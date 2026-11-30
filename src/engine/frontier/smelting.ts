@@ -9,13 +9,16 @@
 //   Smelters can be upgraded with level 2 and 3 kits you purchase at the
 //   market"):
 //   - a smelter is loaded from the store (`loadSmelter`), for 1 tap: as much
-//     of the chosen raw ore as its room for ore takes (iron and copper share
-//     it), and as much coal as its room for coal takes;
+//     of the chosen raw ore as its room for ore takes (every ore shares it:
+//     iron, copper, tin, silver, gold), and as much coal as its room for
+//     coal takes;
 //   - each night (`nightOfSmelters`, at End shift after the workers) every
 //     smelter makes up to its level's `perNight` ingots from its load, iron
 //     first: FRONTIER_SMELTER.orePerBatch ore and coalPerBatch coal for
 //     ingotsPerBatch ingots (owner, question 162: 2 raw ore + 1 coal make 2
-//     ingots; an odd last ingot burns a whole coal). The ingots go to the store;
+//     ingots; an odd last ingot burns a whole coal). The ingots go to the store.
+//     Bronze (owner, after the 0.28.0 build) takes tin and copper ore
+//     together, half of each; tin alone smelts into nothing;
 //   - a kit from the market takes it up a level (`upgradeSmelter`), for 1
 //     tap: FRONTIER_SMELTER.kits[level - 1], up to level 3;
 //   - its load and its upgrades go with the smelter (fire.ts, `stripCamp`;
@@ -154,6 +157,32 @@ function smelterData(camp: FrontierCamp): (typeof FRONTIER_SMELTER.levels)[numbe
   return FRONTIER_SMELTER.levels[Math.max(1, camp.smelterLevel) - 1] ?? null;
 }
 
+/**
+ * The camp field that counts each raw ore loaded in its smelter. For a Python
+ * reader: a dict from the ore's item id to the name of the field.
+ */
+const LOAD_FIELD: Record<
+  string,
+  'smeltIron' | 'smeltCopper' | 'smeltTin' | 'smeltSilver' | 'smeltGold'
+> = {
+  rawIronOre: 'smeltIron',
+  rawCopperOre: 'smeltCopper',
+  rawTinOre: 'smeltTin',
+  rawSilverOre: 'smeltSilver',
+  rawGoldOre: 'smeltGold',
+};
+
+/** How much of raw ore `ore` is loaded in `camp`'s smelter. */
+export function loadedOre(camp: FrontierCamp, ore: string): number {
+  const field = LOAD_FIELD[ore];
+  return field === undefined ? 0 : camp[field];
+}
+
+/** All the raw ore loaded in `camp`'s smelter: every kind shares its room. */
+export function loadedOres(camp: FrontierCamp): number {
+  return FRONTIER_SMELTER.ores.reduce((sum, ore) => sum + loadedOre(camp, ore), 0);
+}
+
 /** What loading `ore` into camp `id`'s smelter would move from the store: the ore and the coal. */
 export function loadPlan(
   state: FrontierState,
@@ -163,8 +192,8 @@ export function loadPlan(
   const camp = state.camps.find((c) => c.id === id);
   const data = camp === undefined ? null : smelterData(camp);
   if (camp === undefined || data === null) return { ore: 0, coal: 0 };
-  if (!FRONTIER_SMELTER.smelts.some((p) => p.ore === ore)) return { ore: 0, coal: 0 };
-  const oreRoom = data.ore - camp.smeltIron - camp.smeltCopper;
+  if (LOAD_FIELD[ore] === undefined) return { ore: 0, coal: 0 };
+  const oreRoom = data.ore - loadedOres(camp);
   const coalRoom = data.coal - camp.smeltCoal;
   return {
     ore: Math.max(0, Math.min(oreRoom, state.inventory.get(ore) ?? 0)),
@@ -187,10 +216,10 @@ export function loadRefusal(state: FrontierState, id: number, ore: string): Load
   if (camp === undefined) return 'missing';
   const data = smelterData(camp);
   if (data === null) return 'noSmelter';
-  if (!FRONTIER_SMELTER.smelts.some((p) => p.ore === ore)) return 'unknown';
+  if (LOAD_FIELD[ore] === undefined) return 'unknown';
   const plan = loadPlan(state, id, ore);
   if (plan.ore > 0 || plan.coal > 0) return null;
-  const full = camp.smeltIron + camp.smeltCopper >= data.ore && camp.smeltCoal >= data.coal;
+  const full = loadedOres(camp) >= data.ore && camp.smeltCoal >= data.coal;
   return full ? 'full' : 'nothing';
 }
 
@@ -198,22 +227,18 @@ export function loadRefusal(state: FrontierState, id: number, ore: string): Load
 export function loadSmelter(state: FrontierState, id: number, ore: string): FrontierState {
   if (loadRefusal(state, id, ore) !== null) return state;
   const plan = loadPlan(state, id, ore);
+  const field = LOAD_FIELD[ore];
+  if (field === undefined) return state;
   const cost: ItemStack[] = [];
-  // `as ItemStack['item']`: `ore` is one of FRONTIER_SMELTER.smelts' ores (loadRefusal checked).
+  // `as ItemStack['item']`: `ore` is one of FRONTIER_SMELTER.ores (loadRefusal checked).
   if (plan.ore > 0) cost.push({ item: ore as ItemStack['item'], count: plan.ore });
   if (plan.coal > 0) cost.push({ item: 'coal', count: plan.coal });
   return {
     ...state,
     inventory: pay(state.inventory, cost),
     camps: state.camps.map((c) =>
-      c.id === id
-        ? {
-            ...c,
-            smeltIron: c.smeltIron + (ore === 'rawIronOre' ? plan.ore : 0),
-            smeltCopper: c.smeltCopper + (ore === 'rawCopperOre' ? plan.ore : 0),
-            smeltCoal: c.smeltCoal + plan.coal,
-          }
-        : c,
+      // `[field]`: the field named by `field` (Python: setattr-like, in a new dict).
+      c.id === id ? { ...c, [field]: c[field] + plan.ore, smeltCoal: c.smeltCoal + plan.coal } : c,
     ),
   };
 }
@@ -251,47 +276,77 @@ export function upgradeSmelter(state: FrontierState, id: number): FrontierState 
 }
 
 /**
+ * How many ingots of `pair` a load allows: from `ore` of its ore (and, for
+ * an alloy, `withOre` of its second ore: a batch is half of each) and `coal`.
+ */
+function ingotsFrom(
+  pair: (typeof FRONTIER_SMELTER.smelts)[number],
+  ore: number,
+  withOre: number,
+  coal: number,
+): number {
+  const { orePerBatch, coalPerBatch, ingotsPerBatch } = FRONTIER_SMELTER;
+  const byCoal = Math.floor((coal * ingotsPerBatch) / coalPerBatch);
+  // An alloy's batch takes orePerBatch ore in all, half of each kind: the scarcer kind decides.
+  const oreIn = pair.with === undefined ? ore : 2 * Math.min(ore, withOre);
+  return Math.min(Math.floor((oreIn * ingotsPerBatch) / orePerBatch), byCoal);
+}
+
+/**
  * The night's smelting: every smelter makes up to its level's `perNight`
- * ingots from its load, iron first (see the top of this file). `smelted` is
- * what went to the store, one stack an ingot.
+ * ingots from its load, in FRONTIER_SMELTER.smelts' order (see the top of
+ * this file): iron, then bronze from tin and copper together, then copper,
+ * silver and gold. `smelted` is what went to the store, one stack an ingot.
  */
 export function nightOfSmelters(state: FrontierState): {
   state: FrontierState;
   smelted: ItemStack[];
 } {
-  if (!state.camps.some((c) => c.smelter && c.smeltIron + c.smeltCopper > 0 && c.smeltCoal > 0)) {
+  if (!state.camps.some((c) => c.smelter && loadedOres(c) > 0 && c.smeltCoal > 0)) {
     return { state, smelted: [] };
   }
   const made = new Map<string, number>();
   const { orePerBatch, coalPerBatch, ingotsPerBatch } = FRONTIER_SMELTER;
+  let changed = false;
   const camps = state.camps.map((camp) => {
     const data = smelterData(camp);
     if (data === null) return camp;
     let left = data.perNight;
     let coal = camp.smeltCoal;
-    const loads: Record<string, number> = {
-      rawIronOre: camp.smeltIron,
-      rawCopperOre: camp.smeltCopper,
-    };
+    const loads: Record<string, number> = {};
+    for (const ore of FRONTIER_SMELTER.ores) loads[ore] = loadedOre(camp, ore);
     for (const pair of FRONTIER_SMELTER.smelts) {
       // Ingots this ore can give tonight: what is left of the night's count,
-      // what the ore allows, and what the coal allows.
-      const byOre = Math.floor(((loads[pair.ore] ?? 0) * ingotsPerBatch) / orePerBatch);
-      const byCoal = Math.floor((coal * ingotsPerBatch) / coalPerBatch);
-      const n = Math.min(left, byOre, byCoal);
+      // and what the ore and the coal allow.
+      const second = pair.with === undefined ? 0 : (loads[pair.with] ?? 0);
+      const n = Math.min(left, ingotsFrom(pair, loads[pair.ore] ?? 0, second, coal));
       if (n <= 0) continue;
-      loads[pair.ore] = (loads[pair.ore] ?? 0) - Math.ceil((n * orePerBatch) / ingotsPerBatch);
+      const oreUsed = Math.ceil((n * orePerBatch) / ingotsPerBatch);
+      if (pair.with === undefined) {
+        loads[pair.ore] = (loads[pair.ore] ?? 0) - oreUsed;
+      } else {
+        // Half of each kind (an odd ingot takes one of each).
+        const each = Math.ceil(oreUsed / 2);
+        loads[pair.ore] = (loads[pair.ore] ?? 0) - each;
+        loads[pair.with] = (loads[pair.with] ?? 0) - each;
+      }
       coal -= Math.ceil((n * coalPerBatch) / ingotsPerBatch);
       left -= n;
       made.set(pair.ingot, (made.get(pair.ingot) ?? 0) + n);
     }
+    if (left === data.perNight) return camp;
+    changed = true;
     return {
       ...camp,
       smeltIron: loads['rawIronOre'] ?? 0,
       smeltCopper: loads['rawCopperOre'] ?? 0,
+      smeltTin: loads['rawTinOre'] ?? 0,
+      smeltSilver: loads['rawSilverOre'] ?? 0,
+      smeltGold: loads['rawGoldOre'] ?? 0,
       smeltCoal: coal,
     };
   });
+  if (!changed) return { state, smelted: [] };
   let inventory = state.inventory;
   const smelted: ItemStack[] = [];
   for (const pair of FRONTIER_SMELTER.smelts) {

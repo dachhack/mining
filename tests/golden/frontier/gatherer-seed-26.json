@@ -1,10 +1,10 @@
 {
   "description": "The gatherer on another seed: places two more camps, brings all three to level 2, builds a smelter, never hungry",
   "recordedWith": "gatherer",
-  "engineVersion": "0.28.0",
+  "engineVersion": "0.29.0",
   "seed": 26,
-  "stepCount": 1023,
-  "expectedHash": "99b45053460f1ede",
+  "stepCount": 1021,
+  "expectedHash": "5c29a0b33e84a442",
   "steps": [
     "tap 9,14",
     "tap 7,15",
@@ -924,14 +924,10 @@
     "buy axe 1",
     "fillContract t1-kiln",
     "buy sapling 2",
-    "fillContract t1-apples",
-    "buy mapleSapling 2",
     "takeContract t1-firewood",
     "closeMarket",
-    "plant 28,4 mapleSapling",
-    "plant 28,5 mapleSapling",
-    "plant 30,8 sapling",
-    "plant 21,1 sapling",
+    "plant 28,4 sapling",
+    "plant 28,5 sapling",
     "tap 0,26",
     "tap 8,30",
     "tap 8,29",
@@ -1028,6 +1024,8 @@
     "tap 6,29",
     "tap 6,28",
     "tap 6,27",
+    "tap 14,30",
+    "tap 14,29",
     "endShift"
   ]
 }

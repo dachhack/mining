@@ -49,6 +49,12 @@ const BLOCK_CHARS: Partial<Record<BlockId, string>> = {
   unstableOre: 'U',
   relic: 'r',
   keystone: 'k',
+  tinOre: 't',
+  silverOre: 's',
+  goldOre: 'g',
+  ruby: 'R',
+  sapphire: 'S',
+  emerald: 'E',
 };
 
 const CHAR_BY_CODE = new Map<number, string>();

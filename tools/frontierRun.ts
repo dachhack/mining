@@ -251,6 +251,8 @@ export function craftStep(state: FrontierState): FrontierStep | null {
   for (const camp of state.camps) {
     if (smelterUpgradeRefusal(state, camp.id) === null) return `upgradeSmelter ${camp.id}`;
     for (const pair of FRONTIER_SMELTER.smelts) {
+      // Tin smelts only beside copper (bronze): load it once copper is in.
+      if (pair.with !== undefined && camp.smeltCopper === 0) continue;
       const plan = loadPlan(state, camp.id, pair.ore);
       const coalIn = camp.smeltCoal + plan.coal;
       if (plan.ore >= FRONTIER_SMELTER.orePerBatch && coalIn >= FRONTIER_SMELTER.coalPerBatch) {
@@ -283,7 +285,20 @@ const GATHERER_STONE_KEPT = 100;
  * them: crystal, rare ore and relics have no other use (design doc section
  * 7), and tier-3 contracts ask for them (progression PR 5).
  */
-const GATHERER_SELLS_ALL = ['crystal', 'rareOre', 'relic'];
+const GATHERER_SELLS_ALL = [
+  'crystal',
+  'rareOre',
+  // Silver, gold and the gems (owner, after the 0.28.0 build). Heirlooms and
+  // keystones are not sold: they are the family's.
+  'rawSilverOre',
+  'rawGoldOre',
+  'silverIngot',
+  'goldIngot',
+  'bronzeIngot',
+  'ruby',
+  'sapphire',
+  'emerald',
+];
 
 /**
  * On a market day (docs/plans/progression-phases.md, section 3): buy an

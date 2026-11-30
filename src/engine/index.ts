@@ -98,7 +98,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.28.0';
+export const ENGINE_VERSION = '0.29.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {

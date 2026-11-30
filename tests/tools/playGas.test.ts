@@ -183,13 +183,13 @@ describe('the forecast says what gas and charges will do (design doc 11)', () =>
     const state = pit(['00'], {}, ['r#']);
     plant(state, 1, 0, 0);
     expect(forecastOf(state)).toContain(
-      'The Relic on x0 y0 is in the blast: it may be destroyed (50 chances in 100), and is ' +
+      'The Heirloom on x0 y0 is in the blast: it may be destroyed (50 chances in 100), and is ' +
         'otherwise left in place.',
     );
     const { state: after, events } = endShift(state);
     const told = describeEvents(after, events).join(' ');
-    const survived = told.includes('The Relic on x0 y0 was in the blast and survived');
-    const destroyed = told.includes('Relic on x0 y0');
+    const survived = told.includes('The Heirloom on x0 y0 was in the blast and survived');
+    const destroyed = told.includes('Heirloom on x0 y0');
     expect(survived || destroyed).toBe(true);
   });
 

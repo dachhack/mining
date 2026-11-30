@@ -28,6 +28,7 @@ import { FRONTIER_BOARD, FRONTIER_SMELTER } from '../../data/frontier';
 import { depthAt } from '../heightmap';
 import { blockAt } from '../state';
 import type { GameState } from '../state';
+import { loadedOre } from './smelting';
 import type { FrontierState } from './state';
 
 /** What the ground still holds, by item: kept for each cube and each depth limit. */
@@ -78,14 +79,18 @@ export function worldStock(state: FrontierState, maxDepth = Infinity): Map<strin
     const add = (item: string, n: number): void => {
       if (n > 0) stock.set(item, (stock.get(item) ?? 0) + n);
     };
-    add('rawIronOre', camp.smeltIron);
-    add('rawCopperOre', camp.smeltCopper);
+    for (const ore of FRONTIER_SMELTER.ores) add(ore, loadedOre(camp, ore));
     add('coal', camp.smeltCoal);
   }
   // Ingots from smelting: as many batches as the scarcer of ore and coal allows.
   for (const pair of FRONTIER_SMELTER.smelts) {
+    // An alloy (bronze) takes half of each of its two ores: the scarcer decides.
+    const ore =
+      pair.with === undefined
+        ? (stock.get(pair.ore) ?? 0)
+        : 2 * Math.min(stock.get(pair.ore) ?? 0, stock.get(pair.with) ?? 0);
     const batches = Math.min(
-      Math.floor((stock.get(pair.ore) ?? 0) / FRONTIER_SMELTER.orePerBatch),
+      Math.floor(ore / FRONTIER_SMELTER.orePerBatch),
       Math.floor((stock.get('coal') ?? 0) / FRONTIER_SMELTER.coalPerBatch),
     );
     stock.set(pair.ingot, (stock.get(pair.ingot) ?? 0) + batches * FRONTIER_SMELTER.ingotsPerBatch);
