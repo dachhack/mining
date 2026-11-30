@@ -357,6 +357,10 @@ const HIRE_REFUSALS: Record<string, string> = {
 };
 const PLACE_HINT = 'Tap the middle of a flat, lit 3 × 3 patch for the new camp.';
 const PLACE_CHOSEN_HINT = 'Tap Place camp to build here, or tap another spot.';
+// The deep camp's own words (owner, after the 0.29.0 build: "Can't place the
+// deep camp": the camp's hint asked for a flat patch, which a deep camp does not need).
+const PLACE_DEEP_HINT = `Tap a lit square at depth ${FRONTIER_DEEP_CAMP.minDepth} or more for the deep camp.`;
+const PLACE_DEEP_CHOSEN_HINT = 'Tap Place deep to build here, or tap another spot.';
 const NOT_LEVEL_TEXT = 'Ground not level: a camp needs a flat 3 × 3.';
 const DEMOLISH_FIRST = 'Build another camp that covers this one first.';
 const NO_TAPS_HINT = 'No taps left this shift: tap End shift to carry on.';
@@ -3404,15 +3408,21 @@ export function mountCampLab(
     head.append(cancel);
 
     // The line says why "Place camp" is off, whenever it is.
-    const body = element('p', 'lab2-panel-line');
+    // Two lines' room, wrapped: one line cut the deep camp's words off
+    // (owner, after the 0.29.0 build: "Can't place the deep camp").
+    const body = element('p', 'lab2-panel-line lab2-place-line');
     body.dataset['testid'] = 'lab2-place-line';
     const refusal = target === null ? null : placeRefusal(world, target.x, target.y, placingDeep);
     const placeCost = placingDeep ? FRONTIER_DEEP_CAMP.cost : LAB_NEW_CAMP_COST;
     const missing = missingText(placeCost);
     if (target === null) {
       body.textContent = placingDeep
-        ? `Any lit 3 × 3 that levels at depth ${FRONTIER_DEEP_CAMP.minDepth}+: its concrete foundation digs the patch level. Ring ${FRONTIER_DEEP_CAMP.radius}; mines as level ${FRONTIER_DEEP_CAMP.level}.`
+        ? `Tap a lit square at depth ${FRONTIER_DEEP_CAMP.minDepth} or more. The foundation digs its 3 × 3 level. Mines as level ${FRONTIER_DEEP_CAMP.level}.`
         : PLACE_HINT;
+    } else if (refusal === 'tooShallow') {
+      // How deep the spot is, and what is needed: short enough to read whole.
+      body.textContent = `Too shallow: this 3 × 3 goes down to depth ${foundationDepthOf(world, target.x, target.y)}. A deep camp needs depth ${FRONTIER_DEEP_CAMP.minDepth}.`;
+      body.classList.add('lab2-panel-warn');
     } else if (refusal !== null && refusal !== 'cost') {
       body.textContent = placeRefusalText(refusal);
       body.classList.add('lab2-panel-warn');
@@ -3914,7 +3924,16 @@ export function mountCampLab(
     if (mode.kind === 'placing') {
       // While placing, the hint says what to do next: choose a spot, then
       // tap Place camp (the panel says why a spot is refused, if it is).
-      setHint(mode.target === null ? PLACE_HINT : PLACE_CHOSEN_HINT, false);
+      setHint(
+        mode.target === null
+          ? placingDeep
+            ? PLACE_DEEP_HINT
+            : PLACE_HINT
+          : placingDeep
+            ? PLACE_DEEP_CHOSEN_HINT
+            : PLACE_CHOSEN_HINT,
+        false,
+      );
     }
     showTray();
     draw();
@@ -4557,8 +4576,23 @@ export function mountCampLab(
     holdOver({ x, y });
   }
 
+  /**
+   * True while a held finger chooses instead of digging: with a tool open
+   * (placing a camp, planting, building), a press held long is that tool's
+   * tap, not a dig (owner, after the 0.29.0 build: "Can't place the deep
+   * camp": a careful, slow press on the spot started a dig preview instead).
+   */
+  function holdChooses(): boolean {
+    return mode.kind === 'placing' || mode.kind === 'planting' || mode.kind === 'building';
+  }
+
   /** The held finger is over `square` (or off the map): show what a dig there would do. */
   function holdOver(square: { x: number; y: number } | null): void {
+    if (holdChooses()) {
+      // Placing a camp: the spot follows the held finger. The other tools act when it lifts.
+      if (square !== null && mode.kind === 'placing') tapWhilePlacing(square.x, square.y);
+      return;
+    }
     if (square === null) {
       setHeld(null);
       setHint('Let go here to dig nothing.', false);
@@ -4592,6 +4626,11 @@ export function mountCampLab(
 
   /** The held finger lifted over `square` (or off the map): dig there, if it can. */
   function holdEnd(square: { x: number; y: number } | null, cancelled: boolean): void {
+    if (holdChooses()) {
+      // The camp's spot is chosen already; planting and building act now, as a tap.
+      if (square !== null && !cancelled && mode.kind !== 'placing') tap(square.x, square.y);
+      return;
+    }
     setHeld(null);
     if (square === null || cancelled) {
       setHint('Nothing dug.', false);
