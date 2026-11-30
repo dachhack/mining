@@ -22,6 +22,7 @@ import type { ItemStack } from '../../data';
 import { FRONTIER_MARKET, FRONTIER_MINERS } from '../../data/frontier';
 import type { FrontierLot } from '../../data/frontier';
 import { canAfford, pay } from './camps';
+import { tapsPerShift } from './crew';
 import { gained } from './surface';
 import { contractStage } from './contracts';
 import type { FrontierState } from './state';
@@ -159,7 +160,12 @@ export function trade(
     return state;
   }
   const { give, get } = tradeOf(side, lot, lots);
-  return { ...state, inventory: gained(pay(state.inventory, [give]), get) };
+  const inventory = gained(pay(state.inventory, [give]), get);
+  // A miner hired works from today (owner, after the 0.30.0 build: "Buying
+  // a miner did not increase my turns"): the day's taps were set before the
+  // market opened, so the taps the bigger crew adds are added now.
+  const moreTaps = tapsPerShift(inventory) - tapsPerShift(state.inventory);
+  return { ...state, inventory, tapsLeft: state.tapsLeft + moreTaps };
 }
 
 /**

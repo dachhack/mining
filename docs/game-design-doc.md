@@ -254,12 +254,12 @@ The owner (2026-11-24): "Marauders can come and steal things from your camps and
 There is no avatar. The crew is abstract: it has no position, and it does the work the player taps.
 
 - **No health, no rest** (owner, after the 0.22.0 build: "We don't need crew life anymore. Let's scrap that and the resting."): the crew cannot be lost. Each item of upkeep that cannot be paid costs [Default] 10 taps of the next shift (`FRONTIER_SHIFT.tapsLostPerUnpaid`; owner's choice, "Fewer taps next shift"), never below 0. (Until engine 0.22.0 the crew had 10 health, lost 1 for each unpaid item, rested at a camp to heal, and at 0 the run was lost.)
-- **Miners** (owner, after the 0.20.0 build: "Let's add miners to the market. You can hire a miner to add to the crew. You just pay them a annual salary when you hire them. They just need food upkeep."): hired at the market for 200 coins each (owner, after the 0.21.0 build: "Miners should be expensive. Like 200."; they were 80), the salary paid once, up to 4 (`FRONTIER_MINERS`); never sold or stolen. Each eats [Default] 1 food whenever the crew eats. The miners held set the crew's level, from the next shift:
+- **Miners** (owner, after the 0.20.0 build: "Let's add miners to the market. You can hire a miner to add to the crew. You just pay them a annual salary when you hire them. They just need food upkeep."): hired at the market for 200 coins each (owner, after the 0.21.0 build: "Miners should be expensive. Like 200."; they were 80), the salary paid once, up to 4 (`FRONTIER_MINERS`); never sold or stolen. Each eats [Default] 1 food whenever the crew eats. The miners held set the crew's level. A miner hired on a market day adds its taps to that day at once (owner, after the 0.30.0 build: "Buying a miner did not increase my turns"; the day's taps are set before the market opens, so until engine 0.31.0 they counted only from the next shift):
 
   | Miners | Taps a shift | Long press |
   |---|---|---|
   | 0 | 100 | digs the 3 × 3 round the square: 1 tap a square dug |
-  | 1 | 125 | the same: 1 tap a square dug |
+  | 1 | 125 | digs the 3 × 3 round the square: the lesser of [Default] 5 taps and the squares dug (owner, after the 0.30.0 build: a miner "did not ... make long tap mining less expensive"; until engine 0.31.0, 1 tap a square) |
   | 2 | 135 | digs the 3 × 3 round the square: the lesser of 4 taps and the squares dug |
   | 3 | 150 | the same, the lesser of 3 and the squares dug |
   | 4 | 165 | the same, the lesser of 2 and the squares dug |

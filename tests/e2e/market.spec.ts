@@ -6,7 +6,12 @@
 // The runs are saved and opened as the game opens any saved run.
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { FRONTIER_MARKET, FRONTIER_RUN, FRONTIER_SHIFT } from '../../src/data/frontier';
+import {
+  FRONTIER_MARKET,
+  FRONTIER_MINERS,
+  FRONTIER_RUN,
+  FRONTIER_SHIFT,
+} from '../../src/data/frontier';
 import { createFrontier, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
@@ -142,4 +147,22 @@ test('an item you have and would gain nothing from buying again is not on sale',
   // Without one, the axe is on sale.
   await openGame(page, worldOn(10, { coin: 100 }, true));
   await expect(page.getByTestId('lab2-buy-one-axe')).toBeVisible();
+});
+
+test('a miner hired at the market adds its taps to the day at once, and the note says what it gives', async ({
+  page,
+}) => {
+  // Owner, after the 0.30.0 build: "Buying a miner did not increase my turns
+  // or make long tap mining less expensive".
+  await openGame(page, worldOn(10, { coin: 250 }, true));
+  const hud = page.getByTestId('lab2-hud');
+  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps));
+  await page.getByTestId('lab2-buy-one-miner').click();
+  const first = FRONTIER_MINERS.levels[0];
+  await expect(hud).toHaveAttribute('data-taps', String(first?.taps ?? 0));
+  const note = page.getByTestId('lab2-book-note');
+  await expect(note).toContainText(
+    `+${(first?.taps ?? 0) - FRONTIER_SHIFT.taps} taps a shift, from today`,
+  );
+  await expect(note).toContainText(`at most ${first?.areaCost ?? 0} taps`);
 });

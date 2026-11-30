@@ -3076,6 +3076,14 @@ export function mountCampLab(
     const coins = countText(lot.coins * lots, FRONTIER_MARKET.coin);
     bookNote.textContent =
       side === 'sell' ? `Sold ${goods} for ${coins}.` : `Bought ${goods} for ${coins}.`;
+    if (side === 'buy' && lot.item === FRONTIER_MINERS.item) {
+      // What the bigger crew gives, said at once (owner, after the 0.30.0
+      // build: "Buying a miner did not increase my turns or make long tap
+      // mining less expensive").
+      const more = next.turn.tapsLeft - world.turn.tapsLeft;
+      const cap = areaCost(next.lab.counts);
+      bookNote.textContent = `Hired ${goods} for ${coins}: +${more} taps a shift, from today (${next.turn.tapsLeft} now). A long-press dig of a 3 × 3 costs at most ${cap ?? 9} taps.`;
+    }
     setWorld(next);
     const fresh = bookCard.querySelector('.lab2-book-list');
     if (fresh !== null) fresh.scrollTop = scroll;

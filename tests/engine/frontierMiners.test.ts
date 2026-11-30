@@ -62,6 +62,25 @@ describe('miners', () => {
     expect(night.tapsLeft).toBe(150);
   });
 
+  it('hired on a market day, add their taps to that day at once', () => {
+    // Owner, after the 0.30.0 build: "Buying a miner did not increase my
+    // turns". The day's taps are set before the market opens, so a miner
+    // hired there used to count only from the next shift.
+    const market: FrontierState = {
+      ...world({ inventory: { coin: 1000 } }),
+      shift: 10,
+      marketOpen: true,
+      tapsLeft: 90, // 10 lost to unpaid upkeep: the loss stays
+    };
+    const one = act(market, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 1 });
+    expect(one.tapsLeft).toBe(90 + (125 - FRONTIER_SHIFT.taps));
+    const three = act(one, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 2 });
+    expect(three.tapsLeft).toBe(90 + (150 - FRONTIER_SHIFT.taps));
+    // Anything else bought changes no taps.
+    const wood = act(market, { kind: 'buy', item: 'wood', lots: 1 });
+    expect(wood.tapsLeft).toBe(90);
+  });
+
   it('each eat when the crew eats', () => {
     const food = (d: { item: string }[]): number => d.filter((x) => x.item === 'food').length;
     expect(food(upkeepDue(2, 1, 0))).toBe(1);
@@ -75,12 +94,12 @@ describe('miners', () => {
 describe('the long-press dig of a 3 x 3', () => {
   const C = { x: MID + 4, y: MID };
 
-  it('works without miners too, for 1 tap a square dug (fewer than 2 miners)', () => {
+  it('works without miners too, for 1 tap a square dug', () => {
     // Owner, after the 0.21.0 build: "Long press should always be mine
     // everything possible in 3 by 3 at the expense of one move for each square
     // dug unless you have hired miners."
-    expect(areaCost(new Map([['miner', 1]]))).toBe(null);
-    for (const n of [0, 1]) {
+    expect(areaCost(new Map())).toBe(null);
+    for (const n of [0]) {
       const w = withMiners(n);
       expect(digAreaRefusal(w, C.x, C.y), `${n} miners`).toBe(null);
       const out = act(w, { kind: 'digArea', ...C });
@@ -92,7 +111,10 @@ describe('the long-press dig of a 3 x 3', () => {
   });
 
   it('digs every diggable square once, for the lesser of the crew cost and the squares dug', () => {
+    // The first miner too (owner, after the 0.30.0 build: buying a miner did
+    // not "make long tap mining less expensive"): 5, then the owner's 4, 3, 2.
     for (const [n, cost] of [
+      [1, 5],
       [2, 4],
       [3, 3],
       [4, 2],

@@ -286,16 +286,20 @@ export const FRONTIER_FOODS: ItemStack[] = [
  * market (its lot is the salary, paid once) and held as the item `miner`, up
  * to `most`. Each eats `foodEach` food every FRONTIER_SHIFT.foodEveryShifts
  * shifts, on top of the crew's own. The miners held set the crew's level:
- * `levels[n - 1]` with n miners gives the taps a shift and, from 2 miners,
- * a long press that digs every diggable square of the 3 x 3 round it for
- * the lesser of `areaCost` and the squares dug (dig.ts).
+ * `levels[n - 1]` with n miners gives the taps a shift (a miner hired on a
+ * market day adds the difference to that day at once) and a long press that
+ * digs every diggable square of the 3 x 3 round it for the lesser of
+ * `areaCost` and the squares dug (dig.ts).
  */
 export const FRONTIER_MINERS = {
   item: 'miner' as ItemId,
   most: 4,
   foodEach: 1,
   levels: [
-    { taps: 125, areaCost: null },
+    // The first miner caps the dig too ([Default] 5; owner, after the 0.30.0
+    // build: a miner "did not ... make long tap mining less expensive").
+    // Until engine 0.31.0 it had no cap. The owner's own: 4, 3, 2.
+    { taps: 125, areaCost: 5 },
     { taps: 135, areaCost: 4 },
     { taps: 150, areaCost: 3 },
     { taps: 165, areaCost: 2 },

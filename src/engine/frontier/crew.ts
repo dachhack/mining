@@ -5,11 +5,12 @@
 // A miner is hired at the market (FRONTIER_MARKET, lot 'miner': its price is
 // the salary, paid once) and held as the item FRONTIER_MINERS.item, never
 // sold or stolen, up to FRONTIER_MINERS.most. The miners held set:
-// - the taps of every shift after they are hired (`tapsPerShift`);
+// - the taps of every shift (`tapsPerShift`); hired on a market day, the
+//   taps they add are added to that day at once (market.ts, `trade`);
 // - the food the crew eats: FRONTIER_MINERS.foodEach more for each miner,
 //   whenever food is due (shift.ts, `upkeepDue`);
-// - from 2 miners, a cheaper long-press dig of a 3 x 3 (dig.ts, `areaCost`;
-//   without them it costs a tap a square).
+// - a cheaper long-press dig of a 3 x 3 (dig.ts, `areaCost`; without them
+//   it costs a tap a square): at most 5 taps with 1 miner, then 4, 3, 2.
 //
 // The numbers are in src/data/frontier.ts.
 
