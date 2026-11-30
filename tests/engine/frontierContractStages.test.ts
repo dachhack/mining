@@ -44,7 +44,7 @@ function at(
 
 const ITEMS_BY_STAGE: Record<number, string[]> = {
   1: ['clay', 'stone', 'wood', 'hay'],
-  2: ['coal', 'rawIronOre', 'rawCopperOre', 'rawTinOre', 'apple', 'lumber'],
+  2: ['coal', 'rawIronOre', 'rawCopperOre', 'rawTinOre', 'apple', 'lumber', 'cider'],
   3: ['wheat', 'corn', 'carrot', 'potato', 'animal', 'syrup', 'mushroom'],
 };
 

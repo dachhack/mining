@@ -401,6 +401,8 @@ export interface FrontierRecipe {
   needsSmelter: boolean;
   /** True if it is made only while a sugar shack stands somewhere (FRONTIER_SUGAR_SHACK). */
   needsSugarShack?: boolean;
+  /** True if it is made only while a cider house stands somewhere (FRONTIER_CIDER_HOUSE). */
+  needsCiderHouse?: boolean;
   /** True if it is made only while a saw house stands somewhere (FRONTIER_SAW_HOUSE). */
   needsSawHouse?: boolean;
 }
@@ -481,6 +483,16 @@ export const FRONTIER_RECIPES: FrontierRecipe[] = [
     output: { item: 'syrup', count: 1 },
     needsSmelter: false,
     needsSugarShack: true,
+  },
+  // Cider from apples, pressed at a cider house (owner, after the 0.29.0
+  // build; asked, as the sugar shack: 3 apples a cider, 1 tap).
+  {
+    id: 'cider',
+    name: 'Cider',
+    inputs: [{ item: 'apple', count: 3 }],
+    output: { item: 'cider', count: 1 },
+    needsSmelter: false,
+    needsCiderHouse: true,
   },
   // Lumber, sawn from wood at a saw house (owner, after the 0.22.0 build:
   // "Let's make lumber productable if you have a saw house"; asked, 2 wood a lumber).
@@ -566,6 +578,20 @@ export const FRONTIER_SUGAR_SHACK = {
   cost: [
     { item: 'wood', count: 15 },
     { item: 'clay', count: 10 },
+  ] as ItemStack[],
+};
+
+/**
+ * The cider house (owner, after the 0.29.0 build: "Let's add a cider house
+ * one square building"; asked: as the sugar shack; cider to sell and for
+ * contracts; 15 wood and 10 stone): a one-square building, built as the saw
+ * house is (buildings.ts), for `cost` and 1 tap. While one stands anywhere,
+ * the recipe book presses apples into cider (FRONTIER_RECIPES, 'cider').
+ */
+export const FRONTIER_CIDER_HOUSE = {
+  cost: [
+    { item: 'wood', count: 15 },
+    { item: 'stone', count: 10 },
   ] as ItemStack[],
 };
 
@@ -780,6 +806,8 @@ export const FRONTIER_MARKET = {
     // Maple sap and the syrup boiled from it (owner, after the 0.17.0 build).
     { item: 'sap', count: 2, coins: 1 },
     { item: 'syrup', count: 1, coins: 8 },
+    // Cider (owner, after the 0.29.0 build): more than the 3 apples in it fetch (1.5).
+    { item: 'cider', count: 1, coins: 4 },
     // Lumber (owner, after the 0.22.0 build): twice what its 2 wood fetch.
     { item: 'lumber', count: 1, coins: 2 },
     // Mushrooms (owner, after the 0.17.0 build: "mushrooms sell for gold").
@@ -1060,6 +1088,16 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     pays: 18,
     surface: true,
   },
+  // Cider, pressed at a cider house (owner, after the 0.29.0 build).
+  {
+    id: 't1-cider',
+    tier: 1,
+    stage: 2,
+    name: 'Cider for the inn',
+    asks: [{ item: 'cider', count: 6 }],
+    pays: 40,
+    surface: true,
+  },
   {
     id: 't1-syrup',
     tier: 1,
@@ -1193,6 +1231,15 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     stage: 4,
     name: 'Lumber for a barn',
     asks: [{ item: 'lumber', count: 40 }],
+    pays: 220,
+    surface: true,
+  },
+  {
+    id: 't2-cider',
+    tier: 2,
+    stage: 4,
+    name: 'Cider for the harvest fair',
+    asks: [{ item: 'cider', count: 30 }],
     pays: 220,
     surface: true,
   },
@@ -1394,6 +1441,7 @@ export const FRONTIER_BOARD = {
     'animal',
     'apple',
     'syrup',
+    'cider',
     'lumber',
     'wheat',
     'corn',

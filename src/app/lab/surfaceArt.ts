@@ -776,6 +776,19 @@ export function labItemIcon(item: string, className: string): HTMLCanvasElement 
       ctx.fillStyle = '#efd3a0';
       ctx.fillRect(s * 0.78, s * top + s * 0.02, s * 0.06, s * 0.11);
     }
+  } else if (item === 'cider') {
+    // Cider: a mug of gold cider with a white head and a handle.
+    ctx.fillStyle = '#2a2420';
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = '#d8d0c0';
+    ctx.lineWidth = s * 0.06;
+    ctx.beginPath();
+    ctx.arc(s * 0.7, s * 0.56, s * 0.13, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.fillStyle = '#e0a52a';
+    ctx.fillRect(s * 0.26, s * 0.32, s * 0.44, s * 0.52);
+    ctx.fillStyle = '#f5efe0';
+    ctx.fillRect(s * 0.24, s * 0.22, s * 0.48, s * 0.14);
   } else if (item === 'sap' || item === 'syrup') {
     // Sap: a pale drop. Syrup: a small jug of amber syrup.
     ctx.fillStyle = '#2a2420';

@@ -198,6 +198,7 @@ import {
   drawMushroom,
   drawSawHouse,
   drawSugarShack,
+  drawCiderHouse,
   drawWorkCamp,
   mushroomLook,
 } from './buildingArt';
@@ -288,6 +289,13 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       short: 'Shack',
       icon: '🍁',
       does: 'Boils maple sap into syrup.',
+    },
+    {
+      kind: 'ciderHouse',
+      name: 'Cider house',
+      short: 'Cider',
+      icon: '🍎',
+      does: 'Presses apples into cider.',
     },
     // Work camps, 2 x 2 (owner, after the 0.20.0 build).
     {
@@ -1417,6 +1425,7 @@ export function mountCampLab(
         const building = buildingOn(x, y);
         if (building?.kind === 'sawHouse') drawSawHouse(ctx, box);
         if (building?.kind === 'sugarShack') drawSugarShack(ctx, box);
+        if (building?.kind === 'ciderHouse') drawCiderHouse(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -2236,6 +2245,7 @@ export function mountCampLab(
       'hay',
       'sap',
       'syrup',
+      'cider',
       'lumber',
       'mushroom',
       FRONTIER_MINERS.item,
@@ -2667,6 +2677,11 @@ export function mountCampLab(
           note.dataset['testid'] = `lab2-recipe-why-${recipe.id}`;
           text.append(note);
         }
+        if (why === 'noCiderHouse') {
+          const note = element('span', 'lab2-recipe-why', 'Needs a cider house: build one with ⊕.');
+          note.dataset['testid'] = `lab2-recipe-why-${recipe.id}`;
+          text.append(note);
+        }
         if (why === 'noSawHouse') {
           const note = element('span', 'lab2-recipe-why', 'Needs a saw house: build one with ⊕.');
           note.dataset['testid'] = `lab2-recipe-why-${recipe.id}`;
@@ -3075,6 +3090,9 @@ export function mountCampLab(
     }
     if (makes?.item === 'syrup') {
       return 'Sells well at the market. Needs a sugar shack.';
+    }
+    if (makes?.item === 'cider') {
+      return 'Sells for more than its apples, and cider contracts ask for it. Needs a cider house.';
     }
     if (makes?.item === 'lumber') {
       return 'For lumber contracts, or sell it at the market. Needs a saw house.';

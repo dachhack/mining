@@ -34,6 +34,8 @@ const SURFACE_ITEMS = [
   'carrot',
   'potato',
   'lumber',
+  // Pressed from apples at a cider house (owner, after the 0.29.0 build).
+  'cider',
 ];
 
 describe('surface contracts', () => {

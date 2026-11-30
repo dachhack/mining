@@ -459,6 +459,11 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (shack !== null) {
     return `build sugarShack ${shack[2] ?? ''},${shack[3] ?? ''}`;
   }
+  // "cider X,Y" builds a cider house.
+  const cider = /^(cider|ciderhouse) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (cider !== null) {
+    return `build ciderHouse ${cider[2] ?? ''},${cider[3] ?? ''}`;
+  }
   const plantStep = /^plant (\d+)[ ,]+(\d+) ([a-z]+)$/.exec(text);
   if (plantStep !== null) {
     // "sapling" or "applesapling" (the typed text is lower case).
@@ -644,7 +649,7 @@ function squareChars(state: FrontierState, sight: string, x: number, y: number):
   else if (state.features[i] === APPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'A' : 'a';
   else if (state.features[i] === MAPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'M' : 'y';
   else if (buildingAt(state, x, y) !== null)
-    first = buildingAt(state, x, y)?.kind === 'sawHouse' ? 'H' : 'S';
+    first = { sawHouse: 'H', ciderHouse: 'C' }[buildingAt(state, x, y)?.kind as string] ?? 'S';
   else if (state.planted[i] === true) first = 's';
   else if (depth >= state.cube.size.z) first = '_';
   else {
@@ -737,7 +742,7 @@ export function frontierView(session: FrontierSession): string {
   lines.push('', ...mapLines(state), '');
   lines.push(
     'Map: two characters a square: what is on it, then its depth. ?? fog, -- out of range now.',
-    '  m animal  " grass  T tree  A apple tree (a: no apples)  M maple (y: no sap)  H saw house  S sugar shack  s sapling  N camp N\'s middle  + camp ground',
+    '  m animal  " grass  T tree  A apple tree (a: no apples)  M maple (y: no sap)  H saw house  S sugar shack  C cider house  s sapling  N camp N\'s middle  + camp ground',
     '  . dirt  # stone  k clay  o coal  H hard rock  i iron  u copper  x crystal  R rubble  _ nothing left',
     '  ~ flooded  P pump on the water  * fire  D dragon',
   );
@@ -845,7 +850,14 @@ export function lookText(session: FrontierSession, x: number, y: number): string
   if (feature === APPLE_TREE) parts.push(`an apple tree with ${state.apples[i] ?? 0} apple(s)`);
   if (feature === MAPLE_TREE) parts.push(`a maple tree with ${state.apples[i] ?? 0} sap`);
   const building = buildingAt(state, x, y);
-  if (building !== null) parts.push(building.kind === 'sawHouse' ? 'a saw house' : 'a sugar shack');
+  if (building !== null)
+    parts.push(
+      building.kind === 'sawHouse'
+        ? 'a saw house'
+        : building.kind === 'ciderHouse'
+          ? 'a cider house'
+          : 'a sugar shack',
+    );
   const stump = state.stumps[i] ?? NO_FEATURE;
   if (stump !== NO_FEATURE) {
     const tree =
