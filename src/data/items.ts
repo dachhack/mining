@@ -91,7 +91,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rawIronOre: { name: 'Raw iron ore' },
   rawCopperOre: { name: 'Raw copper ore' },
   crystal: { name: 'Crystal' },
-  rareOre: { name: 'Rare ore' },
+  // Platinum (owner, after the 0.31.0 build); the id is still 'rareOre'.
+  rareOre: { name: 'Raw platinum' },
   // The family's heirlooms (owner, after the 0.28.0 build): the id is still 'relic'.
   relic: { name: 'Heirlooms' },
   keystone: { name: 'Keystone' },

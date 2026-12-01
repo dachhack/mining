@@ -87,7 +87,7 @@ import { digArea, digAreaRefusal } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
 import { hire, hireRefusal, nightOfWorkers } from './workers';
-import type { Hire } from './workers';
+import type { Hire, UnfedCamp } from './workers';
 import { frontierTap } from './tap';
 import type { FrontierTap } from './tap';
 import { GRASS, NO_FEATURE } from './state';
@@ -175,6 +175,8 @@ export interface ShiftReport {
   workerGathered: number;
   /** Work camps whose upkeep could not be paid: their workers skipped the night. */
   workCampsIdle: number;
+  /** Each of them: which camp, what it was due, and what the store was short of (workers.ts). */
+  workCampsUnfed: UnfedCamp[];
   /** The ingots the smelters made in the night (smelting.ts), one stack an ingot; empty if none. */
   smelted: ItemStack[];
   /** Flooded squares the pumps drained (water.ts). */
@@ -419,6 +421,7 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
       workerCrops: worked.crops,
       workerGathered: worked.gathered,
       workCampsIdle: worked.idle,
+      workCampsUnfed: worked.unfed,
       smelted: smelting.smelted,
       drained: pumping.drained,
       pumpsBack: pumping.pumpsBack,

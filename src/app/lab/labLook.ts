@@ -112,12 +112,15 @@ export const BLOCK_PAINT: Record<BlockId, BlockPaint> = {
     accent: '#6cc6f2',
     accentLight: '#ffffff',
   },
+  // Platinum (owner, after the 0.31.0 build): pale, almost white nuggets in
+  // dark violet rock, so it is told from tin (grey rock) and silver (beads).
+  // It was the old game's unstable ore: magenta, a warning colour.
   unstableOre: {
     base: '#5c4a63',
     dark: '#43344a',
     light: '#73607b',
-    accent: '#c440d6',
-    accentLight: '#ffe14d',
+    accent: '#e6e2f0',
+    accentLight: '#ffffff',
   },
   relic: {
     base: '#8a7a55',

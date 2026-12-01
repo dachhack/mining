@@ -1291,7 +1291,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     id: 't3-rare',
     stage: 5,
     tier: 3,
-    name: 'Rare ore',
+    name: 'Raw platinum',
     asks: [{ item: 'rareOre', count: 15 }],
     pays: 900,
   },
@@ -1475,7 +1475,7 @@ export const FRONTIER_PHASES: { title: string; next: string }[] = [
   { title: 'Tier-2 contracts', next: 'Deliver a tier-2 contract: ore and ingots in bulk.' },
   {
     title: 'Tier-3 contracts and money',
-    next: 'Deliver tier-3 contracts (crystal, rare ore, relics: a steel drill mines them) and end rich.',
+    next: 'Deliver tier-3 contracts (crystal, platinum, silver, gold and gems: a steel drill mines them) and end rich.',
   },
 ];
 

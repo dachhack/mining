@@ -205,6 +205,7 @@ import {
 import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
+import { unfedText } from './unfedText';
 import { showStory } from './story';
 import {
   ROTATING_TIPS,
@@ -508,9 +509,8 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.workerGathered > 0
       ? ` Gatherers 🛖 took ${report.workerGathered} apples, sap and mushrooms.`
       : '',
-    report.workCampsIdle > 0
-      ? ` ${report.workCampsIdle === 1 ? 'A work camp' : `${report.workCampsIdle} work camps`} went unfed and did no work.`
-      : '',
+    // Which camp, what it needs, and what was short (unfedText.ts).
+    unfedText(report.workCampsUnfed),
   ].join('');
   const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
@@ -2797,7 +2797,7 @@ export function mountCampLab(
       'coal, raw ore, apples, lumber',
       'crops, animals, syrup, mushrooms',
       'ingots, bigger contracts',
-      'crystal, rare ore, silver, gold, gems',
+      'crystal, platinum, silver, gold, gems',
     ];
     const coming = FRONTIER_STAGES.find((st) => st.stage === stage + 1);
     const stageLine = element(
