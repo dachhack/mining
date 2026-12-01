@@ -74,6 +74,7 @@ import {
   mostLots,
   ownsUseful,
   runPhase,
+  previewTap,
   saveFrontier,
 } from '../../engine';
 import type { BuildingKind, DragonAttack, FrontierBuilding, TradeSide } from '../../engine';
@@ -829,7 +830,23 @@ export function mountCampLab(
   helpButton.setAttribute('aria-label', 'Tips');
   helpButton.title = 'Tips';
   helpButton.hidden = true;
-  frame.append(hud, shiftButtons, mapButtons, overBanner, featToast, tutorialCard, helpButton);
+  // Above Undo: show every square that can be dug now (owner, after the
+  // 0.31.0 build: "Let's have a mode that highlights all dig able squares").
+  const showDigButton = button('lab2-show-dig', '⛏');
+  showDigButton.dataset['testid'] = 'lab2-show-dig';
+  showDigButton.setAttribute('aria-label', 'Show what can be dug');
+  showDigButton.setAttribute('aria-pressed', 'false');
+  showDigButton.title = 'Show what can be dug';
+  frame.append(
+    hud,
+    shiftButtons,
+    mapButtons,
+    overBanner,
+    featToast,
+    tutorialCard,
+    helpButton,
+    showDigButton,
+  );
 
   const hint = element('p', 'lab-hint', HINT);
   hint.dataset['testid'] = 'lab-hint';
@@ -905,7 +922,13 @@ export function mountCampLab(
    * digs."): the middle of the 3 x 3 under the finger, and the squares a dig
    * there would dig. `null` when no press is held.
    */
-  let held: { x: number; y: number; dug: { x: number; y: number }[] } | null = null;
+  let held: {
+    x: number;
+    y: number;
+    dug: { x: number; y: number }[];
+    /** The squares where the press would gather what is on the surface instead (after the 0.31.0 build). */
+    taken: { x: number; y: number }[];
+  } | null = null;
 
   // The ground (fog, blocks, plants, greyed squares, the lit edge) is drawn
   // into `ground`, an offscreen canvas, and each frame copies it; only what
@@ -1188,6 +1211,7 @@ export function mountCampLab(
       ratio,
       groundDraws,
       mode.kind === 'camp' ? mode.id : -1,
+      showDiggable,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1268,6 +1292,25 @@ export function mountCampLab(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(ground, shiftX, shiftY);
     ctx.restore();
+
+    // The squares that can be dug now, while that is shown: a gold edge and
+    // a light wash, under the animals and camps.
+    if (showDiggable) {
+      const can = diggableSquares();
+      const across = world.lab.state.size.x;
+      const edge = Math.max(1.5, c * 0.07);
+      ctx.save();
+      ctx.lineWidth = edge;
+      ctx.fillStyle = CAMP_MARKS.diggableWash;
+      ctx.strokeStyle = CAMP_MARKS.diggableEdge;
+      can.forEach((yes, i) => {
+        if (!yes) return;
+        const { px, py } = toPx(i % across, Math.floor(i / across));
+        ctx.fillRect(px, py, c, c);
+        ctx.strokeRect(px + edge / 2, py + edge / 2, c - edge, c - edge);
+      });
+      ctx.restore();
+    }
 
     drawAnimals(ctx, c);
     // Dragons (hazards PR 4), on lit squares only. In the morning one glides
@@ -1891,12 +1934,18 @@ export function mountCampLab(
   /** A held long press: the squares it would dig washed orange, and the 3 x 3 outlined. */
   function drawDigPreview(
     ctx: CanvasRenderingContext2D,
-    at: { x: number; y: number; dug: { x: number; y: number }[] },
+    at: NonNullable<typeof held>,
     c: number,
   ): void {
     ctx.save();
     ctx.fillStyle = CAMP_MARKS.digWash;
     for (const sq of at.dug) {
+      const { px, py } = toPx(sq.x, sq.y);
+      ctx.fillRect(px, py, c, c);
+    }
+    // What it would gather from the surface: washed green.
+    ctx.fillStyle = CAMP_MARKS.gatherWash;
+    for (const sq of at.taken) {
       const { px, py } = toPx(sq.x, sq.y);
       ctx.fillRect(px, py, c, c);
     }
@@ -1912,7 +1961,7 @@ export function mountCampLab(
     );
     // The cost on the map, above the 3 x 3 (below it at the top edge), where
     // the finger does not cover it: "⚡4", red if the shift has too few taps.
-    if (at.dug.length > 0) {
+    if (at.dug.length + at.taken.length > 0) {
       const cost = digAreaPreview(world, at.x, at.y).cost;
       const label = `⚡${cost}`;
       ctx.setLineDash([]);
@@ -3755,8 +3804,66 @@ export function mountCampLab(
     showTray();
     draw();
     showTutorial();
+    showDiggableData();
     saveSoon();
   }
+
+  // ----- Showing what can be dug -----
+
+  /** True while every diggable square is highlighted (the ⛏ button above Undo). */
+  let showDiggable = false;
+  /** Which squares a tap would mine now, for the world and sights they were worked out for. */
+  let diggable: boolean[] = [];
+  let diggableFor: { world: CampWorld; sights: Sight[] } | null = null;
+
+  /**
+   * For each square, whether a tap on it would mine its top block now: lit,
+   * within what a camp or a tool can mine, and not too steep. A square with
+   * something on it (a plant, an animal, a fire, water) is not one: a tap
+   * there does that first. Worked out once for each world.
+   */
+  function diggableSquares(): boolean[] {
+    if (diggableFor !== null && diggableFor.world === world && diggableFor.sights === sights) {
+      return diggable;
+    }
+    const state = toFrontier(world);
+    const across = state.cube.size.x;
+    diggable = sights.map(
+      (sight, i) =>
+        sight === 'shown' && previewTap(state, i % across, Math.floor(i / across)).kind === 'mined',
+    );
+    diggableFor = { world, sights };
+    return diggable;
+  }
+
+  /** For the tests: how many squares are highlighted, or '' while the mode is off. */
+  function showDiggableData(): void {
+    canvas.dataset['diggable'] = showDiggable
+      ? String(diggableSquares().filter((yes) => yes).length)
+      : '';
+  }
+
+  showDiggableData();
+
+  showDigButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showDiggable = !showDiggable;
+    showDigButton.setAttribute('aria-pressed', String(showDiggable));
+    showDigButton.classList.toggle('lab2-show-dig-on', showDiggable);
+    showDiggableData();
+    if (showDiggable) {
+      const n = diggableSquares().filter((yes) => yes).length;
+      setHint(
+        n === 0
+          ? 'Nothing can be dug now: upgrade a camp or dig wider.'
+          : `${n} gold ${n === 1 ? 'square' : 'squares'} can be dug now.`,
+        false,
+      );
+    } else {
+      setHint(HINT, false);
+    }
+    draw();
+  });
 
   // ----- Saving during a shift -----
   //
@@ -4614,6 +4721,8 @@ export function mountCampLab(
     held = next;
     canvas.dataset['digPreview'] =
       next === null ? '' : next.dug.map((d) => `${d.x},${d.y}`).join(' ');
+    canvas.dataset['gatherPreview'] =
+      next === null ? '' : next.taken.map((d) => `${d.x},${d.y}`).join(' ');
     draw();
   }
 
@@ -4659,21 +4768,25 @@ export function mountCampLab(
     }
     const { x, y } = square;
     if (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null) {
-      setHeld({ x, y, dug: [] });
+      setHeld({ x, y, dug: [], taken: [] });
       setHint('Nothing round there can be dug now.', true);
       return;
     }
     const plan = digAreaPreview(world, x, y);
-    setHeld({ x, y, dug: plan.dug });
+    setHeld({ x, y, dug: plan.dug, taken: plan.taken });
     const dig = digAreaRefusal(world, x, y);
+    // "dig 6 squares and gather from 3": what the press would do.
+    const what = [
+      plan.dug.length > 0 ? `dig ${many(plan.dug.length, 'square')}` : '',
+      plan.taken.length > 0 ? `gather from ${many(plan.taken.length, 'square')}` : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' and ');
     if (dig === null) {
-      setHint(
-        `Release to dig ${many(plan.dug.length, 'square')} for ${many(plan.cost, 'tap')}.`,
-        false,
-      );
+      setHint(`Release to ${what} for ${many(plan.cost, 'tap')}.`, false);
     } else if (dig === 'noTaps') {
       setHint(
-        `${many(plan.dug.length, 'square')} would take ${many(plan.cost, 'tap')}: only ${world.turn.tapsLeft} left.`,
+        `To ${what} would take ${many(plan.cost, 'tap')}: only ${world.turn.tapsLeft} left.`,
         true,
       );
     } else if (dig === 'over') {
@@ -4701,8 +4814,10 @@ export function mountCampLab(
     const before = world.lab.mined;
     const taps = world.turn.tapsLeft;
     // What the dig sets off: worked out on the world as it is, as the dig itself will.
-    const met = digAreaPreview(world, x, y).hazards;
-    remember({ kind: 'digArea', x, y });
+    const planned = digAreaPreview(world, x, y);
+    const met = planned.hazards;
+    // A picked apple is never undone (question 141), so nor is the press that picked it.
+    remember({ kind: 'digArea', x, y }, !planned.pickedApple);
     if (tutorial !== null && !tutorial.dugArea) setTutorial({ ...tutorial, dugArea: true });
     setWorld(digCampArea(world, x, y));
     const dug = world.lab.mined - before;
@@ -4726,8 +4841,14 @@ export function mountCampLab(
     if (met.exploded === 0 && met.vented > 0) {
       news.push('A gas pocket vented without exploding.');
     }
+    const did = [
+      dug > 0 ? `dug ${many(dug, 'square')}` : '',
+      planned.taken.length > 0 ? `gathered from ${many(planned.taken.length, 'square')}` : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' and ');
     setHint(
-      `${who} dug ${many(dug, 'square')} for ${many(spent, 'tap')}.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
+      `${who} ${did} for ${many(spent, 'tap')}.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
       news.length > 0 && (met.exploded > 0 || met.flooded.length > 0),
     );
   }

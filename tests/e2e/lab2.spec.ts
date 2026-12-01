@@ -734,9 +734,10 @@ test('holding a lit square digs the 3 x 3 round it, a tap a square without miner
     'data-dig-preview',
     plan.dug.map((d) => `${d.x},${d.y}`).join(' '),
   );
-  await expect(page.getByTestId('lab-hint')).toContainText(
-    `Release to dig ${most} squares for ${most} taps`,
-  );
+  // The press also gathers what is on the surface round it (engine 0.32.0),
+  // a tap a square: its cost is the plan's.
+  await expect(page.getByTestId('lab-hint')).toContainText(`Release to dig ${most} squares`);
+  await expect(page.getByTestId('lab-hint')).toContainText(`for ${plan.cost} taps`);
   expect((await counts(page))['dug'] ?? 0).toBe(0);
   await page.mouse.up();
   await expect(canvas).toHaveAttribute('data-dig-preview', '');
@@ -744,11 +745,10 @@ test('holding a lit square digs the 3 x 3 round it, a tap a square without miner
   expect((await counts(page))['dug']).toBe(most);
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
     'data-taps',
-    String(FRONTIER_SHIFT.taps - most),
+    String(FRONTIER_SHIFT.taps - plan.cost),
   );
-  await expect(page.getByTestId('lab-hint')).toContainText(
-    `You dug ${most} squares for ${most} taps`,
-  );
+  await expect(page.getByTestId('lab-hint')).toContainText(`You dug ${most} squares`);
+  await expect(page.getByTestId('lab-hint')).toContainText(`for ${plan.cost} taps`);
 });
 
 test('a held dig follows the finger, and dragging off the map lets go without digging', async ({

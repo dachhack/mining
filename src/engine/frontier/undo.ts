@@ -39,6 +39,8 @@ export function isUndoable(action: FrontierAction, outcome: FrontierOutcome): bo
   if (!outcome.done) return false;
   if (action.kind === 'endShift' || action.kind === 'close' || action.kind === 'closeMarket')
     return false;
+  // A long-press dig that picked an apple stays done, as a tap that picks one does.
+  if (outcome.pickedApple === true) return false;
   const harvest = outcome.tap?.harvest ?? null;
   return harvest !== 'caught' && harvest !== 'apple';
 }

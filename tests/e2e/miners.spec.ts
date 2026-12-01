@@ -63,7 +63,10 @@ test('with 2 miners, a long press digs the 3 x 3 round the square, for 4 taps', 
   await page.mouse.up();
   await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', String(best.n));
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-taps', String(taps - 4));
-  await expect(page.getByTestId('lab-hint')).toContainText(`dug ${best.n} squares for 4 taps`);
+  // (The press gathers what is on the surface round it too, since engine
+  // 0.32.0; the miners' cap of 4 taps covers the whole press.)
+  await expect(page.getByTestId('lab-hint')).toContainText(`dug ${best.n} squares`);
+  await expect(page.getByTestId('lab-hint')).toContainText('for 4 taps');
   // Not the camp tool.
   await expect(page.getByTestId('lab2-tray')).not.toHaveAttribute('data-mode', 'placing');
 });
@@ -99,4 +102,71 @@ test('a tap on a planted sapling pulls it up, back into the store, and digs noth
   await expect(page.getByTestId('lab-res-mapleSapling')).toHaveAttribute('data-count', '1');
   await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', '0');
   expect(width).toBeGreaterThan(0);
+});
+
+test('the ⛏ button shows every square that can be dug now, and hides them again', async ({
+  page,
+}) => {
+  // Owner, after the 0.31.0 build: "Let's have a mode that highlights all dig able squares."
+  const start = createFrontier(110);
+  const canvas = await openGame(page, start);
+  const show = page.getByTestId('lab2-show-dig');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).toHaveAttribute('data-diggable', '');
+  // What the engine says a tap would mine, on lit squares.
+  const width = start.cube.size.x;
+  let can = 0;
+  for (let i = 0; i < start.seen.length; i += 1) {
+    if (previewTap(start, i % width, Math.floor(i / width)).kind === 'mined') can += 1;
+  }
+  expect(can).toBeGreaterThan(0);
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveAttribute('data-diggable', String(can));
+  await expect(page.getByTestId('lab-hint')).toContainText(`${can} gold squares can be dug now`);
+  // The map is still played as usual, and the count follows it.
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).toHaveAttribute('data-diggable', '');
+});
+
+test('a long press gathers what is on the surface as well as digging', async ({ page }) => {
+  // Owner, after the 0.31.0 build: "long tap to dig should harvest surface resources."
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  // The 3 x 3 near the camp that gathers the most.
+  let best: { x: number; y: number } | null = null;
+  let most = 0;
+  for (let dy = -5; dy <= 5; dy += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      const plan = digAreaPlan(start, camp.x + dx, camp.y + dy);
+      if (plan.pickedApple) continue;
+      if (plan.taken.length > most) {
+        most = plan.taken.length;
+        best = { x: camp.x + dx, y: camp.y + dy };
+      }
+    }
+  }
+  if (best === null) throw new Error('a 3 x 3 with something to gather');
+  const plan = digAreaPlan(start, best.x, best.y);
+  const canvas = await openGame(page, start);
+  const at = await pointOf(canvas, best.x, best.y);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await expect(canvas).toHaveAttribute(
+    'data-gather-preview',
+    plan.taken.map((d) => `${d.x},${d.y}`).join(' '),
+  );
+  await expect(page.getByTestId('lab-hint')).toContainText(
+    `gather from ${plan.taken.length} square`,
+  );
+  await page.mouse.up();
+  await expect(page.getByTestId('lab-hint')).toContainText(
+    `gathered from ${plan.taken.length} square`,
+  );
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
+    'data-taps',
+    String(start.tapsLeft - plan.cost),
+  );
 });

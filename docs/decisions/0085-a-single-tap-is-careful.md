@@ -36,3 +36,19 @@ world can still fill it.
 `ENGINE_VERSION` is 0.32.0. Golden runs were recorded again. Their coverage
 check now looks for floods and blasts in long-press digs (it counted any tap
 after which a fire appeared as a blast, which a dragon's fire could also be).
+
+## Added in the same batch: the long press gathers, and a mode shows what can be dug
+
+The owner, later the same day: "Let's have a mode that highlights all dig
+able squares. Also long tap to dig should harvest surface resources."
+
+- **The long press gathers.** Where a tap would gather something on the
+  surface, the long press gathers it (one tap's worth: one apple from an
+  apple tree, not all of them) and leaves that square undug. It costs a tap a
+  square as digging does, under the miners' cap. Choices not asked: it never
+  catches an animal (an animal is not gathered by accident), and a press that
+  picked an apple cannot be undone, since a picked apple never can (question
+  141).
+- **Showing what can be dug** is a button above Undo. It marks the squares a
+  tap would mine now. Squares with something on them are left out: a tap
+  there gathers first. Screen only.

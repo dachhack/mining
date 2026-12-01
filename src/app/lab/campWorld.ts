@@ -856,11 +856,23 @@ export function digAreaPreview(
   world: CampWorld,
   x: number,
   y: number,
-): { dug: { x: number; y: number }[]; cost: number; hazards: DigHazards } {
+): {
+  dug: { x: number; y: number }[];
+  taken: { x: number; y: number }[];
+  pickedApple: boolean;
+  cost: number;
+  hazards: DigHazards;
+} {
   const plan = engineDigAreaPlan(toFrontier(world), x, y);
   // `hazards`: the water and gas the dig would set off. Shown only after the
   // dig (it says what happened), never before it: it would give the pockets away.
-  return { dug: plan.dug, cost: plan.cost, hazards: plan.hazards };
+  return {
+    dug: plan.dug,
+    taken: plan.taken,
+    pickedApple: plan.pickedApple,
+    cost: plan.cost,
+    hazards: plan.hazards,
+  };
 }
 
 /** Dig the 3 x 3 round (x, y), for its taps; the very same world if it cannot. */

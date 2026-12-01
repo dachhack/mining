@@ -83,7 +83,7 @@ import {
 import { build, buildRefusal, buildingAt } from './buildings';
 import { fillSquare, fillSquareRefusal } from './fill';
 import { minersHeld, tapsPerShift } from './crew';
-import { digArea, digAreaRefusal } from './dig';
+import { digArea, digAreaPlan, digAreaRefusal } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
 import { hire, hireRefusal, nightOfWorkers } from './workers';
@@ -222,6 +222,8 @@ export interface FrontierOutcome {
   attacks?: DragonAttack[];
   /** The accomplishments this action earned (feats.ts), by id; missing when none. */
   feats?: string[];
+  /** True for a long-press dig that picked an apple: Undo never takes a picked apple back (dig.ts; question 141). */
+  pickedApple?: boolean;
 }
 
 /**
@@ -727,6 +729,7 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
           refusal: null,
           tap: null,
           report: null,
+          pickedApple: digAreaPlan(state, action.x, action.y).pickedApple,
         }
       : refused(state, why);
   }
