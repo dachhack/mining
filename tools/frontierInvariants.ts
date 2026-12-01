@@ -199,8 +199,10 @@ export function checkStep(
     if (after.tapsLeft !== due && after.status === 'active')
       say(`a new shift has ${after.tapsLeft} taps, not ${due}`);
   } else if (before.marketOpen) {
-    // Market actions cost no taps (market.ts).
-    if (after.tapsLeft !== before.tapsLeft) say(`a market action changed the taps`);
+    // Market actions cost no taps (market.ts). A miner hired adds the taps
+    // the bigger crew gives, at once (engine 0.31.0, decision note 0083).
+    const more = tapsPerShift(after.inventory) - tapsPerShift(before.inventory);
+    if (after.tapsLeft !== before.tapsLeft + more) say(`a market action changed the taps`);
   } else if (verb === 'digArea') {
     // Its own cost, checked above.
   } else if (verb === 'deliver' || verb === 'dropContract') {

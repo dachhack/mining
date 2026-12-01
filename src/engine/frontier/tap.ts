@@ -109,6 +109,8 @@ export interface FrontierTap {
   pump: 'set' | 'taken' | null;
   /** For 'mined': the squares the water it let out flooded (water.ts), nearest first. */
   flooded: { x: number; y: number }[];
+  /** True if a careful tap opened a water pocket: the water seeped away and flooded nothing. */
+  seeped: boolean;
   /** For 'mined': what the gas it let out did (gas.ts), or `null` if it let none out. */
   gas: GasOutcome;
   /** For 'mined': the squares a blast dug, and the squares it set on fire (gas.ts). */
@@ -130,8 +132,22 @@ export function miningGain(inventory: Map<string, number>, yields: ItemStack[]):
   }));
 }
 
-/** Tap square (x, y). See the order at the top of this file. */
-export function frontierTap(state: FrontierState, x: number, y: number): FrontierTap {
+/**
+ * Tap square (x, y). See the order at the top of this file.
+ *
+ * `careful` (true for a single tap) mines with care (owner, after the 0.31.0
+ * build: "only have water hazards when you are long press mining. Single
+ * press is careful. Same for explosions"): a water pocket opened seeps away
+ * and floods nothing (`seeped`), and a gas pocket opened always vents. The
+ * long-press dig of a 3 x 3 (dig.ts) passes false: there water floods and
+ * gas may explode, as every mine did until engine 0.32.0.
+ */
+export function frontierTap(
+  state: FrontierState,
+  x: number,
+  y: number,
+  careful = true,
+): FrontierTap {
   const nothing = (kind: FrontierTapKind): FrontierTap => ({
     kind,
     state,
@@ -144,6 +160,7 @@ export function frontierTap(state: FrontierState, x: number, y: number): Frontie
     higherNeighbours: [],
     pump: null,
     flooded: [],
+    seeped: false,
     gas: null,
     blown: [],
     fires: [],
@@ -218,7 +235,10 @@ export function frontierTap(state: FrontierState, x: number, y: number): Frontie
   }
   // Water let out of a pocket under the block (water.ts). `mined.state` is
   // the mine's own copy of the cube, so taking the water out of it is safe.
-  const flooded = takeWaterOpened(mined.state, state.camps, state.hazards.flooded, x, y, wasDepth);
+  const opened = takeWaterOpened(mined.state, state.camps, state.hazards.flooded, x, y, wasDepth);
+  // A careful tap lets the water seep away: it is gone from the cube, and floods nothing.
+  const flooded = careful ? [] : opened;
+  const seeped = careful && opened.length > 0;
   const hazards = withFlood(state.hazards, state.cube.size.x, flooded);
   const gain = miningGain(state.inventory, mined.yields);
   let inventory = state.inventory;
@@ -249,13 +269,20 @@ export function frontierTap(state: FrontierState, x: number, y: number): Frontie
   }
   const after = { ...state, cube: mined.state, inventory, mined: state.mined + 1, hazards };
   // Gas let out of a pocket under the block (gas.ts): it may explode.
-  const blast = gasOpened({ ...after, stumps, regrowIn, planted, grassIn }, x, y, wasDepth);
+  const blast = gasOpened(
+    { ...after, stumps, regrowIn, planted, grassIn },
+    x,
+    y,
+    wasDepth,
+    careful,
+  );
   return {
     ...nothing('mined'),
     state: blast.state,
     gain,
     block: mined.block,
     flooded,
+    seeped,
     gas: blast.gas,
     blown: blast.blown,
     fires: blast.fires,

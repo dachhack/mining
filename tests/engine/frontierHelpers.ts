@@ -1,3 +1,5 @@
+import { frontierTap } from '../../src/engine';
+import type { FrontierTap } from '../../src/engine';
 // Hand-made frontier worlds for the engine's tests of the new game (plan A2, A3).
 import type { ItemStack } from '../../src/data';
 import {
@@ -125,4 +127,23 @@ export function rich(): Record<string, number> {
   add(FRONTIER_NEW_CAMP_COST);
   for (const level of FRONTIER_CAMP_LEVELS) add(level.upgradeCost);
   return counts;
+}
+
+/**
+ * Mine square (x, y) as one square of a long-press dig does: not careful, so
+ * a water pocket floods and a gas pocket may explode (the engine's tap.ts;
+ * a single tap is careful since engine 0.32.0). It costs 1 tap, as a tap did.
+ */
+export function riskyTap(
+  state: FrontierState,
+  x: number,
+  y: number,
+): { state: FrontierState; tap: FrontierTap; done: boolean } {
+  const tap = frontierTap(state, x, y, false);
+  const done = tap.state !== state;
+  return {
+    state: done ? { ...tap.state, tapsLeft: tap.state.tapsLeft - 1 } : state,
+    tap,
+    done,
+  };
 }

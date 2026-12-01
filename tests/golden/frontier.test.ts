@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ENGINE_VERSION,
   createFrontier,
+  digAreaPlan,
   frontierAct,
   hashFrontier,
   tapsPerShift,
@@ -86,6 +87,14 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         if (verb === 'tap' && sown(next) < sown(state)) seen.add('harvestCrop');
         if (verb !== 'tap') {
           seen.add(verb);
+          // Water and gas are set off only by a long-press dig (engine 0.32.0:
+          // a single tap is careful).
+          if (verb === 'digArea') {
+            const [dx, dy] = (step.split(' ')[1] ?? '').split(',').map(Number);
+            const met = digAreaPlan(state, dx ?? -1, dy ?? -1).hazards;
+            if (met.flooded.length > 0) seen.add('flood');
+            if (met.exploded > 0) seen.add('blast');
+          }
           if (step === 'make iron-pickaxe') seen.add('pickaxe');
           if (/^loadSmelter \d+ rawTinOre$/.test(step)) seen.add('loadTin');
           if (step === 'make iron-drill' || step === 'buy drill 1') seen.add('drill');
@@ -117,9 +126,6 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
           seen.add('fireOut');
         } else if (next.mined > state.mined) {
           seen.add('mine');
-          const wet = (x: typeof state): number => x.hazards.flooded.filter((f) => f).length;
-          if (wet(next) > wet(state)) seen.add('flood');
-          if (fireCount(next) > fireCount(state)) seen.add('blast');
           if ((state.inventory.get('ironPickaxe') ?? 0) > 0) seen.add('mineWithPickaxe');
           if ((state.inventory.get('drill') ?? 0) > 0) seen.add('mineWithDrill');
           const clayBefore = state.inventory.get('clay') ?? 0;

@@ -13,6 +13,10 @@
 // "Long press should always be mine everything possible in 3 by 3 at the
 // expense of one move for each square dug unless you have hired miners").
 //
+// A long press is the risky way to dig (owner, after the 0.31.0 build): a
+// water pocket it opens floods, and a gas pocket may explode. A single tap
+// is careful and does neither.
+//
 // The numbers are in src/data/frontier.ts.
 
 import { areaCost } from './crew';
@@ -28,24 +32,40 @@ function threeByThree(x: number, y: number): { x: number; y: number }[] {
   return squares;
 }
 
-/** What digging the 3 x 3 round (x, y) would do: the state after, the squares mined, and the taps it costs. */
+/** What a dig of a 3 x 3 met: the squares water flooded, the gas pockets that exploded or vented, and the squares blown and set on fire. */
+export interface DigHazards {
+  flooded: { x: number; y: number }[];
+  exploded: number;
+  vented: number;
+  blown: { x: number; y: number }[];
+  fires: { x: number; y: number }[];
+}
+
+/** What digging the 3 x 3 round (x, y) would do: the state after, the squares mined, the taps it costs, and the hazards it sets off. */
 export function digAreaPlan(
   state: FrontierState,
   x: number,
   y: number,
-): { state: FrontierState; dug: { x: number; y: number }[]; cost: number } {
+): { state: FrontierState; dug: { x: number; y: number }[]; cost: number; hazards: DigHazards } {
   // Without the miners' discount, a tap a square.
   const most = areaCost(state.inventory) ?? Infinity;
   let next = state;
   const dug: { x: number; y: number }[] = [];
+  const hazards: DigHazards = { flooded: [], exploded: 0, vented: 0, blown: [], fires: [] };
   for (const sq of threeByThree(x, y)) {
     if (previewTap(next, sq.x, sq.y).kind !== 'mined') continue;
-    const tap = frontierTap(next, sq.x, sq.y);
+    // Not careful: a long press can flood and set off gas (tap.ts).
+    const tap = frontierTap(next, sq.x, sq.y, false);
     if (tap.kind !== 'mined') continue;
     next = tap.state;
     dug.push(sq);
+    hazards.flooded.push(...tap.flooded);
+    if (tap.gas === 'exploded') hazards.exploded += 1;
+    if (tap.gas === 'vented') hazards.vented += 1;
+    hazards.blown.push(...tap.blown);
+    hazards.fires.push(...tap.fires);
   }
-  return { state: next, dug, cost: Math.min(most, dug.length) };
+  return { state: next, dug, cost: Math.min(most, dug.length), hazards };
 }
 
 /**

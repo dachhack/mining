@@ -69,6 +69,7 @@ import {
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
 } from '../../engine';
+import type { DigHazards } from '../../engine/frontier/dig';
 import type {
   CampGround,
   FrontierAction,
@@ -525,6 +526,8 @@ export interface CampTap {
   pump: 'set' | 'taken' | null;
   /** For 'mined': the squares its water flooded (hazards PR 2), nearest first. */
   flooded: { x: number; y: number }[];
+  /** True if this careful tap opened a water pocket that seeped away (the engine's tap.ts). */
+  seeped: boolean;
   /** For 'mined': what gas it let out did (hazards PR 3): 'exploded', 'vented' or `null`. */
   gas: 'exploded' | 'vented' | null;
   /** For 'mined': the squares a blast dug, and the squares it set on fire. */
@@ -550,6 +553,7 @@ export function campTap(world: CampWorld, x: number, y: number): CampTap {
     harvest: null,
     pump: null,
     flooded: [],
+    seeped: false,
     gas: null,
     blown: [],
     fires: [],
@@ -597,6 +601,7 @@ export function campTap(world: CampWorld, x: number, y: number): CampTap {
     world: after,
     tap: { world: after.lab, result },
     flooded: tap.flooded,
+    seeped: tap.seeped,
     gas: tap.gas,
     blown: tap.blown,
     fires: tap.fires,
@@ -851,9 +856,11 @@ export function digAreaPreview(
   world: CampWorld,
   x: number,
   y: number,
-): { dug: { x: number; y: number }[]; cost: number } {
+): { dug: { x: number; y: number }[]; cost: number; hazards: DigHazards } {
   const plan = engineDigAreaPlan(toFrontier(world), x, y);
-  return { dug: plan.dug, cost: plan.cost };
+  // `hazards`: the water and gas the dig would set off. Shown only after the
+  // dig (it says what happened), never before it: it would give the pockets away.
+  return { dug: plan.dug, cost: plan.cost, hazards: plan.hazards };
 }
 
 /** Dig the 3 x 3 round (x, y), for its taps; the very same world if it cannot. */

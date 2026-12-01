@@ -161,7 +161,8 @@ export function tipsDue(facts: TutorialFacts, seen: string[]): string[] {
  * tutorial"): general advice, one at a time, in this order, round and round.
  */
 export const ROTATING_TIPS: string[] = [
-  'Press and hold a square to dig the 3×3 round it. With 2 or more miners the whole dig costs only a few taps.',
+  'Press and hold a square to dig the 3×3 round it. With miners the whole dig costs only a few taps.',
+  'A single tap is careful: it never floods and never sets off gas. A long-press dig is fast, but it can do both.',
   'Each night costs wood, and food every other night. Going short costs taps the next shift, so keep a little of both.',
   'A better camp brings the market more often, and you can hold as many contracts as your best camp’s level.',
   'Contracts open in stages: build up your camps and deliver contracts to see ore, farm goods and then treasure.',

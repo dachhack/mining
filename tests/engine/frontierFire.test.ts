@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BLOCKS } from '../../src/data';
 import type { Vec3 } from '../../src/data';
 import { FRONTIER_GAS, FRONTIER_SHIFT } from '../../src/data/frontier';
-import { frontierAct, previewTap } from '../../src/engine';
+import { digAreaPlan, frontierAct, previewTap } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { burnFires, stripCamp, withFires } from '../../src/engine/frontier/fire';
 import { GRASS, NO_FEATURE, TREE } from '../../src/engine/frontier/state';
@@ -15,7 +15,7 @@ import { depthAt } from '../../src/engine/heightmap';
 import { createRng, nextFloat } from '../../src/engine/rng';
 import { blockAt, gasAt, setBlock } from '../../src/engine/state';
 import { buildState } from './helpers';
-import { MID, SIDE, world } from './frontierHelpers';
+import { MID, SIDE, riskyTap, world } from './frontierHelpers';
 
 /** The pit's middle square: north of the camp, inside its ring. */
 const PX = MID;
@@ -68,11 +68,37 @@ function gasWorld(
 const burning = (state: FrontierState): string[] =>
   state.hazards.fires.flatMap((f, i) => (f ? [`${i % SIDE},${Math.floor(i / SIDE)}`] : []));
 
+describe('a single tap is careful with gas; a long-press dig is not (owner, after the 0.31.0 build)', () => {
+  // "Single press is careful. Same for explosions."
+  it('a single tap that opens a gas pocket only vents it, whatever the roll would have been', () => {
+    const w = gasWorld(true); // the next roll would explode
+    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    expect(out.done).toBe(true);
+    expect(out.tap?.gas).toBe('vented');
+    expect(out.tap?.blown).toEqual([]);
+    expect(burning(out.state)).toEqual([]);
+    // Nothing was rolled, and the gas is gone from the cube.
+    expect(out.state.rng).toEqual(w.rng);
+    expect(gasAt(out.state.cube, { x: PX, y: PY, z: 3 })).toBe(0);
+    expect(depthAt(out.state.cube, PX + 1, PY)).toBe(3);
+  });
+
+  it('a long-press dig over the same pocket can explode', () => {
+    const w = { ...gasWorld(true), tapsLeft: 50 };
+    const plan = digAreaPlan(w, PX, PY);
+    expect(plan.hazards.exploded).toBe(1);
+    expect(plan.hazards.blown.length).toBeGreaterThan(0);
+    const out = frontierAct(w, { kind: 'digArea', x: PX, y: PY });
+    expect(out.done).toBe(true);
+    expect(out.state.rng).not.toEqual(w.rng);
+  });
+});
+
 describe('gas (hazards plan, section 3)', () => {
   it('explodes, from depth 4: blows the top block off the squares round it, for nothing', () => {
     expect(FRONTIER_GAS.fromDepth).toBe(4);
     const w = gasWorld(true);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(out.done).toBe(true);
     expect(out.tap?.gas).toBe('exploded');
     // The mined square went down 1, as every mine does.
@@ -103,7 +129,7 @@ describe('gas (hazards plan, section 3)', () => {
     // An heirloom is the top block of the square east of the pocket, a keystone of the one west.
     setBlock(w.cube, { x: PX + 1, y: PY, z: 3 }, BLOCKS.relic.code);
     setBlock(w.cube, { x: PX - 1, y: PY, z: 3 }, BLOCKS.keystone.code);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(out.tap?.gas).toBe('exploded');
     expect(out.tap?.blown.length).toBe(6);
     expect(blockAt(out.state.cube, { x: PX + 1, y: PY, z: 3 })).toBe(BLOCKS.relic.code);
@@ -112,7 +138,7 @@ describe('gas (hazards plan, section 3)', () => {
 
   it('sometimes vents instead, harmlessly', () => {
     const w = gasWorld(false);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(out.tap?.gas).toBe('vented');
     expect(out.tap?.blown).toEqual([]);
     expect(burning(out.state)).toEqual([]);
@@ -121,7 +147,7 @@ describe('gas (hazards plan, section 3)', () => {
 
   it('does not explode higher up: a pocket opened above depth 4 just collapses', () => {
     const w = gasWorld(true, [], 2);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(out.tap?.gas).toBe(null);
     expect(out.tap?.blown).toEqual([]);
   });
@@ -132,7 +158,7 @@ describe('gas (hazards plan, section 3)', () => {
       { x: PX + r, y: PY, feature: GRASS },
       { x: PX - r - 1, y: PY, feature: TREE },
     ]);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(burning(out.state)).toEqual([`${PX + r},${PY}`]);
     expect(out.tap?.fires).toEqual([{ x: PX + r, y: PY }]);
   });

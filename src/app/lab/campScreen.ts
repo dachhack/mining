@@ -4540,7 +4540,16 @@ export function mountCampLab(
         true,
       );
     } else if (result.gas === 'vented') {
-      setHint('You hit a gas pocket, but it vented without exploding.', false);
+      // A single tap is careful (owner, after the 0.31.0 build): gas only vents.
+      setHint(
+        'A gas pocket: tapping one square at a time, you let it vent. A long-press dig might have set it off 💥.',
+        false,
+      );
+    } else if (result.seeped) {
+      setHint(
+        'A water pocket 💧: tapping one square at a time, you let it seep away. A long-press dig would have flooded.',
+        false,
+      );
     } else if (result.flooded.length > 0) {
       const n = result.flooded.length;
       setHint(
@@ -4691,13 +4700,36 @@ export function mountCampLab(
     if (digAreaRefusal(world, x, y) !== null) return; // the hint already says why
     const before = world.lab.mined;
     const taps = world.turn.tapsLeft;
+    // What the dig sets off: worked out on the world as it is, as the dig itself will.
+    const met = digAreaPreview(world, x, y).hazards;
     remember({ kind: 'digArea', x, y });
     if (tutorial !== null && !tutorial.dugArea) setTutorial({ ...tutorial, dugArea: true });
     setWorld(digCampArea(world, x, y));
     const dug = world.lab.mined - before;
     const spent = taps - world.turn.tapsLeft;
     const who = areaCost(world.lab.counts) === null ? 'You' : 'Your miners';
-    setHint(`${who} dug ${many(dug, 'square')} for ${many(spent, 'tap')}.`, false);
+    // A long press is the risky way to dig (owner, after the 0.31.0 build):
+    // it says what it set off.
+    const news: string[] = [];
+    if (met.exploded > 0) {
+      const n = met.fires.length;
+      news.push(
+        `Gas 💥! The blast blew away ${many(met.blown.length, 'block')}${n > 0 ? ` and set ${many(n, 'fire')} 🔥: tap each fire to put it out before night` : ''}.`,
+      );
+    }
+    if (met.flooded.length > 0) {
+      const n = met.flooded.length;
+      news.push(
+        `You hit water 💧: ${n} ${n === 1 ? 'square is' : 'squares are'} flooded. A pump from the market 🏪 drains it.`,
+      );
+    }
+    if (met.exploded === 0 && met.vented > 0) {
+      news.push('A gas pocket vented without exploding.');
+    }
+    setHint(
+      `${who} dug ${many(dug, 'square')} for ${many(spent, 'tap')}.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
+      news.length > 0 && (met.exploded > 0 || met.flooded.length > 0),
+    );
   }
 
   /** As the game, New run takes two taps: it throws the saved run away. */

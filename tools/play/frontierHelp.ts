@@ -91,6 +91,7 @@ export function frontierHelpText(): string {
     `- Hazards. Rain: on about ${Math.round(FRONTIER_RAIN.chance * 100)}% of nights it rains, and about ${Math.round(FRONTIER_RAIN.fillChance * 100)}% of the low spots`,
     '  (dug squares lower than a neighbour, with no neighbour lower) are filled by 1 block of dirt or clay.',
     "  What was on top is buried, not lost: dig it out again. A camp's ground is never filled.",
+    '  A single "tap X,Y" is careful: water it opens seeps away and gas only vents. Only "area X,Y" (the long-press dig) floods or explodes.',
     `  Water: opening a water pocket that leaves a square at depth ${FRONTIER_WATER.fromDepth} or more floods it and the dug squares`,
     `  joined to it at that depth or deeper (up to ${FRONTIER_WATER.maxSquares}). A flooded square (~) cannot be mined or built on.`,
     `  Buy a pump at the market; "tap X,Y" on the water sets it (P). It drains ${FRONTIER_PUMP.drainPerShift} squares a night, farthest`,
