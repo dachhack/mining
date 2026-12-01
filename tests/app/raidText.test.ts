@@ -32,6 +32,16 @@ describe('the raid line of the night message', () => {
     expect(text).toContain('defense 4');
   });
 
+  it('names the camp’s defenses and what would have stopped them', () => {
+    // Owner, after the 0.31.0 build: "This camp was a fortress": the line
+    // gave only numbers, so the level they stood for could not be checked.
+    const text = raidText({ ...base, strength: 3, defense: 2, turnedAway: false });
+    expect(text).toContain('defense 2 (stone wall)');
+    expect(text).toContain('defense 3 (gatehouse)');
+    const held = raidText({ ...base, strength: 4, defense: 4, turnedAway: true });
+    expect(held).toContain('defense 4 (fortress)');
+  });
+
   it('says so when a camp has no defenses, and when nothing was there to take', () => {
     const text = raidText({ ...base, strength: 1, defense: 0, turnedAway: false });
     expect(text).toContain('strength 1');

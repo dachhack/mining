@@ -3755,6 +3755,48 @@ export function mountCampLab(
     showTray();
     draw();
     showTutorial();
+    saveSoon();
+  }
+
+  // ----- Saving during a shift -----
+  //
+  // The run was saved only at End shift (question 152). What was done in a
+  // shift was lost if the app closed before it: killed in the background, or
+  // updated. It opened again at the start of that shift, and said nothing
+  // (owner, after the 0.31.0 build: "The defense math isn't correct. This
+  // camp was a fortress": the levels built that shift were gone). Now the
+  // run is also saved a moment after each action, and at once when the app
+  // is hidden or left. (Writing the whole world on every tap would slow the
+  // taps: see decision notes 0078 and 0079.)
+
+  /** How long after the last action the run is saved, in ms. */
+  const SAVE_IDLE_MS = 1500;
+  let saveTimer: number | undefined;
+  let unsaved = false;
+
+  /** Save the run now, if anything was done since it was last saved. */
+  function saveNow(): void {
+    window.clearTimeout(saveTimer);
+    if (!unsaved || !asGame) return;
+    unsaved = false;
+    saveRun(world);
+  }
+
+  /** Something was done: save the run once the player pauses. */
+  function saveSoon(): void {
+    if (!asGame) return;
+    unsaved = true;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveNow, SAVE_IDLE_MS);
+  }
+
+  if (asGame) {
+    // Hidden (another app, the home screen, the screen off) is the last
+    // moment a phone is sure to give; `pagehide` covers a reload or leaving.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    });
+    window.addEventListener('pagehide', saveNow);
   }
 
   // ----- The tutorial and its tips (tutorial.ts; owner, after the 0.26.0 build) -----

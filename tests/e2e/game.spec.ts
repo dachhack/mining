@@ -94,12 +94,14 @@ test('a run is saved every shift and carries on when the app opens again', async
   await expect(canvas).toHaveAttribute('data-animals', animals ?? '');
   await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', dug ?? '');
 
-  // A tap in this shift is not saved until the shift ends: reopened, the shift starts again.
+  // A tap in this shift is saved too (it was not, until the 0.31.0 build:
+  // what was done in a shift was lost if the app closed before End shift).
   const again = usefulSquare();
   await tapSquare(page, canvas, again.x, again.y);
+  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps - 1));
   await page.reload();
   await expect(hud).toHaveAttribute('data-shift', '2');
-  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps));
+  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps - 1));
 
   // New run takes two taps, and starts again at shift 1.
   await page.getByTestId('new-run').click();
@@ -206,9 +208,9 @@ test('the first run is guided: the tutorial card moves on as each step is done, 
   await page.getByTestId('lab2-goals').click();
   await page.getByTestId('lab2-tutorial-replay').click();
   await expect(card).toBeVisible();
-  // From the first step: the reload went back to the start of the shift (a
-  // run is saved at End shift), so nothing is gathered yet.
-  await expect(card).toHaveAttribute('data-step', 'gather');
+  // What was gathered was kept over the reload (a run is saved during a
+  // shift too), so the replay is already past gathering.
+  await expect(card).toHaveAttribute('data-step', 'dig');
 });
 
 test('a later thing gets a one-time tip: a dragon', async ({ page }) => {

@@ -270,7 +270,7 @@ There is no avatar. The crew is abstract: it has no position, and it does the wo
 
 - A run ends after its last shift, [Default] 100 (`FRONTIER_RUN.shifts`; owner, 2026-11-23): when the End shift of that shift is done, the run is **finished**, short of upkeep or not. It ends sooner only when the player closes the mine (question 152).
 - **The score** is the coins held when the run ends [Default; question 170]. The end banner shows it.
-- **Saving:** the run is saved at the start of every shift and carried on when the app opens again. Taps within a shift are not saved.
+- **Saving:** the run is saved at the start of every shift, a moment after each action, and at once when the app is hidden or left; it is carried on when the app opens again, mid-shift too. (Until the 0.31.0 build it was saved only at the start of a shift, and what was done in a shift was lost if the app closed before End shift: owner, "The defense math isn't correct. This camp was a fortress" — the defenses built that shift were gone.) Undo does not reach back past a reopening.
 
 ## 6. Camps [Decided: Lab 2's camps]
 
