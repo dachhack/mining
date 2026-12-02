@@ -865,6 +865,13 @@ export function mountCampLab(
   showDigButton.setAttribute('aria-label', 'Show what can be dug');
   showDigButton.setAttribute('aria-pressed', 'false');
   showDigButton.title = 'Show what can be dug';
+  // Above it: print each square's depth on it (owner, after the 0.31.0
+  // build: "Need a mode that prints the level depth of each square").
+  const showDepthButton = button('lab2-show-dig lab2-show-depth', '#');
+  showDepthButton.dataset['testid'] = 'lab2-show-depth';
+  showDepthButton.setAttribute('aria-label', 'Show each square’s depth');
+  showDepthButton.setAttribute('aria-pressed', 'false');
+  showDepthButton.title = 'Show each square’s depth';
   frame.append(
     hud,
     shiftButtons,
@@ -874,6 +881,7 @@ export function mountCampLab(
     tutorialCard,
     helpButton,
     showDigButton,
+    showDepthButton,
   );
 
   const hint = element('p', 'lab-hint', HINT);
@@ -1240,6 +1248,7 @@ export function mountCampLab(
       groundDraws,
       mode.kind === 'camp' ? mode.id : -1,
       showDiggable,
+      showDepths,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1340,6 +1349,25 @@ export function mountCampLab(
       ctx.restore();
     }
 
+    // Each lit square's depth, printed on it, while that is shown: how many
+    // levels it has been dug below the surface (0 is not printed).
+    if (showDepths) {
+      const across = world.lab.state.size.x;
+      ctx.save();
+      ctx.font = `700 ${Math.max(8, Math.round(c * 0.4))}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, c * 0.09);
+      ctx.strokeStyle = 'rgba(16, 12, 9, 0.85)';
+      ctx.fillStyle = '#ffffff';
+      world.lab.depths.depths.forEach((depth, i) => {
+        if (depth <= 0 || sights[i] !== 'shown') return;
+        const { px, py } = toPx(i % across, Math.floor(i / across));
+        ctx.strokeText(String(depth), px + c / 2, py + c / 2);
+        ctx.fillText(String(depth), px + c / 2, py + c / 2);
+      });
+      ctx.restore();
+    }
     // What each prospector's hut points at: a gold ring on the square, with
     // the depth it lies at (owner, at shift 79 of a run; asked, a prospector).
     for (const p of prospectsNow()) {
@@ -4130,6 +4158,24 @@ export function mountCampLab(
 
   showDiggableData();
 
+  /** True while each lit square's depth is printed on it (the # button above ⛏). */
+  let showDepths = false;
+  showDepthButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showDepths = !showDepths;
+    showDepthButton.setAttribute('aria-pressed', String(showDepths));
+    showDepthButton.classList.toggle('lab2-show-dig-on', showDepths);
+    canvas.dataset['depthsShown'] = String(showDepths);
+    const deepest = Math.max(0, ...world.lab.depths.depths);
+    setHint(
+      showDepths
+        ? `Each dug square shows how many levels down it is. The deepest is ${deepest}.`
+        : HINT,
+      false,
+    );
+    draw();
+  });
+
   showDigButton.addEventListener('click', (event) => {
     event.stopPropagation();
     showDiggable = !showDiggable;
@@ -4285,6 +4331,7 @@ export function mountCampLab(
       helpButton.hidden = isOpen;
       // The card covers the ⛏ button's place: it comes back with the ?.
       showDigButton.hidden = isOpen;
+      showDepthButton.hidden = isOpen;
     };
     tutorialMin.hidden = false;
     // A tip first: one sentence, once ever, until "Got it".

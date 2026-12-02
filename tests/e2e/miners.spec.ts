@@ -249,3 +249,44 @@ test('a prospector’s hut points at the nearest find out of sight, on the map a
   await expect(page.getByTestId('lab-hint')).toContainText('The prospector 🧭 points at');
   await expect(page.getByTestId('lab-hint')).toContainText(`at depth ${found.z}`);
 });
+
+test('the # button prints each dug square’s depth on it, and hides them again', async ({
+  page,
+}) => {
+  // Owner, after the 0.31.0 build: "Need a mode that prints the level depth of each square."
+  const start = createFrontier(110);
+  const canvas = await openGame(page, start);
+  const show = page.getByTestId('lab2-show-depth');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  const picture = (): Promise<string> =>
+    canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  // Dig a square, so there is a depth to print.
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  let square: { x: number; y: number } | null = null;
+  for (let d = 2; d <= 6 && square === null; d += 1) {
+    for (const [dx, dy] of [
+      [d, 0],
+      [-d, 0],
+      [0, d],
+      [0, -d],
+    ] as const) {
+      if (square === null && previewTap(start, camp.x + dx, camp.y + dy).kind === 'mined')
+        square = { x: camp.x + dx, y: camp.y + dy };
+    }
+  }
+  if (square === null) throw new Error('a bare square to dig');
+  const at = await pointOf(canvas, square.x, square.y);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', '1');
+  await expect(canvas).toHaveAttribute('data-effects', '0');
+  const plain = await picture();
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveAttribute('data-depths-shown', 'true');
+  await expect(page.getByTestId('lab-hint')).toContainText('The deepest is 1');
+  // The number is drawn: the map's picture changed.
+  expect(await picture()).not.toBe(plain);
+  await show.click();
+  await expect(canvas).toHaveAttribute('data-depths-shown', 'false');
+  expect(await picture()).toBe(plain);
+});

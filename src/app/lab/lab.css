@@ -1732,6 +1732,12 @@ body[data-screen='lab2'] {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* The depth numbers' button sits above the ⛏ one. */
+.lab .lab2-show-dig.lab2-show-depth {
+  bottom: 108px;
+  font-weight: 700;
+}
+
 .lab .lab2-show-dig[hidden] {
   display: none;
 }
