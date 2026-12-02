@@ -485,6 +485,11 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (hut !== null) {
     return `build prospector ${hut[2] ?? ''},${hut[3] ?? ''}`;
   }
+  // "remove X,Y" demolishes the building on X,Y, for half its cost back.
+  const remove = /^(remove|removebuilding|demolishbuilding) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (remove !== null) {
+    return `removeBuilding ${remove[2] ?? ''},${remove[3] ?? ''}`;
+  }
   // "cider X,Y" builds a cider house.
   const cider = /^(cider|ciderhouse) (\d+)[ ,]+(\d+)$/.exec(text);
   if (cider !== null) {

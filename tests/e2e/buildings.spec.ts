@@ -196,3 +196,55 @@ test('the recipe book saws lumber once a saw house stands (owner, after the 0.22
   await expect(page.getByTestId('lab-res-lumber')).toHaveAttribute('data-count', '1');
   await expect(page.getByTestId('lab-res-wood')).toHaveAttribute('data-count', '2');
 });
+
+test('a building is demolished from its panel, and half its cost comes back', async ({ page }) => {
+  // Owner, after the 0.31.0 build: "Need to make sure you can demolish all
+  // buildings and get some resources back."
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const width = start.cube.size.x;
+  let at: { x: number; y: number } | null = null;
+  for (let d = 2; d <= 6 && at === null; d += 1) {
+    for (const [dx, dy] of [
+      [0, d],
+      [0, -d],
+      [d, 0],
+      [-d, 0],
+    ] as const) {
+      const x = camp.x + dx;
+      const y = camp.y + dy;
+      const i = x + width * y;
+      const animal = start.animals.some((a) => a.x === x && a.y === y);
+      if (at === null && (start.features[i] ?? 0) === 0 && (start.stumps[i] ?? 0) === 0 && !animal)
+        at = { x, y };
+    }
+  }
+  if (at === null) throw new Error('a bare square near the camp');
+  const state = {
+    ...start,
+    buildings: [{ kind: 'ciderHouse' as const, ...at, workers: 0, horses: 0 }],
+  };
+  const canvas = await openGame(page, state);
+  await expect(canvas).toHaveAttribute('data-buildings', `ciderHouse@${at.x},${at.y}`);
+  await tapSquare(page, canvas, at.x, at.y);
+  const wood = FRONTIER_CIDER_HOUSE.cost.find((c) => c.item === 'wood')?.count ?? 0;
+  const stone = FRONTIER_CIDER_HOUSE.cost.find((c) => c.item === 'stone')?.count ?? 0;
+  await expect(page.getByTestId('lab2-building-refund')).toContainText(
+    `${Math.floor(wood / 2)} wood and ${Math.floor(stone / 2)} stone`,
+  );
+  await page.getByTestId('lab2-remove-building').click();
+  await expect(canvas).toHaveAttribute('data-buildings', '');
+  await expect(page.getByTestId('lab-hint')).toContainText('Cider house demolished');
+  await expect(page.getByTestId('lab-res-wood')).toHaveAttribute(
+    'data-count',
+    String(Math.floor(wood / 2)),
+  );
+  await expect(page.getByTestId('lab-res-stone')).toHaveAttribute(
+    'data-count',
+    String(Math.floor(stone / 2)),
+  );
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
+    'data-taps',
+    String(FRONTIER_SHIFT.taps - 1),
+  );
+});

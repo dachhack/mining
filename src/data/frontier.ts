@@ -616,6 +616,16 @@ export const FRONTIER_SUGAR_SHACK = {
 };
 
 /**
+ * Demolishing (owner, after the 0.31.0 build: "Need to make sure you can
+ * demolish all buildings and get some resources back"; asked, half the
+ * cost; demolish.ts): `refundShare` of everything spent on a building or a
+ * camp comes back, item by item, rounded down.
+ */
+export const FRONTIER_DEMOLISH = {
+  refundShare: 0.5,
+};
+
+/**
  * Blasting charges (owner, at shift 79 of a run: "it's just a slog of mining
  * stone"; asked, blasting charges; blast.ts): one `item` and 1 tap clear
  * every minable square of the square of squares within `radius` of the one

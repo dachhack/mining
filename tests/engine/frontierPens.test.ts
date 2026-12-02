@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_FOODS, FRONTIER_PEN } from '../../src/data/frontier';
 import { demolishFrontierCamp, frontierAct, upgradeCostFrom } from '../../src/engine';
+import { campRefund } from '../../src/engine/frontier/demolish';
 import type { FrontierAction, FrontierState } from '../../src/engine';
 import { MID, NEXT, rich, world as baseWorld } from './frontierHelpers';
 import type { WorldOptions } from './frontierHelpers';
@@ -151,8 +152,13 @@ describe('animal pens (plan section 6.3)', () => {
       { kind: 'penIn', id: 1 },
     ]);
     const animals = s.inventory.get('animal') ?? 0;
+    // Half of what was spent on the camp comes back too (engine 0.32.0,
+    // demolish.ts): an upgrade costs animals, so some of those as well.
+    const gone = s.camps.find((c) => c.id === 1);
+    const refunded =
+      gone === undefined ? 0 : (campRefund(gone).find((st) => st.item === 'animal')?.count ?? 0);
     s = demolishFrontierCamp(s, 1);
     expect(s.camps.map((c) => c.id)).toEqual([2]);
-    expect(s.inventory.get('animal')).toBe(animals + 2);
+    expect(s.inventory.get('animal')).toBe(animals + 2 + refunded);
   });
 });

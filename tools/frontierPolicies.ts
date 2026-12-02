@@ -59,6 +59,7 @@ import {
   hireRefusal,
   digAreaRefusal,
   blastRefusal,
+  removeBuildingRefusal,
 } from '../src/engine';
 import type { FrontierState } from '../src/engine';
 import { nextFloat } from '../src/engine/rng';
@@ -190,6 +191,11 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       ]) {
         if (buildRefusal(state, kind, x, y) === null) options.push(`build ${kind} ${x},${y}`);
       }
+    }
+    // Demolishing a building, for half its cost back (engine 0.32.0).
+    for (const b of state.buildings) {
+      if (removeBuildingRefusal(state, b.x, b.y) === null)
+        options.push(`removeBuilding ${b.x},${b.y}`);
     }
     for (const b of state.buildings) {
       for (const who of ['worker', 'horse'] as const) {

@@ -43,6 +43,8 @@ import type {
   FrontierHazards,
   FrontierState,
 } from './state';
+import { campRefund } from './demolish';
+import { gained } from './surface';
 
 /**
  * What the camp rules read and change. `FrontierState` has all of these
@@ -702,10 +704,17 @@ export function demolishFrontierCamp(state: FrontierState, id: number): Frontier
     return state; // refused
   }
   // A pen goes with its camp; its animals go to the store (progression plan section 6.3).
-  const penned = state.camps.find((c) => c.id === id)?.penned ?? 0;
-  const inventory =
+  const gone = state.camps.find((c) => c.id === id);
+  const penned = gone?.penned ?? 0;
+  let inventory =
     penned > 0
       ? new Map([...change.inventory, ['animal', (change.inventory.get('animal') ?? 0) + penned]])
       : change.inventory;
+  // Half of what was spent on it comes back, and what its smelter held
+  // (owner, after the 0.31.0 build; demolish.ts). Until engine 0.32.0 a
+  // demolished camp gave nothing.
+  if (gone !== undefined) {
+    for (const stack of campRefund(gone)) inventory = gained(inventory, stack);
+  }
   return { ...state, ...change, inventory };
 }

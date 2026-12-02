@@ -1,0 +1,140 @@
+// Demolishing, and what comes back (owner, after the 0.31.0 build: "Need to
+// make sure you can demolish all buildings and get some resources back";
+// asked: half the cost; a camp keeps its rule; add-ons only with the camp).
+//
+// - Every building can be removed (`removeBuilding`, 1 tap): a saw house, a
+//   sugar shack, a cider house, a prospector's hut, and the 2 x 2 work
+//   camps. Until engine 0.32.0 none could. A saw house that a lumberjack
+//   camp leans on (it must touch one: buildings.ts) is refused until that
+//   camp is gone or touches another.
+// - A camp is demolished as before (camps.ts: another camp's ring must cover
+//   its ground), and now gives a refund too.
+// - What comes back is FRONTIER_DEMOLISH.refundShare of what was spent on
+//   it, item by item, rounded down (`refundOf`):
+//   - a building: its cost, and the coins its workers and horses were hired for;
+//   - a camp: its own cost (not the free first camp's), every upgrade, and
+//     its smelter (and the kits used on it), pen, defenses, lantern, watch
+//     tower and second level. Half of one lantern or one kit rounds down to
+//     nothing.
+//   What a smelter holds (ore and coal loaded) comes back whole: it was
+//   never spent. So do a pen's animals, as before.
+//
+// The numbers are in src/data/frontier.ts.
+
+import type { ItemStack } from '../../data';
+import {
+  FRONTIER_DEEP_CAMP,
+  FRONTIER_DEFENSE,
+  FRONTIER_DEMOLISH,
+  FRONTIER_LANTERN,
+  FRONTIER_NEW_CAMP_COST,
+  FRONTIER_PEN,
+  FRONTIER_SMELTER,
+  FRONTIER_WATCH_TOWER,
+  FRONTIER_WORK_CAMPS,
+} from '../../data/frontier';
+import { BUILDING_COSTS, besideSawHouse, buildingAt } from './buildings';
+import { upgradeCostFrom } from './camps';
+import { isWorkCamp } from './state';
+import type { FrontierBuilding, FrontierCamp, FrontierState } from './state';
+import { gained } from './surface';
+
+/** FRONTIER_DEMOLISH.refundShare of `spent`, like items added together, each rounded down; nothing for a stack that rounds to 0. */
+export function refundOf(spent: ItemStack[]): ItemStack[] {
+  const total = new Map<ItemStack['item'], number>();
+  for (const st of spent) total.set(st.item, (total.get(st.item) ?? 0) + st.count);
+  const back: ItemStack[] = [];
+  for (const [item, count] of total) {
+    const n = Math.floor(count * FRONTIER_DEMOLISH.refundShare);
+    if (n > 0) back.push({ item, count: n });
+  }
+  return back;
+}
+
+/** Everything spent on building `b`: its cost, and the coins its workers and horses were hired for. */
+export function buildingWorth(b: FrontierBuilding): ItemStack[] {
+  const spent: ItemStack[] = [...BUILDING_COSTS[b.kind]];
+  if (isWorkCamp(b.kind)) {
+    const def = FRONTIER_WORK_CAMPS[b.kind];
+    const coins = b.workers * def.hire + b.horses * (def.horse?.hire ?? 0);
+    if (coins > 0) spent.push({ item: 'coin', count: coins });
+  }
+  return spent;
+}
+
+/** Everything spent on camp `camp`: see the top of this file. */
+export function campWorth(camp: FrontierCamp): ItemStack[] {
+  const spent: ItemStack[] = [];
+  if (camp.deep) {
+    spent.push(...FRONTIER_DEEP_CAMP.cost);
+    if (camp.shaft) spent.push(...FRONTIER_DEEP_CAMP.level2.cost);
+  } else {
+    // The first camp was free.
+    if (camp.id !== 1) spent.push(...FRONTIER_NEW_CAMP_COST);
+    for (let level = 1; level < camp.level; level += 1) {
+      spent.push(...(upgradeCostFrom(level) ?? []));
+    }
+  }
+  if (camp.smelter) {
+    spent.push(...FRONTIER_SMELTER.cost);
+    for (let level = 1; level < camp.smelterLevel; level += 1) {
+      const kit = FRONTIER_SMELTER.kits[level - 1];
+      if (kit !== undefined) spent.push({ item: kit, count: 1 });
+    }
+  }
+  if (camp.pen) spent.push(...FRONTIER_PEN.cost);
+  for (let level = 0; level < camp.defense; level += 1) {
+    spent.push(...(FRONTIER_DEFENSE[level]?.cost ?? []));
+  }
+  if (camp.lantern) spent.push({ item: FRONTIER_LANTERN.item, count: 1 });
+  if (camp.tower) spent.push(...FRONTIER_WATCH_TOWER.cost);
+  return spent;
+}
+
+/** What demolishing camp `camp` gives back: its refund, and whole what its smelter holds. (Its pen's animals are camps.ts's to return.) */
+export function campRefund(camp: FrontierCamp): ItemStack[] {
+  const back = refundOf(campWorth(camp));
+  const held: [ItemStack['item'], number][] = [
+    ['rawIronOre', camp.smeltIron],
+    ['rawCopperOre', camp.smeltCopper],
+    ['rawTinOre', camp.smeltTin],
+    ['rawSilverOre', camp.smeltSilver],
+    ['rawGoldOre', camp.smeltGold],
+    ['coal', camp.smeltCoal],
+  ];
+  for (const [item, count] of held) if (count > 0) back.push({ item, count });
+  return back;
+}
+
+/**
+ * Why the building on square (x, y) cannot be removed, or `null` if it can:
+ * - 'none': no building stands there;
+ * - 'lumberCamp': it is a saw house, and a lumberjack camp touches no other.
+ */
+export type RemoveRefusal = 'none' | 'lumberCamp';
+
+export function removeBuildingRefusal(
+  state: FrontierState,
+  x: number,
+  y: number,
+): RemoveRefusal | null {
+  const b = buildingAt(state, x, y);
+  if (b === null) return 'none';
+  if (b.kind === 'sawHouse') {
+    const without = { buildings: state.buildings.filter((o) => o !== b) };
+    const leans = state.buildings.some(
+      (o) => o.kind === 'lumberCamp' && !besideSawHouse(without, o.x, o.y),
+    );
+    if (leans) return 'lumberCamp';
+  }
+  return null;
+}
+
+/** Remove the building on (x, y): it goes, and its refund comes back. If `removeBuildingRefusal` says no, the very same state comes back. */
+export function removeBuilding(state: FrontierState, x: number, y: number): FrontierState {
+  const b = buildingAt(state, x, y);
+  if (b === null || removeBuildingRefusal(state, x, y) !== null) return state;
+  let inventory = state.inventory;
+  for (const stack of refundOf(buildingWorth(b))) inventory = gained(inventory, stack);
+  return { ...state, buildings: state.buildings.filter((o) => o !== b), inventory };
+}

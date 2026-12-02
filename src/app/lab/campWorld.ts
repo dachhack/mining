@@ -63,6 +63,7 @@ import {
   smelterUpgradeRefusal as engineSmelterUpgradeRefusal,
   lanternRefusal as engineLanternRefusal,
   blastRefusal as engineBlastRefusal,
+  removeBuildingRefusal as engineRemoveBuildingRefusal,
   deepUpgradeRefusal as engineDeepUpgradeRefusal,
   sinkRefusal as engineSinkRefusal,
   sinkPlan as engineSinkPlan,
@@ -934,6 +935,16 @@ export function fillCampSquare(world: CampWorld, x: number, y: number): CampWorl
   return act(world, { kind: 'fillSquare', x, y }).world;
 }
 
+/** Why the building on (x, y) cannot be removed now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function removeBuildingRefusal(world: CampWorld, x: number, y: number): string | null {
+  return turnRefusal(world) ?? engineRemoveBuildingRefusal(toFrontier(world), x, y);
+}
+
+/** Remove the building on (x, y), for 1 tap and half of what was spent on it; the very same world if it cannot. */
+export function removeCampBuilding(world: CampWorld, x: number, y: number): CampWorld {
+  return act(world, { kind: 'removeBuilding', x, y }).world;
+}
+
 /** Why deep camp `id` cannot go to its second level now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
 export function deepUpgradeRefusal(world: CampWorld, id: number): string | null {
   return turnRefusal(world) ?? engineDeepUpgradeRefusal(toFrontier(world), id);
@@ -1074,6 +1085,8 @@ export type CampStep =
   // Build a watch tower over a camp's lantern (owner, after the 0.31.0 build).
   | { kind: 'buildTower'; id: number }
   // The deep camp's second level, and digging its own ground (owner, after the 0.31.0 build).
+  // Remove a building, for half its cost back (owner, after the 0.31.0 build).
+  | { kind: 'removeBuilding'; x: number; y: number }
   | { kind: 'upgradeDeep'; id: number }
   | { kind: 'sinkCamp'; id: number }
   // Sell or buy at the market (progression PR 1).
@@ -1142,6 +1155,9 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'buildTower') {
     return buildCampTower(world, step.id);
+  }
+  if (step.kind === 'removeBuilding') {
+    return removeCampBuilding(world, step.x, step.y);
   }
   if (step.kind === 'upgradeDeep') {
     return upgradeCampDeep(world, step.id);

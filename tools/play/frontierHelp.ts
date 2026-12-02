@@ -150,6 +150,7 @@ export function frontierHelpText(): string {
     `  "shack X,Y" builds a sugar shack the same way (${cost(FRONTIER_SUGAR_SHACK.cost)}; 1 tap): while one stands, "make syrup" boils 3 sap into 1 syrup.`,
     `  "cider X,Y" builds a cider house (${cost(FRONTIER_CIDER_HOUSE.cost)}; 1 tap): while one stands, "make cider" presses 3 apples into 1 cider.`,
     `  "make blasting-charge" (at a smelter) makes a charge; "blast X,Y" sets it off: it clears every minable square of the ${FRONTIER_BLAST.radius * 2 + 1} x ${FRONTIER_BLAST.radius * 2 + 1} round X,Y, one level down, for 1 tap, keeping what it digs.`,
+    '  "remove X,Y" demolishes the building on X,Y (1 tap): half of what was spent on it comes back. A demolished camp gives half back too.',
     `  "prospector X,Y" builds a prospector's hut (${cost(FRONTIER_PROSPECTOR.cost)}): the view then says what it points at, the nearest treasure, gem or rare ore out of sight.`,
     `- "pen N" builds an animal pen at camp N (level ${FRONTIER_PEN.minLevel} or more; ${cost(FRONTIER_PEN.cost)}; one a camp; lost with it, its animals back to the store).`,
     `  "penin N" / "penout N" moves an animal from the store into it or back (up to ${FRONTIER_PEN.capacity}). Penned animals are never eaten.`,

@@ -77,6 +77,9 @@ import {
   ownsUseful,
   runPhase,
   previewTap,
+  refundOf,
+  buildingWorth,
+  campRefund,
   saveFrontier,
 } from '../../engine';
 import type { BuildingKind, DragonAttack, FrontierBuilding, TradeSide } from '../../engine';
@@ -109,6 +112,8 @@ import {
   buildCampTower,
   blastRefusal,
   blastPreview,
+  removeBuildingRefusal,
+  removeCampBuilding,
   deepUpgradeRefusal,
   upgradeCampDeep,
   sinkRefusal,
@@ -3384,14 +3389,88 @@ export function mountCampLab(
     tray.replaceChildren(head, body, actions);
   }
 
+  /** "7 wood and 5 stone": what a demolish would give back, or 'nothing'. */
+  function refundText(back: ItemStack[]): string {
+    if (back.length === 0) return 'nothing';
+    const parts = back.map((s) => `${s.count} ${itemName(s.item).toLowerCase()}`);
+    const last = parts.pop() ?? '';
+    return parts.length > 0 ? `${parts.join(', ')} and ${last}` : last;
+  }
+
+  /**
+   * The Demolish button of a building's panel (owner, after the 0.31.0 build:
+   * "Need to make sure you can demolish all buildings and get some resources
+   * back"): 1 tap, and half of what was spent on it comes back.
+   */
+  function removeButton(b: FrontierBuilding): HTMLButtonElement {
+    const remove = button('lab2-pack', 'Demolish');
+    remove.dataset['testid'] = 'lab2-remove-building';
+    const back = refundOf(buildingWorth(b));
+    remove.title = `Gives back ${refundText(back)}`;
+    const why = removeBuildingRefusal(world, b.x, b.y);
+    if (why !== null) remove.classList.add('lab2-pack-short');
+    remove.addEventListener('click', () => {
+      if (why !== null) {
+        setHint(
+          why === 'lumberCamp'
+            ? 'A lumberjack camp leans on this saw house: demolish that camp first.'
+            : why === 'noTaps'
+              ? NO_TAPS_HINT
+              : OVER_HINT,
+          true,
+        );
+        return;
+      }
+      const name = buildingInfo(b.kind).name;
+      remember({ kind: 'removeBuilding', x: b.x, y: b.y });
+      mode = { kind: 'idle' };
+      setWorld(removeCampBuilding(world, b.x, b.y));
+      setHint(`${name} demolished: you got back ${refundText(back)}.`, false);
+    });
+    return remove;
+  }
+
+  /** The panel of a one-square building: what it does, what demolishing gives back, and Demolish. */
+  function showBuildingPanel(b: FrontierBuilding): void {
+    const info = buildingInfo(b.kind);
+    const head = element('div', 'lab2-panel-head');
+    head.append(element('span', 'lab2-panel-title', `${info.icon} ${info.name}`));
+    head.append(removeButton(b));
+    const cancel = button('lab2-close', '×');
+    cancel.setAttribute('aria-label', 'Close');
+    cancel.dataset['testid'] = 'lab2-building-close';
+    cancel.addEventListener('click', () => setMode({ kind: 'idle' }));
+    head.append(cancel);
+    const body = element('p', 'lab2-panel-line lab2-place-line', info.does);
+    body.dataset['testid'] = 'lab2-building-line';
+    if (b.kind === 'prospector') {
+      const found = campProspects(world).find((p) => p.hut.x === b.x && p.hut.y === b.y);
+      body.textContent =
+        found === undefined
+          ? 'The prospector 🧭 finds nothing more out of sight.'
+          : prospectText(found);
+    }
+    const back = element(
+      'p',
+      'lab2-panel-line',
+      `Demolish gives back ${refundText(refundOf(buildingWorth(b)))}.`,
+    );
+    back.dataset['testid'] = 'lab2-building-refund';
+    tray.replaceChildren(head, body, back);
+  }
+
   /**
    * A work camp's panel (owner, after the 0.20.0 build): who works there, how
    * far they reach, what they eat, and Hire. Hiring costs coins and 1 tap.
    */
   function showWorkCampTray(x: number, y: number): void {
     const camp = buildingOn(x, y);
-    if (camp === null || !isWorkCamp(camp.kind)) {
+    if (camp === null) {
       setMode({ kind: 'idle' });
+      return;
+    }
+    if (!isWorkCamp(camp.kind)) {
+      showBuildingPanel(camp);
       return;
     }
     const def = FRONTIER_WORK_CAMPS[camp.kind];
@@ -3400,6 +3479,7 @@ export function mountCampLab(
       camp.kind === 'lumberCamp' ? 'lumberjack' : camp.kind === 'farmCamp' ? 'farmer' : 'gatherer';
     const head = element('div', 'lab2-panel-head');
     head.append(element('span', 'lab2-panel-title', `${info.icon} ${info.name}`));
+    head.append(removeButton(camp));
     const cancel = button('lab2-close', '×');
     cancel.setAttribute('aria-label', 'Close');
     cancel.dataset['testid'] = 'lab2-work-close';
@@ -3679,6 +3759,8 @@ export function mountCampLab(
     if (demolishRefusal(world, camp.id) !== null) {
       demolish.classList.add('lab2-pack-short');
     }
+    // Half of what was spent on it comes back (owner, after the 0.31.0 build).
+    demolish.title = `Gives back ${refundText(campRefund(camp))}`;
     demolish.addEventListener('click', () => confirmDemolish(camp.id));
     head.append(demolish);
     const close = button('lab2-close', '×');
@@ -4504,10 +4586,15 @@ export function mountCampLab(
       setHint(why === 'noTaps' ? NO_TAPS_HINT : why === 'over' ? OVER_HINT : DEMOLISH_FIRST, true);
       return;
     }
+    const gone = world.camps.find((c) => c.id === id);
+    const back = gone === undefined ? [] : campRefund(gone);
     remember({ kind: 'demolish', id });
     mode = { kind: 'idle' };
     setWorld(next);
-    setHint('Camp demolished: its ground can be mined now.', false);
+    setHint(
+      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.`,
+      false,
+    );
   }
 
   // ----- Shifts (plan A4) -----
@@ -4645,6 +4732,7 @@ export function mountCampLab(
     if (step.kind === 'buildPen') return `the pen at camp ${step.id}`;
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
     if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
+    if (step.kind === 'removeBuilding') return `demolishing the building at ${step.x}, ${step.y}`;
     if (step.kind === 'upgradeDeep') return `the upgrade of deep camp ${step.id}`;
     if (step.kind === 'sinkCamp') return `digging camp ${step.id}'s ground`;
     if (step.kind === 'takeContract') return 'taking the contract';
@@ -4729,25 +4817,27 @@ export function mountCampLab(
     }
     if (result.kind === 'building') {
       const here = buildingOn(x, y);
-      // A work camp opens its panel (owner, after the 0.20.0 build).
-      if (here !== null && isWorkCamp(here.kind)) {
-        setMode({ kind: 'workCamp', x: here.x, y: here.y });
-        return;
-      }
-      if (here !== null && here.kind === 'prospector') {
-        // What it points at now (owner, at shift 79 of a run; asked, a prospector).
-        const found = campProspects(world).find((p) => p.hut.x === here.x && p.hut.y === here.y);
-        setHint(
-          found === undefined
-            ? 'The prospector 🧭 finds nothing more out of sight.'
-            : prospectText(found),
-          false,
-        );
-        return;
-      }
+      // A work camp opens its panel (owner, after the 0.20.0 build); so does
+      // every other building now, with Demolish in it (after the 0.31.0 build).
       if (here !== null) {
-        const info = buildingInfo(here.kind);
-        setHint(`A ${info.name.toLowerCase()}. ${info.does}`, false);
+        setMode({ kind: 'workCamp', x: here.x, y: here.y });
+        if (!isWorkCamp(here.kind)) {
+          if (here.kind === 'prospector') {
+            const found = campProspects(world).find(
+              (p) => p.hut.x === here.x && p.hut.y === here.y,
+            );
+            setHint(
+              found === undefined
+                ? 'The prospector 🧭 finds nothing more out of sight.'
+                : prospectText(found),
+              false,
+            );
+          } else {
+            const info = buildingInfo(here.kind);
+            setHint(`A ${info.name.toLowerCase()}. ${info.does}`, false);
+          }
+        }
+        return;
       }
       return;
     }
