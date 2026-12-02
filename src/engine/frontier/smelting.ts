@@ -35,7 +35,12 @@
 import { hasBuilding } from './buildings';
 import { ownsUseful } from './market';
 import type { ItemStack } from '../../data';
-import { FRONTIER_LANTERN, FRONTIER_RECIPES, FRONTIER_SMELTER } from '../../data/frontier';
+import {
+  FRONTIER_LANTERN,
+  FRONTIER_RECIPES,
+  FRONTIER_SMELTER,
+  FRONTIER_WATCH_TOWER,
+} from '../../data/frontier';
 import type { FrontierRecipe } from '../../data/frontier';
 import { canAfford, pay, seenWith } from './camps';
 import { gained } from './surface';
@@ -150,6 +155,44 @@ export function hangLantern(state: FrontierState, id: number): FrontierState {
     camps,
     seen: seenWith(state.seen, camps, state.cube.size.x, state.cube.size.y),
     inventory: pay(state.inventory, [{ item: FRONTIER_LANTERN.item, count: 1 }]),
+  };
+}
+
+/**
+ * Why a watch tower cannot be built at camp `id`, or `null` if it can:
+ * - 'missing': there is no such camp;
+ * - 'hasTower': the camp has one already;
+ * - 'noLantern': no lantern hangs there (the tower is the lantern's second level);
+ * - 'campLevel': the camp is below FRONTIER_WATCH_TOWER.minLevel;
+ * - 'cost': the store does not hold FRONTIER_WATCH_TOWER.cost.
+ */
+export type TowerRefusal = 'missing' | 'hasTower' | 'noLantern' | 'campLevel' | 'cost';
+
+export function towerRefusal(state: FrontierState, id: number): TowerRefusal | null {
+  const camp = state.camps.find((c) => c.id === id);
+  if (camp === undefined) return 'missing';
+  if (camp.tower) return 'hasTower';
+  if (!camp.lantern) return 'noLantern';
+  if (camp.level < FRONTIER_WATCH_TOWER.minLevel) return 'campLevel';
+  if (!canAfford(state.inventory, FRONTIER_WATCH_TOWER.cost)) return 'cost';
+  return null;
+}
+
+/**
+ * Build a watch tower at camp `id` (owner, after the 0.31.0 build): its ring
+ * widens, and the squares it now reaches are seen. If `towerRefusal` says
+ * no, the very same state comes back.
+ */
+export function buildTower(state: FrontierState, id: number): FrontierState {
+  if (towerRefusal(state, id) !== null) {
+    return state;
+  }
+  const camps = state.camps.map((c) => (c.id === id ? { ...c, tower: true } : c));
+  return {
+    ...state,
+    camps,
+    seen: seenWith(state.seen, camps, state.cube.size.x, state.cube.size.y),
+    inventory: pay(state.inventory, FRONTIER_WATCH_TOWER.cost),
   };
 }
 

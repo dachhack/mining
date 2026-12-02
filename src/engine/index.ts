@@ -539,6 +539,8 @@ export { frontierTap, miningGain, previewTap } from './frontier/tap';
 export {
   buildSmelter,
   frontierRecipe,
+  buildTower,
+  towerRefusal,
   hangLantern,
   hasSmelter,
   lanternRefusal,

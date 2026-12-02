@@ -46,6 +46,7 @@ import {
   upgradeRefusal,
   demolishRefusal,
   lanternRefusal,
+  towerRefusal,
   makeRefusal,
   smelterRefusal,
   smelterUpgradeRefusal,
@@ -134,6 +135,7 @@ function randomPolicy(rng: RngState): FrontierPolicy {
           options.push(`loadSmelter ${camp.id} ${ore}`);
       }
       if (lanternRefusal(state, camp.id) === null) options.push(`hangLantern ${camp.id}`);
+      if (towerRefusal(state, camp.id) === null) options.push(`buildTower ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) options.push(`${kind} ${camp.id}`);
       }

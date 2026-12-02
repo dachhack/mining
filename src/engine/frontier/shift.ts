@@ -69,8 +69,10 @@ import { isMarketDay, trade, tradeRefusal } from './market';
 import { animalAt, fullCrop } from './surface';
 import {
   buildSmelter,
+  buildTower,
   hangLantern,
   lanternRefusal,
+  towerRefusal,
   loadRefusal,
   loadSmelter,
   makeRecipe,
@@ -110,6 +112,8 @@ export type FrontierAction =
   | { kind: 'make'; recipe: string }
   // Hang a lantern from the store at camp `id` (smelting.ts).
   | { kind: 'hangLantern'; id: number }
+  // Build a watch tower at camp `id`, over its lantern (smelting.ts).
+  | { kind: 'buildTower'; id: number }
   // Sell or buy `lots` lots of `item` at the market, on a market day (market.ts).
   | { kind: 'sell'; item: string; lots: number }
   // Close the market and start the day (market.ts).
@@ -695,6 +699,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   if (action.kind === 'make') {
     const why = makeRefusal(state, action.recipe);
     return why === null ? spent(makeRecipe(state, action.recipe)) : refused(state, why);
+  }
+  if (action.kind === 'buildTower') {
+    const why = towerRefusal(state, action.id);
+    return why === null ? spent(buildTower(state, action.id)) : refused(state, why);
   }
   if (action.kind === 'hangLantern') {
     const why = lanternRefusal(state, action.id);

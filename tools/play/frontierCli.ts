@@ -44,6 +44,7 @@ import {
   levelNeededFor,
   toolNeededFor,
   lanternRefusal,
+  towerRefusal,
   defenseRefusal,
   makeRefusal,
   marketEvery,
@@ -443,6 +444,11 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (lantern !== null) {
     return `hangLantern ${lantern[2] ?? ''}`;
   }
+  // "tower 1": build a watch tower over camp 1's lantern.
+  const tower = /^(tower|watchtower|buildtower) (\d+)$/.exec(text);
+  if (tower !== null) {
+    return `buildTower ${tower[2] ?? ''}`;
+  }
   const saw = /^(saw|sawhouse|buildsawhouse) (\d+)[ ,]+(\d+)$/.exec(text);
   if (saw !== null) {
     return `build sawHouse ${saw[2] ?? ''},${saw[3] ?? ''}`;
@@ -552,6 +558,7 @@ export function listedSteps(session: FrontierSession): FrontierStep[] {
         if (loadRefusal(state, camp.id, ore) === null) steps.push(`loadSmelter ${camp.id} ${ore}`);
       }
       if (lanternRefusal(state, camp.id) === null) steps.push(`hangLantern ${camp.id}`);
+      if (towerRefusal(state, camp.id) === null) steps.push(`buildTower ${camp.id}`);
       if (defenseRefusal(state, camp.id) === null) steps.push(`buildDefense ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) steps.push(`${kind} ${camp.id}`);

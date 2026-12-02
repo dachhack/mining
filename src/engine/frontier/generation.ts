@@ -440,6 +440,7 @@ export function createFrontier(seed: number): FrontierState {
       level: 1,
       smelter: false,
       lantern: false,
+      tower: false,
       pen: false,
       penned: 0,
       breedIn: 0,

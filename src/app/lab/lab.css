@@ -1732,6 +1732,10 @@ body[data-screen='lab2'] {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+.lab .lab2-show-dig[hidden] {
+  display: none;
+}
+
 .lab .lab2-show-dig.lab2-show-dig-on {
   background: linear-gradient(#ffd666, #e0a52a);
   border-color: #fff0b0;

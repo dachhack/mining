@@ -19,6 +19,7 @@ import {
   FRONTIER_SHIFT,
   FRONTIER_SMELTER,
   FRONTIER_TREASURE,
+  FRONTIER_WATCH_TOWER,
 } from '../../src/data/frontier';
 import { campRadius, createFrontier, depthAt, previewTap, saveFrontier } from '../../src/engine';
 import { setBlock } from '../../src/engine/state';
@@ -273,4 +274,35 @@ test('an heirloom dug up is named, and the contracts card lists it (owner, after
   await expect(rows).toHaveCount(FRONTIER_TREASURE.relics);
   await expect(rows.first()).toContainText(FRONTIER_HEIRLOOMS[0] ?? '');
   await expect(rows.nth(1)).toContainText('Still in the deep');
+});
+
+test('a watch tower is built over a lantern at a level-3 camp, and widens the ring again', async ({
+  page,
+}) => {
+  // Owner, after the 0.31.0 build: "a second level of the lantern which is a
+  // watch tower. Takes a lot to build it."
+  const start = createFrontier(110);
+  const cost = new Map(FRONTIER_WATCH_TOWER.cost.map((c) => [c.item as string, c.count]));
+  const state: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 3, lantern: true })),
+    inventory: cost,
+  };
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  const shownBefore = Number(await canvas.getAttribute('data-shown'));
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await expect(page.getByTestId('lab2-camp-lantern')).toBeVisible();
+  const build = page.getByTestId('lab2-build-tower');
+  await expect(build).toBeEnabled();
+  await build.click();
+  await expect(page.getByTestId('lab-hint')).toContainText('A watch tower');
+  await expect(page.getByTestId('lab2-camp-tower')).toContainText(
+    `ring +${FRONTIER_WATCH_TOWER.ringBonus}`,
+  );
+  await expect(page.getByTestId('lab2-build-tower')).toHaveCount(0);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-shown')))
+    .toBeGreaterThan(shownBefore);
+  await expect.poll(() => count(page, 'lumber')).toBe(0);
 });

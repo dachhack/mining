@@ -735,6 +735,25 @@ export const FRONTIER_LANTERN = {
   ringBonus: 3,
 };
 
+/**
+ * The watch tower (owner, after the 0.31.0 build: "Let's add a second level
+ * of the lantern which is a watch tower. Takes a lot to build it."; asked:
+ * ring +6 in all; lumber, stone and iron). Built from the panel of a camp of
+ * level `minLevel` or more that has a lantern, for `cost` and 1 tap. The
+ * camp's ring is then `ringBonus` wider than its level's, in place of the
+ * lantern's bonus. One per camp; a fire or a raid takes it before the
+ * lantern. The cost is a [Default].
+ */
+export const FRONTIER_WATCH_TOWER = {
+  minLevel: 3,
+  ringBonus: 6,
+  cost: [
+    { item: 'lumber', count: 40 },
+    { item: 'stone', count: 60 },
+    { item: 'ironIngot', count: 10 },
+  ] as ItemStack[],
+};
+
 // ----- The run and the market (docs/plans/progression-phases.md, PR 1) -----
 
 /**

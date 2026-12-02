@@ -248,6 +248,7 @@ describe('fire (hazards plan, section 3)', () => {
     expect(all.camp).toMatchObject({
       level: 1,
       lantern: false,
+      tower: false,
       pen: false,
       penned: 0,
       smelter: false,

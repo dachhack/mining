@@ -62,6 +62,7 @@ import {
   loadPlan as engineLoadPlan,
   smelterUpgradeRefusal as engineSmelterUpgradeRefusal,
   lanternRefusal as engineLanternRefusal,
+  towerRefusal as engineTowerRefusal,
   newlyCovered as engineNewlyCovered,
   placeRefusal as enginePlaceRefusal,
   seenWith,
@@ -383,6 +384,7 @@ export function campWorldFromLab(
       level: 1,
       smelter: false,
       lantern: false,
+      tower: false,
       pen: false,
       penned: 0,
       breedIn: 0,
@@ -706,6 +708,16 @@ export function lanternRefusal(world: CampWorld, id: number): string | null {
   return turnRefusal(world) ?? engineLanternRefusal(toFrontier(world), id);
 }
 
+/** Why a watch tower cannot be built at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function towerRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineTowerRefusal(toFrontier(world), id);
+}
+
+/** Build a watch tower at camp `id`, for its cost and 1 tap; the very same world if it cannot. */
+export function buildCampTower(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'buildTower', id }).world;
+}
+
 /** Hang a lantern from the store at camp `id`, for 1 tap; the very same world if it cannot. */
 export function hangCampLantern(world: CampWorld, id: number): CampWorld {
   return act(world, { kind: 'hangLantern', id }).world;
@@ -999,6 +1011,8 @@ export type CampStep =
   | { kind: 'make'; recipe: string }
   // Hang a lantern at a camp (PR 3).
   | { kind: 'hangLantern'; id: number }
+  // Build a watch tower over a camp's lantern (owner, after the 0.31.0 build).
+  | { kind: 'buildTower'; id: number }
   // Sell or buy at the market (progression PR 1).
   | { kind: 'sell'; item: string; lots: number }
   | { kind: 'buy'; item: string; lots: number }
@@ -1060,6 +1074,9 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'hangLantern') {
     return hangCampLantern(world, step.id);
+  }
+  if (step.kind === 'buildTower') {
+    return buildCampTower(world, step.id);
   }
   if (step.kind === 'sell' || step.kind === 'buy') {
     return tradeCamp(world, step.kind, step.item, step.lots);

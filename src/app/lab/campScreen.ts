@@ -40,6 +40,7 @@ import {
   FRONTIER_FEATS,
   FRONTIER_HEIRLOOMS,
   FRONTIER_TREASURE,
+  FRONTIER_WATCH_TOWER,
   FRONTIER_RAID,
   FRONTIER_STAGES,
   FRONTIER_RUN,
@@ -103,6 +104,8 @@ import {
   upgradeCampSmelter,
   hangCampLantern,
   lanternRefusal,
+  towerRefusal,
+  buildCampTower,
   demolishCamp,
   demolishRefusal,
   footprintOf,
@@ -1899,6 +1902,19 @@ export function mountCampLab(
       ctx.fillStyle = '#c27443';
       ctx.fillRect(lx - tagR * 0.5, ly - tagR * 0.62, tagR, tagR * 0.24);
       ctx.fillRect(lx - tagR * 0.5, ly + tagR * 0.4, tagR, tagR * 0.22);
+      if (camp.tower) {
+        // A watch tower over it: a stone ring round the lantern's tag and a
+        // battlement on top, so it is told from a plain lantern.
+        ctx.strokeStyle = '#d7dbe0';
+        ctx.lineWidth = Math.max(1.5, tagR * 0.28);
+        ctx.beginPath();
+        ctx.arc(lx, ly, tagR * 1.12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#d7dbe0';
+        for (const k of [-0.6, 0, 0.6]) {
+          ctx.fillRect(lx + k * tagR - tagR * 0.18, ly - tagR * 1.5, tagR * 0.36, tagR * 0.4);
+        }
+      }
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
@@ -2069,6 +2085,7 @@ export function mountCampLab(
         level: 1,
         smelter: false,
         lantern: false,
+        tower: false,
         pen: false,
         penned: 0,
         breedIn: 0,
@@ -3738,7 +3755,16 @@ export function mountCampLab(
     }
 
     // The lantern (PR 3): hung here from the store, or here already.
-    if (camp.lantern) {
+    if (camp.tower) {
+      // The watch tower (owner, after the 0.31.0 build): the lantern's second level.
+      const has = element(
+        'p',
+        'lab2-panel-line',
+        `🗼 Watch tower here · ring +${FRONTIER_WATCH_TOWER.ringBonus}`,
+      );
+      has.dataset['testid'] = 'lab2-camp-tower';
+      tray.append(has);
+    } else if (camp.lantern) {
       const has = element(
         'p',
         'lab2-panel-line',
@@ -3746,6 +3772,22 @@ export function mountCampLab(
       );
       has.dataset['testid'] = 'lab2-camp-lantern';
       tray.append(has);
+      // Its second level: a watch tower, from a level-3 camp, for a lot.
+      const row = element('div', 'lab2-actions');
+      row.append(costRow(FRONTIER_WATCH_TOWER.cost, 'lab2-tower-cost'));
+      const build = button('lab2-button', '🗼 Watch tower');
+      build.dataset['testid'] = 'lab2-build-tower';
+      const why = towerRefusal(world, camp.id);
+      build.disabled = why !== null;
+      build.title =
+        why === 'campLevel'
+          ? `Needs a camp of level ${FRONTIER_WATCH_TOWER.minLevel}`
+          : `The ring is ${FRONTIER_WATCH_TOWER.ringBonus} wider than the camp's own, in place of the lantern's ${FRONTIER_LANTERN.ringBonus}`;
+      if (why === 'campLevel')
+        build.textContent = `🗼 Tower · level ${FRONTIER_WATCH_TOWER.minLevel}`;
+      build.addEventListener('click', () => confirmTower(camp.id));
+      row.append(build);
+      tray.append(row);
     } else if ((world.lab.counts.get(FRONTIER_LANTERN.item) ?? 0) > 0) {
       const row = element('div', 'lab2-actions');
       row.append(
@@ -3998,6 +4040,8 @@ export function mountCampLab(
     const open = (isOpen: boolean): void => {
       tutorialCard.hidden = !isOpen;
       helpButton.hidden = isOpen;
+      // The card covers the ⛏ button's place: it comes back with the ?.
+      showDigButton.hidden = isOpen;
     };
     tutorialMin.hidden = false;
     // A tip first: one sentence, once ever, until "Got it".
@@ -4193,6 +4237,21 @@ export function mountCampLab(
       fromRadius: campRing(before),
       toRadius: campRing({ ...before, lantern: true }),
     });
+  }
+
+  /** Build a watch tower over camp `id`'s lantern (owner, after the 0.31.0 build). */
+  function confirmTower(id: number): void {
+    const before = world.camps.find((c) => c.id === id);
+    const next = buildCampTower(world, id);
+    if (before === undefined || next === world) {
+      return; // the button is off whenever this would happen
+    }
+    remember({ kind: 'buildTower', id });
+    setWorld(next);
+    setHint(
+      `A watch tower 🗼 at camp ${id}: its ring is ${FRONTIER_WATCH_TOWER.ringBonus - FRONTIER_LANTERN.ringBonus} wider again.`,
+      false,
+    );
   }
 
   function confirmSmelter(id: number): void {
@@ -4395,6 +4454,7 @@ export function mountCampLab(
     }
     if (step.kind === 'buildPen') return `the pen at camp ${step.id}`;
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
+    if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
     if (step.kind === 'takeContract') return 'taking the contract';
     if (step.kind === 'fillContract') return 'filling the contract';
     if (step.kind === 'deliver') return 'the delivery';
