@@ -63,6 +63,9 @@ import {
   smelterUpgradeRefusal as engineSmelterUpgradeRefusal,
   lanternRefusal as engineLanternRefusal,
   blastRefusal as engineBlastRefusal,
+  deepUpgradeRefusal as engineDeepUpgradeRefusal,
+  sinkRefusal as engineSinkRefusal,
+  sinkPlan as engineSinkPlan,
   blastPlan as engineBlastPlan,
   prospects as engineProspects,
   towerRefusal as engineTowerRefusal,
@@ -389,6 +392,7 @@ export function campWorldFromLab(
       smelter: false,
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,
@@ -930,6 +934,33 @@ export function fillCampSquare(world: CampWorld, x: number, y: number): CampWorl
   return act(world, { kind: 'fillSquare', x, y }).world;
 }
 
+/** Why deep camp `id` cannot go to its second level now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function deepUpgradeRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineDeepUpgradeRefusal(toFrontier(world), id);
+}
+
+/** Upgrade deep camp `id` to its second level, for its cost and 1 tap; the very same world if it cannot. */
+export function upgradeCampDeep(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'upgradeDeep', id }).world;
+}
+
+/** Why deep camp `id`'s own ground cannot be dug down now ('over', or the engine's reason), or `null` if it can. */
+export function sinkRefusal(world: CampWorld, id: number): string | null {
+  if (world.turn.status !== 'active') return 'over';
+  return engineSinkRefusal(toFrontier(world), id);
+}
+
+/** The taps digging deep camp `id`'s ground down would cost, or `null` if it cannot be dug now. */
+export function sinkCost(world: CampWorld, id: number): number | null {
+  const plan = engineSinkPlan(toFrontier(world), id);
+  return 'refusal' in plan ? null : plan.cost;
+}
+
+/** Dig deep camp `id`'s own ground down a level, for its taps; the very same world if it cannot. */
+export function sinkCampGround(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'sinkCamp', id }).world;
+}
+
 /** Why a blasting charge cannot be set off on (x, y) now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
 export function blastRefusal(world: CampWorld, x: number, y: number): string | null {
   return turnRefusal(world) ?? engineBlastRefusal(toFrontier(world), x, y);
@@ -1042,6 +1073,9 @@ export type CampStep =
   | { kind: 'hangLantern'; id: number }
   // Build a watch tower over a camp's lantern (owner, after the 0.31.0 build).
   | { kind: 'buildTower'; id: number }
+  // The deep camp's second level, and digging its own ground (owner, after the 0.31.0 build).
+  | { kind: 'upgradeDeep'; id: number }
+  | { kind: 'sinkCamp'; id: number }
   // Sell or buy at the market (progression PR 1).
   | { kind: 'sell'; item: string; lots: number }
   | { kind: 'buy'; item: string; lots: number }
@@ -1108,6 +1142,12 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'buildTower') {
     return buildCampTower(world, step.id);
+  }
+  if (step.kind === 'upgradeDeep') {
+    return upgradeCampDeep(world, step.id);
+  }
+  if (step.kind === 'sinkCamp') {
+    return sinkCampGround(world, step.id);
   }
   if (step.kind === 'sell' || step.kind === 'buy') {
     return tradeCamp(world, step.kind, step.item, step.lots);

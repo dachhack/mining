@@ -125,6 +125,7 @@ describe('marauders (hazards plan, section 5)', () => {
     expect(out.state.camps[0]).toMatchObject({
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       smelter: true,
@@ -146,6 +147,7 @@ describe('marauders (hazards plan, section 5)', () => {
       smelter: false,
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
     });

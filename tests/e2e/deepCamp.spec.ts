@@ -81,7 +81,11 @@ test('switch the camp tool to a deep camp, place it, and open its panel', async 
   await expect(page.getByTestId('lab-hint')).toContainText('Deep camp placed');
   await tapSquare(page, canvas, spot.x, spot.y);
   await expect(page.getByTestId('lab2-camp-title')).toContainText('Deep camp 2');
-  await expect(page.getByTestId('lab2-camp-next')).toHaveText('A deep camp is never upgraded.');
+  // Its second level (owner, after the 0.31.0 build): a wider ring, and its own ground can be dug.
+  await expect(page.getByTestId('lab2-camp-next')).toContainText(
+    `Level 2: ring ${FRONTIER_DEEP_CAMP.level2.radius}`,
+  );
+  await expect(page.getByTestId('lab2-upgrade-deep')).toBeDisabled();
 });
 
 test('the recipe book lists the deep camp as a camp of its own; its pin opens the camp tool switched to it', async ({
@@ -91,7 +95,9 @@ test('the recipe book lists the deep camp as a camp of its own; its pin opens th
   await page.getByTestId('lab2-book').click();
   await expect(page.getByTestId('lab2-recipe-deep-camp')).toContainText('Deep camp');
   await expect(page.getByTestId('lab2-recipe-deep-camp-campKit')).toContainText('1/1');
-  await expect(page.getByTestId('lab2-recipe-does-deep-camp')).toContainText('never upgraded');
+  await expect(page.getByTestId('lab2-recipe-does-deep-camp')).toContainText(
+    'its own ground can be dug',
+  );
   await page.getByTestId('lab2-recipe-pin-deep-camp').click();
   await page.getByTestId('lab2-book-close').click();
   await page.getByTestId('lab2-pin-deep-camp').getByRole('button').first().click();
@@ -169,4 +175,64 @@ test('choosing a deep campâ€™s spot: a long press chooses it too, and the panelâ
   expect(await fits()).toBe(true);
   await page.getByTestId('lab2-place-confirm').click();
   await expect(canvas).toHaveAttribute('data-camps', '2');
+});
+
+test('a deep camp goes to level 2, and then its own ground is dug down from its panel', async ({
+  page,
+}) => {
+  // Owner, after the 0.31.0 build: "Let's have a second level deep camp that you can mine in."
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const blocks = start.cube.blocks.slice();
+  // A 5 x 5 east of the camp dug to the deep camp's least depth, so the
+  // camp's 3 x 3 in its middle may go a level below the floor round it.
+  const at = { x: camp.x + 6, y: camp.y };
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let z = 0; z < FRONTIER_DEEP_CAMP.minDepth; z += 1) {
+        blocks[cellIndex(start.cube.size, { x: at.x + dx, y: at.y + dy, z })] = BLOCKS.air.code;
+      }
+    }
+  }
+  const inventory = new Map<string, number>([
+    ['campKit', 1],
+    ['wood', 20],
+    ['stone', 20],
+    ['steelDrill', 1],
+  ]);
+  for (const c of FRONTIER_DEEP_CAMP.level2.cost) {
+    inventory.set(c.item, (inventory.get(c.item) ?? 0) + c.count);
+  }
+  const state: FrontierState = {
+    ...start,
+    features: start.features.map(() => NO_FEATURE),
+    animals: [],
+    cube: { ...start.cube, blocks },
+    inventory,
+  };
+  expect(placeRefusal(state, at.x, at.y, true)).toBe(null);
+  const canvas = await openGame(page, state);
+  await page.getByTestId('lab2-place-tool').click();
+  await page.getByTestId('lab2-camp-tool').click();
+  await page.getByTestId('lab2-place-deep').click();
+  await tapSquare(page, canvas, at.x, at.y);
+  await page.getByTestId('lab2-place-confirm').click();
+  await expect(canvas).toHaveAttribute('data-camps', '2');
+  await tapSquare(page, canvas, at.x, at.y);
+  // Level 2: the upgrade, then Dig down.
+  await page.getByTestId('lab2-upgrade-deep').click();
+  await expect(page.getByTestId('lab2-camp-title')).toContainText('Level 2');
+  const hud = page.getByTestId('lab2-hud');
+  const taps = Number(await hud.getAttribute('data-taps'));
+  const dug = Number(await page.getByTestId('lab-dug').getAttribute('data-count'));
+  await page.getByTestId('lab2-sink-camp').click();
+  await expect(page.getByTestId('lab-hint')).toContainText('stands a level deeper');
+  await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', String(dug + 9));
+  await expect(hud).toHaveAttribute('data-taps', String(taps - 9));
+  // It cannot go a second level below the floor round it: the line says why.
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(page.getByTestId('lab2-sink-camp')).toBeDisabled();
+  await expect(page.getByTestId('lab2-camp-next')).toContainText(
+    'Dig the ground round the camp first',
+  );
 });

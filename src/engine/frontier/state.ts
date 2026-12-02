@@ -118,11 +118,13 @@ export interface FrontierCamp {
   lantern: boolean;
   /** True once a watch tower is built here, over the lantern: the ring is wider still (FRONTIER_WATCH_TOWER). */
   tower: boolean;
+  /** True for a deep camp at its second level: a wider ring, and its own ground can be dug (shaft.ts). */
+  shaft: boolean;
   /** True once an animal pen is built at this camp (FRONTIER_PEN). */
   pen: boolean;
   /** Animals in the pen. */
   penned: number;
-  /** True for a deep camp (FRONTIER_DEEP_CAMP): placed at any depth, its own ring, never upgraded. */
+  /** True for a deep camp (FRONTIER_DEEP_CAMP): placed at any depth, its own ring; its one upgrade is `shaft`. */
   deep: boolean;
   /** 0 to 3: how many levels of defenses it has built (FRONTIER_DEFENSE; raids.ts). */
   defense: number;

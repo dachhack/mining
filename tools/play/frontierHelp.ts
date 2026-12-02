@@ -164,7 +164,7 @@ export function frontierHelpText(): string {
     '  needs no free place), and "deliver ID" delivers one held; neither costs a tap there.',
     '  The view names your phase and goal.',
     `- "deep X,Y" places a deep camp on any lit 3 x 3 whose deepest square is at depth ${FRONTIER_DEEP_CAMP.minDepth} or more: its concrete foundation digs the other squares down to it (${cost(FRONTIER_DEEP_CAMP.cost)}; the market sells the kit after a tier-1 contract).`,
-    `  Its ring is ${FRONTIER_DEEP_CAMP.radius}; it mines as a level ${FRONTIER_DEEP_CAMP.level} camp and is never upgraded.`,
+    `  Its ring is ${FRONTIER_DEEP_CAMP.radius}; it mines as a level ${FRONTIER_DEEP_CAMP.level} camp and is never upgraded. ("deepen N" takes it to level 2 for a lot: ring ${FRONTIER_DEEP_CAMP.level2.radius}, and "sink N" digs its own ground down a level.)`,
     '- "undo" takes back your last action in this shift and gives the tap back. Catching an',
     '  animal and picking an apple cannot be undone, and nothing before the shift began can.',
   ].join('\n');

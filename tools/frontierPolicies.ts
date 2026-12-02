@@ -47,6 +47,8 @@ import {
   demolishRefusal,
   lanternRefusal,
   towerRefusal,
+  deepUpgradeRefusal,
+  sinkRefusal,
   makeRefusal,
   smelterRefusal,
   smelterUpgradeRefusal,
@@ -137,6 +139,8 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       }
       if (lanternRefusal(state, camp.id) === null) options.push(`hangLantern ${camp.id}`);
       if (towerRefusal(state, camp.id) === null) options.push(`buildTower ${camp.id}`);
+      if (deepUpgradeRefusal(state, camp.id) === null) options.push(`upgradeDeep ${camp.id}`);
+      if (sinkRefusal(state, camp.id) === null) options.push(`sinkCamp ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) options.push(`${kind} ${camp.id}`);
       }

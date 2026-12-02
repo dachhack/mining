@@ -68,6 +68,7 @@ export function world(options: WorldOptions = {}): FrontierState {
       smelter: false,
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,

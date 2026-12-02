@@ -216,6 +216,7 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
           smelter: false,
           lantern: false,
           tower: false,
+          shaft: false,
           pen: false,
           penned: 0,
           breedIn: 0,

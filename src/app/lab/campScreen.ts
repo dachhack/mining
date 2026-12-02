@@ -109,6 +109,11 @@ import {
   buildCampTower,
   blastRefusal,
   blastPreview,
+  deepUpgradeRefusal,
+  upgradeCampDeep,
+  sinkRefusal,
+  sinkCost,
+  sinkCampGround,
   blastCampSquare,
   campProspects,
   demolishCamp,
@@ -1912,7 +1917,7 @@ export function mountCampLab(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // A deep camp's tag says D: it has no level to grow (progression PR 6).
-    ctx.fillText(camp.deep ? 'D' : String(camp.level), tx, ty + tagR * 0.06);
+    ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
     // A smelter: a small flame in a tag at the bottom left.
     if (camp.smelter) {
@@ -2126,6 +2131,7 @@ export function mountCampLab(
         smelter: false,
         lantern: false,
         tower: false,
+        shaft: false,
         pen: false,
         penned: 0,
         breedIn: 0,
@@ -2767,7 +2773,7 @@ export function mountCampLab(
       }
       text.append(nameLine, costRow(recipe.cost, `lab2-recipe-${recipe.id}`));
       const does = recipe.deep
-        ? `A camp of its own at depth ${FRONTIER_DEEP_CAMP.minDepth}+: ring ${FRONTIER_DEEP_CAMP.radius}, mines as level ${FRONTIER_DEEP_CAMP.level}, never upgraded. The kit comes from the market after a tier-1 contract.`
+        ? `A camp of its own at depth ${FRONTIER_DEEP_CAMP.minDepth}+: ring ${FRONTIER_DEEP_CAMP.radius}, mines as level ${FRONTIER_DEEP_CAMP.level}. At level 2 its own ground can be dug. The kit comes from the market after a tier-1 contract.`
         : whatItDoes(makes);
       if (does !== null) {
         const line = element('span', 'lab2-recipe-does', does);
@@ -3660,7 +3666,9 @@ export function mountCampLab(
     const title = element(
       'span',
       'lab2-panel-title',
-      camp.deep ? `⛏ Deep camp ${camp.id}` : `⛺ Camp ${camp.id} · Level ${camp.level}`,
+      camp.deep
+        ? `⛏ Deep camp ${camp.id}${camp.shaft ? ' · Level 2' : ''}`
+        : `⛺ Camp ${camp.id} · Level ${camp.level}`,
     );
     title.dataset['testid'] = 'lab2-camp-title';
     head.append(title);
@@ -3697,8 +3705,39 @@ export function mountCampLab(
     next.dataset['testid'] = 'lab2-camp-next';
     const actions = element('div', 'lab2-actions');
     const cost = camp.deep ? null : upgradeCostFrom(camp.level);
-    if (camp.deep) {
-      next.textContent = 'A deep camp is never upgraded.';
+    if (camp.deep && camp.shaft) {
+      // Level 2 (owner, after the 0.31.0 build: "a second level deep camp
+      // that you can mine in"): its own ground is dug from here, all nine
+      // squares at once, and the camp goes down with it.
+      const why = sinkRefusal(world, camp.id);
+      const taps = sinkCost(world, camp.id);
+      next.textContent =
+        why === null
+          ? `Dig the camp's own ground down a level: 9 squares for ${taps ?? 9} ${taps === 1 ? 'tap' : 'taps'}.`
+          : why === 'steep'
+            ? 'Dig the ground round the camp first: it can go only 1 level below it.'
+            : why === 'tooHard'
+              ? 'The rock under the camp is too hard for it: a drill is needed.'
+              : why === 'noTaps'
+                ? 'Too few taps left this shift to dig its ground.'
+                : why === 'bottom'
+                  ? 'The camp stands on the bottom of the world.'
+                  : 'Its ground cannot be dug now.';
+      if (why !== null) next.classList.add('lab2-panel-warn');
+      const sink = button('lab2-button lab2-button-main', '⛏ Dig down');
+      sink.dataset['testid'] = 'lab2-sink-camp';
+      sink.disabled = why !== null;
+      sink.addEventListener('click', () => confirmSink(camp.id));
+      actions.append(sink);
+    } else if (camp.deep) {
+      const l2 = FRONTIER_DEEP_CAMP.level2;
+      next.textContent = `Level 2: ring ${l2.radius}, and its own ground can be dug.`;
+      actions.append(costRow(l2.cost));
+      const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
+      upgrade.dataset['testid'] = 'lab2-upgrade-deep';
+      upgrade.disabled = deepUpgradeRefusal(world, camp.id) !== null;
+      upgrade.addEventListener('click', () => confirmDeepUpgrade(camp.id));
+      actions.append(upgrade);
     } else if (cost === null) {
       next.textContent = `Top level: the widest ring, and every block the lab has.`;
     } else {
@@ -4361,6 +4400,32 @@ export function mountCampLab(
     });
   }
 
+  /** Upgrade deep camp `id` to its second level (owner, after the 0.31.0 build). */
+  function confirmDeepUpgrade(id: number): void {
+    const next = upgradeCampDeep(world, id);
+    if (next === world) return; // the button is off whenever this would happen
+    remember({ kind: 'upgradeDeep', id });
+    setWorld(next);
+    setHint(
+      `Deep camp ${id} is level 2: ring ${FRONTIER_DEEP_CAMP.level2.radius}, and ⛏ Dig down digs its own ground.`,
+      false,
+    );
+  }
+
+  /** Dig deep camp `id`'s own ground down a level. */
+  function confirmSink(id: number): void {
+    const taps = world.turn.tapsLeft;
+    const next = sinkCampGround(world, id);
+    if (next === world) return;
+    remember({ kind: 'sinkCamp', id });
+    setWorld(next);
+    const spent = taps - world.turn.tapsLeft;
+    setHint(
+      `The camp's ground is dug: it stands a level deeper, for ${spent} ${spent === 1 ? 'tap' : 'taps'}.`,
+      false,
+    );
+  }
+
   /** Build a watch tower over camp `id`'s lantern (owner, after the 0.31.0 build). */
   function confirmTower(id: number): void {
     const before = world.camps.find((c) => c.id === id);
@@ -4580,6 +4645,8 @@ export function mountCampLab(
     if (step.kind === 'buildPen') return `the pen at camp ${step.id}`;
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
     if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
+    if (step.kind === 'upgradeDeep') return `the upgrade of deep camp ${step.id}`;
+    if (step.kind === 'sinkCamp') return `digging camp ${step.id}'s ground`;
     if (step.kind === 'takeContract') return 'taking the contract';
     if (step.kind === 'fillContract') return 'filling the contract';
     if (step.kind === 'deliver') return 'the delivery';

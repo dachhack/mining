@@ -45,6 +45,8 @@ import {
   toolNeededFor,
   lanternRefusal,
   towerRefusal,
+  deepUpgradeRefusal,
+  sinkRefusal,
   defenseRefusal,
   makeRefusal,
   marketEvery,
@@ -444,6 +446,15 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (lantern !== null) {
     return `hangLantern ${lantern[2] ?? ''}`;
   }
+  // "deepen 2": upgrade deep camp 2 to its second level; "sink 2": dig its own ground down a level.
+  const deepen = /^(deepen|upgradedeep) (\d+)$/.exec(text);
+  if (deepen !== null) {
+    return `upgradeDeep ${deepen[2] ?? ''}`;
+  }
+  const sink = /^(sink|sinkcamp|digcamp) (\d+)$/.exec(text);
+  if (sink !== null) {
+    return `sinkCamp ${sink[2] ?? ''}`;
+  }
   // "tower 1": build a watch tower over camp 1's lantern.
   const tower = /^(tower|watchtower|buildtower) (\d+)$/.exec(text);
   if (tower !== null) {
@@ -568,6 +579,8 @@ export function listedSteps(session: FrontierSession): FrontierStep[] {
       }
       if (lanternRefusal(state, camp.id) === null) steps.push(`hangLantern ${camp.id}`);
       if (towerRefusal(state, camp.id) === null) steps.push(`buildTower ${camp.id}`);
+      if (deepUpgradeRefusal(state, camp.id) === null) steps.push(`upgradeDeep ${camp.id}`);
+      if (sinkRefusal(state, camp.id) === null) steps.push(`sinkCamp ${camp.id}`);
       if (defenseRefusal(state, camp.id) === null) steps.push(`buildDefense ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) steps.push(`${kind} ${camp.id}`);

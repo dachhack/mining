@@ -249,6 +249,7 @@ describe('fire (hazards plan, section 3)', () => {
       level: 1,
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       smelter: false,

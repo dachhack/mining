@@ -134,6 +134,23 @@ export const FRONTIER_DEEP_CAMP = {
   radius: 12,
   level: 3,
   minDepth: 3,
+  /**
+   * Its second level (owner, after the 0.31.0 build: "Let's have a second
+   * level deep camp that you can mine in"; asked: dig the camp's own ground;
+   * a bigger ring only; late-game materials; shaft.ts): for `cost` and 1 tap
+   * from its panel, its ring is `radius`, and its own 3 x 3 can be dug down
+   * a level at a time, the camp going down with it. It still mines as
+   * `level`. The cost and the radius are [Default].
+   */
+  level2: {
+    radius: 16,
+    cost: [
+      { item: 'lumber', count: 40 },
+      { item: 'stone', count: 100 },
+      { item: 'ironIngot', count: 20 },
+      { item: 'bronzeIngot', count: 10 },
+    ] as ItemStack[],
+  },
 };
 
 /**

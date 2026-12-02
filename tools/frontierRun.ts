@@ -146,6 +146,8 @@ export function actionOf(step: FrontierStep): FrontierAction {
       verb === 'upgradeSmelter' ||
       verb === 'hangLantern' ||
       verb === 'buildTower' ||
+      verb === 'upgradeDeep' ||
+      verb === 'sinkCamp' ||
       verb === 'buildPen' ||
       verb === 'penIn' ||
       verb === 'penOut' ||

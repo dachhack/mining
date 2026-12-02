@@ -573,6 +573,7 @@ export { areaCost, minersHeld, tapsPerShift } from './frontier/crew';
 export { digArea, digAreaPlan, digAreaRefusal } from './frontier/dig';
 export { blast, blastPlan, blastRefusal } from './frontier/blast';
 export { prospects } from './frontier/prospect';
+export { deepUpgradeRefusal, sinkCamp, sinkPlan, sinkRefusal, upgradeDeep } from './frontier/shaft';
 export type { Prospect } from './frontier/prospect';
 export type { DigAreaRefusal } from './frontier/dig';
 export { saplingOf, uproot } from './frontier/farming';

@@ -101,7 +101,11 @@ export function campRadius(level: number): number {
  */
 export function campRing(camp: FrontierCamp): number {
   // A deep camp's ring is its own (FRONTIER_DEEP_CAMP), not its level's.
-  const ring = camp.deep ? FRONTIER_DEEP_CAMP.radius : campRadius(camp.level);
+  const ring = camp.deep
+    ? camp.shaft
+      ? FRONTIER_DEEP_CAMP.level2.radius
+      : FRONTIER_DEEP_CAMP.radius
+    : campRadius(camp.level);
   // A watch tower's bonus is in place of the lantern's under it, not on top.
   if (camp.tower) return ring + FRONTIER_WATCH_TOWER.ringBonus;
   return ring + (camp.lantern ? FRONTIER_LANTERN.ringBonus : 0);
@@ -458,6 +462,7 @@ export function newlyCovered(ground: CampGround, x: number, y: number, deep = fa
         smelter: false,
         lantern: false,
         tower: false,
+        shaft: false,
         pen: false,
         penned: 0,
         breedIn: 0,
@@ -522,6 +527,7 @@ export function placeCamp(ground: CampGround, x: number, y: number, deep = false
       smelter: false,
       lantern: false,
       tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,

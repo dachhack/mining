@@ -87,6 +87,7 @@ import { build, buildRefusal, buildingAt } from './buildings';
 import { fillSquare, fillSquareRefusal } from './fill';
 import { minersHeld, tapsPerShift } from './crew';
 import { blast, blastRefusal } from './blast';
+import { deepUpgradeRefusal, sinkCamp, sinkRefusal, upgradeDeep } from './shaft';
 import { digArea, digAreaPlan, digAreaRefusal } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
@@ -116,6 +117,9 @@ export type FrontierAction =
   | { kind: 'hangLantern'; id: number }
   // Build a watch tower at camp `id`, over its lantern (smelting.ts).
   | { kind: 'buildTower'; id: number }
+  // Upgrade deep camp `id` to its second level; dig its own ground down a level (shaft.ts).
+  | { kind: 'upgradeDeep'; id: number }
+  | { kind: 'sinkCamp'; id: number }
   // Sell or buy `lots` lots of `item` at the market, on a market day (market.ts).
   | { kind: 'sell'; item: string; lots: number }
   // Close the market and start the day (market.ts).
@@ -718,6 +722,17 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   if (action.kind === 'make') {
     const why = makeRefusal(state, action.recipe);
     return why === null ? spent(makeRecipe(state, action.recipe)) : refused(state, why);
+  }
+  if (action.kind === 'upgradeDeep') {
+    const why = deepUpgradeRefusal(state, action.id);
+    return why === null ? spent(upgradeDeep(state, action.id)) : refused(state, why);
+  }
+  if (action.kind === 'sinkCamp') {
+    // Its own taps: a tap a square, or the miners' cap if less (shaft.ts).
+    const why = sinkRefusal(state, action.id);
+    return why === null
+      ? { state: sinkCamp(state, action.id), done: true, refusal: null, tap: null, report: null }
+      : refused(state, why);
   }
   if (action.kind === 'buildTower') {
     const why = towerRefusal(state, action.id);
