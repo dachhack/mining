@@ -16,9 +16,17 @@ export const LAB_LOOK = {
   shadowAlpha: 0.5,
   /** A thin, sharp dark line right on the shadowed edge, so the step reads at any zoom. */
   shadowLineAlpha: 0.35,
-  /** Each level down dims a square by this much, to no less than `depthMinBrightness`. */
-  depthBrightnessPerLevel: 0.9,
-  depthMinBrightness: 0.5,
+  /**
+   * Each level down dims a square of plain ground by this much, to no less
+   * than `depthMinBrightness` (depthLook.ts). They were 0.9 and 0.5: half
+   * brightness by depth 7 (owner, after the 0.31.0 build: "Really dark at
+   * depths. Anyway to keep the depth but allow players to see the block?").
+   */
+  depthBrightnessPerLevel: 0.96,
+  depthMinBrightness: 0.72,
+  /** The same for a block with something to find in it (ore, coal, crystal, a gem, an heirloom): it barely dims. */
+  findBrightnessPerLevel: 0.985,
+  findMinBrightness: 0.9,
   /** How long the cue after a refused tap lasts, in milliseconds. */
   refusedMs: 700,
   /** How long the "+1 Coal" label after a mine floats, in milliseconds. */
