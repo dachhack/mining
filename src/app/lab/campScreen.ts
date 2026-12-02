@@ -40,6 +40,7 @@ import {
   FRONTIER_FEATS,
   FRONTIER_HEIRLOOMS,
   FRONTIER_TREASURE,
+  FRONTIER_BLAST,
   FRONTIER_WATCH_TOWER,
   FRONTIER_RAID,
   FRONTIER_STAGES,
@@ -106,6 +107,10 @@ import {
   lanternRefusal,
   towerRefusal,
   buildCampTower,
+  blastRefusal,
+  blastPreview,
+  blastCampSquare,
+  campProspects,
   demolishCamp,
   demolishRefusal,
   footprintOf,
@@ -203,6 +208,7 @@ import {
   drawSawHouse,
   drawSugarShack,
   drawCiderHouse,
+  drawProspector,
   drawWorkCamp,
   mushroomLook,
 } from './buildingArt';
@@ -210,6 +216,7 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
+import { prospectText, prospectsText } from './prospectText';
 import { showStory } from './story';
 import {
   ROTATING_TIPS,
@@ -301,6 +308,13 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       short: 'Cider',
       icon: '🍎',
       does: 'Presses apples into cider.',
+    },
+    {
+      kind: 'prospector',
+      name: 'Prospector’s hut',
+      short: 'Prospect',
+      icon: '🧭',
+      does: 'Points at the nearest treasure, gem or rare ore out of sight. Tap it to ask.',
     },
     // Work camps, 2 x 2 (owner, after the 0.20.0 build).
     {
@@ -583,7 +597,8 @@ type Mode =
   // Building saw houses: each tap on the map builds one (owner, after the 0.17.0 build).
   // Building (a saw house or a sugar shack), or filling squares with dirt
   // ('dirt'): each tap on the map builds or fills one (owner, after the 0.17.0 build).
-  | { kind: 'building'; what: BuildingKind | 'dirt' }
+  // ('blast': each tap sets a blasting charge off; owner, at shift 79 of a run.)
+  | { kind: 'building'; what: BuildingKind | 'dirt' | 'blast' }
   // A work camp's panel: its workers, reach and upkeep, and Hire (owner, after the 0.20.0 build).
   | { kind: 'workCamp'; x: number; y: number }
   // What can be placed (owner, UI rework: the Place button): camps, buildings, dirt, plants.
@@ -1315,6 +1330,30 @@ export function mountCampLab(
       ctx.restore();
     }
 
+    // What each prospector's hut points at: a gold ring on the square, with
+    // the depth it lies at (owner, at shift 79 of a run; asked, a prospector).
+    for (const p of prospectsNow()) {
+      const { px, py } = toPx(p.x, p.y);
+      const r = c * 0.36;
+      ctx.save();
+      ctx.strokeStyle = '#ffd666';
+      ctx.lineWidth = Math.max(2, c * 0.1);
+      ctx.setLineDash([c * 0.18, c * 0.12]);
+      ctx.beginPath();
+      ctx.arc(px + c / 2, py + c / 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = `700 ${Math.max(9, Math.round(c * 0.36))}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, c * 0.08);
+      ctx.strokeStyle = 'rgba(24, 19, 15, 0.9)';
+      ctx.strokeText(String(p.z), px + c / 2, py + c / 2);
+      ctx.fillStyle = '#ffd666';
+      ctx.fillText(String(p.z), px + c / 2, py + c / 2);
+      ctx.restore();
+    }
+
     drawAnimals(ctx, c);
     // Dragons (hazards PR 4), on lit squares only. In the morning one glides
     // from where it was to where it flew in the night, so it is seen to move.
@@ -1476,6 +1515,7 @@ export function mountCampLab(
         if (building?.kind === 'sawHouse') drawSawHouse(ctx, box);
         if (building?.kind === 'sugarShack') drawSugarShack(ctx, box);
         if (building?.kind === 'ciderHouse') drawCiderHouse(ctx, box);
+        if (building?.kind === 'prospector') drawProspector(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -2316,6 +2356,7 @@ export function mountCampLab(
       'sap',
       'syrup',
       'cider',
+      FRONTIER_BLAST.item,
       'lumber',
       'mushroom',
       FRONTIER_MINERS.item,
@@ -3169,6 +3210,10 @@ export function mountCampLab(
     if (makes?.item === 'syrup') {
       return 'Sells well at the market. Needs a sugar shack.';
     }
+    if (makes?.item === FRONTIER_BLAST.item) {
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      return `Clears a ${side} × ${side} for 1 tap: set it off with ⊕, 💣 Blast. Needs a smelter.`;
+    }
     if (makes?.item === 'cider') {
       return 'Sells for more than its apples, and cider contracts ask for it. Needs a cider house.';
     }
@@ -3271,7 +3316,7 @@ export function mountCampLab(
    * it does and costs, and ×. Each tap on bare, undug, lit ground builds the
    * one chosen, for 1 tap.
    */
-  function showBuildingTray(what: BuildingKind | 'dirt'): void {
+  function showBuildingTray(what: BuildingKind | 'dirt' | 'blast'): void {
     const head = element('div', 'lab2-panel-head');
     head.append(element('span', 'lab2-panel-title', '🔨 Build'));
     const body = element('p', 'lab2-panel-line');
@@ -3279,6 +3324,16 @@ export function mountCampLab(
     if (what === 'dirt') {
       // Filling with dirt costs nothing but the tap (owner: "No resource restrictions").
       body.textContent = FILL_HINT;
+    } else if (what === 'blast') {
+      // A blasting charge (owner, at shift 79 of a run: "a slog of mining stone").
+      const n = world.lab.counts.get(FRONTIER_BLAST.item) ?? 0;
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      body.textContent =
+        n > 0
+          ? `Tap a square: a charge clears the ${side} × ${side} round it for 1 tap. ${n} left.`
+          : `No charges: make one in the recipe book 📖 (it clears a ${side} × ${side} for 1 tap).`;
+      if (n === 0) body.classList.add('lab2-panel-warn');
+      body.dataset['charges'] = String(n);
     } else {
       const info = buildingInfo(what);
       const cost = BUILDING_COSTS[what];
@@ -3302,9 +3357,10 @@ export function mountCampLab(
     cancel.addEventListener('click', () => setMode({ kind: 'idle' }));
     head.append(cancel);
     // The choices, short so three fit a 320 px phone: the line above says what each does.
-    const choices: { kind: BuildingKind | 'dirt'; label: string; name: string }[] = [
+    const choices: { kind: BuildingKind | 'dirt' | 'blast'; label: string; name: string }[] = [
       ...BUILDINGS.map((b) => ({ kind: b.kind, label: `${b.icon} ${b.short}`, name: b.name })),
       { kind: 'dirt', label: '🟫 Dirt', name: 'Fill with dirt' },
+      { kind: 'blast', label: '💣 Blast', name: 'Set off a blasting charge' },
     ];
     // Six choices never fit a phone: the row scrolls sideways.
     const actions = element('div', 'lab2-actions lab2-actions-scroll');
@@ -3427,6 +3483,15 @@ export function mountCampLab(
     dirt.setAttribute('aria-label', 'Fill with dirt');
     dirt.addEventListener('click', () => setMode({ kind: 'building', what: 'dirt' }));
     actions.append(dirt);
+    // Blasting charges, once one is held (owner, at shift 79 of a run).
+    if (held(FRONTIER_BLAST.item) > 0) {
+      const charge = button('lab2-button', '💣 Blast');
+      charge.dataset['testid'] = 'lab2-place-blast';
+      charge.setAttribute('aria-label', 'Set off a blasting charge');
+      charge.addEventListener('click', () => setMode({ kind: 'building', what: 'blast' }));
+      // Early in the row: late in a run it is what the tool is opened for.
+      camp.after(charge);
+    }
     tray.replaceChildren(head, body, actions);
   }
 
@@ -3441,6 +3506,45 @@ export function mountCampLab(
     remember({ kind: 'fillSquare', x, y });
     setWorld(fillCampSquare(world, x, y));
     setHint('Filled with dirt: 1 level higher.', false);
+  }
+
+  /** A tap on the map with the blasting tool: set a charge off there, or say why not. */
+  function tapWhileBlasting(x: number, y: number): void {
+    canvas.dataset['lastTap'] = `blast ${x},${y}`;
+    const why = blastRefusal(world, x, y);
+    if (why !== null) {
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      setHint(
+        why === 'noCharge'
+          ? 'No charges left: make one in the recipe book 📖.'
+          : why === 'nothing'
+            ? `Nothing in that ${side} × ${side} can be dug now.`
+            : why === 'noTaps'
+              ? NO_TAPS_HINT
+              : OVER_HINT,
+        true,
+      );
+      return;
+    }
+    const before = world.lab.mined;
+    const met = blastPreview(world, x, y).hazards;
+    remember({ kind: 'blast', x, y });
+    setWorld(blastCampSquare(world, x, y));
+    const dug = world.lab.mined - before;
+    const news: string[] = [];
+    if (met.exploded > 0) news.push('It set off a gas pocket too 💥.');
+    if (met.flooded.length > 0) {
+      const n = met.flooded.length;
+      news.push(`Water 💧: ${n} ${n === 1 ? 'square is' : 'squares are'} flooded.`);
+    }
+    const left = world.lab.counts.get(FRONTIER_BLAST.item) ?? 0;
+    setHint(
+      `💣 The charge cleared ${many(dug, 'square')} for 1 tap. ${left} left.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
+      news.length > 0,
+    );
+    addEffect({ kind: 'mined', x, y, label: `💣 ${dug}`, higher: [], fromRadius: 0, toRadius: 0 });
+    // Out of charges: back to the map.
+    if (left === 0) setMode({ kind: 'idle' });
   }
 
   /** A tap on the map while building: build the chosen one there, or say why not. */
@@ -3848,6 +3952,24 @@ export function mountCampLab(
     showTutorial();
     showDiggableData();
     saveSoon();
+  }
+
+  // ----- What the prospectors point at -----
+
+  let prospectsFor: CampWorld | null = null;
+  let prospectsKept: ReturnType<typeof campProspects> = [];
+  /** What each prospector's hut points at, worked out once for each world (it reads the whole cube). */
+  function prospectsNow(): ReturnType<typeof campProspects> {
+    if (prospectsFor !== world) {
+      prospectsFor = world;
+      prospectsKept = world.buildings.some((b) => b.kind === 'prospector')
+        ? campProspects(world)
+        : [];
+      canvas.dataset['prospects'] = prospectsKept
+        .map((p) => `${p.block}@${p.x},${p.y},${p.z}`)
+        .join(' ');
+    }
+    return prospectsKept;
   }
 
   // ----- Showing what can be dug -----
@@ -4385,7 +4507,9 @@ export function mountCampLab(
     if (asGame) {
       saveRun(result.world); // saved every shift (question 152)
     }
-    const text = shiftText(result.report, result.world.turn);
+    // The prospectors' word comes with the night's news (prospectText.ts).
+    const text =
+      shiftText(result.report, result.world.turn) + prospectsText(campProspects(result.world));
     setHint(text, result.report.unpaid.length > 0);
     if (result.report.raid !== null) {
       raidedLastNight = true;
@@ -4445,6 +4569,7 @@ export function mountCampLab(
     if (step.kind === 'sell' || step.kind === 'buy') return `the ${step.kind} of ${step.item}`;
     if (step.kind === 'plant') return `planting at ${step.x}, ${step.y}`;
     if (step.kind === 'fillSquare') return `filling ${step.x}, ${step.y}`;
+    if (step.kind === 'blast') return `the blast at ${step.x}, ${step.y}`;
     if (step.kind === 'hire') return `hiring at ${step.x}, ${step.y}`;
     if (step.kind === 'digArea') return `the miners' dig at ${step.x}, ${step.y}`;
     if (step.kind === 'build') {
@@ -4504,6 +4629,7 @@ export function mountCampLab(
     }
     if (mode.kind === 'building') {
       if (mode.what === 'dirt') tapWhileFilling(x, y);
+      else if (mode.what === 'blast') tapWhileBlasting(x, y);
       else tapWhileBuilding(x, y, mode.what);
       return;
     }
@@ -4539,6 +4665,17 @@ export function mountCampLab(
       // A work camp opens its panel (owner, after the 0.20.0 build).
       if (here !== null && isWorkCamp(here.kind)) {
         setMode({ kind: 'workCamp', x: here.x, y: here.y });
+        return;
+      }
+      if (here !== null && here.kind === 'prospector') {
+        // What it points at now (owner, at shift 79 of a run; asked, a prospector).
+        const found = campProspects(world).find((p) => p.hut.x === here.x && p.hut.y === here.y);
+        setHint(
+          found === undefined
+            ? 'The prospector 🧭 finds nothing more out of sight.'
+            : prospectText(found),
+          false,
+        );
         return;
       }
       if (here !== null) {

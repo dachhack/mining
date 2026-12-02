@@ -62,6 +62,9 @@ import {
   loadPlan as engineLoadPlan,
   smelterUpgradeRefusal as engineSmelterUpgradeRefusal,
   lanternRefusal as engineLanternRefusal,
+  blastRefusal as engineBlastRefusal,
+  blastPlan as engineBlastPlan,
+  prospects as engineProspects,
   towerRefusal as engineTowerRefusal,
   newlyCovered as engineNewlyCovered,
   placeRefusal as enginePlaceRefusal,
@@ -71,6 +74,7 @@ import {
   upgradeRefusal as engineUpgradeRefusal,
 } from '../../engine';
 import type { DigHazards } from '../../engine/frontier/dig';
+import type { Prospect } from '../../engine/frontier/prospect';
 import type {
   CampGround,
   FrontierAction,
@@ -926,6 +930,31 @@ export function fillCampSquare(world: CampWorld, x: number, y: number): CampWorl
   return act(world, { kind: 'fillSquare', x, y }).world;
 }
 
+/** Why a blasting charge cannot be set off on (x, y) now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function blastRefusal(world: CampWorld, x: number, y: number): string | null {
+  return turnRefusal(world) ?? engineBlastRefusal(toFrontier(world), x, y);
+}
+
+/** What a charge on (x, y) would clear and set off, worked out on the world as it is. */
+export function blastPreview(
+  world: CampWorld,
+  x: number,
+  y: number,
+): { dug: { x: number; y: number }[]; hazards: DigHazards } {
+  const plan = engineBlastPlan(toFrontier(world), x, y);
+  return { dug: plan.dug, hazards: plan.hazards };
+}
+
+/** Set a charge off on (x, y), for 1 charge and 1 tap; the very same world if it cannot. */
+export function blastCampSquare(world: CampWorld, x: number, y: number): CampWorld {
+  return act(world, { kind: 'blast', x, y }).world;
+}
+
+/** What each prospector's hut points at now (the engine's prospect.ts). */
+export function campProspects(world: CampWorld): Prospect[] {
+  return engineProspects(toFrontier(world));
+}
+
 /** Why camp `id` cannot be demolished now, or `null` if it can. */
 export function demolishRefusal(
   world: CampWorld,
@@ -1035,6 +1064,8 @@ export type CampStep =
   | { kind: 'build'; building: string; x: number; y: number }
   // Fill a square with dirt (owner, after the 0.17.0 build).
   | { kind: 'fillSquare'; x: number; y: number }
+  // Set a blasting charge off (owner, at shift 79 of a run).
+  | { kind: 'blast'; x: number; y: number }
   // Dig a 3 x 3 with miners (owner, after the 0.20.0 build).
   | { kind: 'digArea'; x: number; y: number }
   // Hire a worker or a horse at a work camp (owner, after the 0.20.0 build).
@@ -1109,6 +1140,9 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'fillSquare') {
     return fillCampSquare(world, step.x, step.y);
+  }
+  if (step.kind === 'blast') {
+    return blastCampSquare(world, step.x, step.y);
   }
   if (step.kind === 'build') {
     return buildCampBuilding(world, step.building, step.x, step.y);

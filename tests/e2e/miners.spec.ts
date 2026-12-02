@@ -3,8 +3,16 @@
 // sapling pulls it up without digging.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_MINERS } from '../../src/data/frontier';
-import { createFrontier, digAreaPlan, plant, previewTap, saveFrontier } from '../../src/engine';
+import { FRONTIER_BLAST, FRONTIER_MINERS } from '../../src/data/frontier';
+import {
+  blastPlan,
+  createFrontier,
+  digAreaPlan,
+  plant,
+  previewTap,
+  prospects,
+  saveFrontier,
+} from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -169,4 +177,75 @@ test('a long press gathers what is on the surface as well as digging', async ({ 
     'data-taps',
     String(start.tapsLeft - plan.cost),
   );
+});
+
+test('a blasting charge clears a 5 x 5 for one tap (owner, at shift 79: "a slog of mining stone")', async ({
+  page,
+}) => {
+  const fresh = createFrontier(110);
+  const start: FrontierState = { ...fresh, inventory: new Map([[FRONTIER_BLAST.item, 2]]) };
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  // The square near the camp whose 5 x 5 has the most to clear.
+  let best: { x: number; y: number; n: number } | null = null;
+  for (let dy = -6; dy <= 6; dy += 1) {
+    for (let dx = -6; dx <= 6; dx += 1) {
+      const n = blastPlan(start, camp.x + dx, camp.y + dy).dug.length;
+      if (best === null || n > best.n) best = { x: camp.x + dx, y: camp.y + dy, n };
+    }
+  }
+  if (best === null || best.n < 3) throw new Error('a 5 x 5 with something to clear');
+  const canvas = await openGame(page, start);
+  await page.getByTestId('lab2-place-tool').click();
+  await page.getByTestId('lab2-place-blast').click();
+  await expect(page.getByTestId('lab2-build-line')).toContainText('2 left');
+  const at = await pointOf(canvas, best.x, best.y);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', String(best.n));
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
+    'data-taps',
+    String(start.tapsLeft - 1),
+  );
+  await expect(page.getByTestId('lab-hint')).toContainText(`cleared ${best.n} squares for 1 tap`);
+  await expect(page.getByTestId('lab-res-blastingCharge')).toHaveAttribute('data-count', '1');
+});
+
+test('a prospector’s hut points at the nearest find out of sight, on the map and when tapped', async ({
+  page,
+}) => {
+  const fresh = createFrontier(110);
+  const camp = fresh.camps[0] ?? { x: 0, y: 0 };
+  const width = fresh.cube.size.x;
+  // A bare square near the camp for the hut.
+  let hut: { x: number; y: number } | null = null;
+  for (let d = 2; d <= 6 && hut === null; d += 1) {
+    for (const [dx, dy] of [
+      [d, 0],
+      [-d, 0],
+      [0, d],
+      [0, -d],
+    ] as const) {
+      const x = camp.x + dx;
+      const y = camp.y + dy;
+      const i = x + width * y;
+      const animal = fresh.animals.some((a) => a.x === x && a.y === y);
+      if (hut === null && (fresh.features[i] ?? 0) === 0 && (fresh.stumps[i] ?? 0) === 0 && !animal)
+        hut = { x, y };
+    }
+  }
+  if (hut === null) throw new Error('a bare square near the camp');
+  const state: FrontierState = {
+    ...fresh,
+    buildings: [{ kind: 'prospector', ...hut, workers: 0, horses: 0 }],
+  };
+  const found = prospects(state)[0];
+  if (found === undefined) throw new Error('something for the prospector to find');
+  const canvas = await openGame(page, state);
+  await expect(canvas).toHaveAttribute(
+    'data-prospects',
+    `${found.block}@${found.x},${found.y},${found.z}`,
+  );
+  const at = await pointOf(canvas, hut.x, hut.y);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('The prospector 🧭 points at');
+  await expect(page.getByTestId('lab-hint')).toContainText(`at depth ${found.z}`);
 });

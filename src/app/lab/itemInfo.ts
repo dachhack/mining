@@ -77,6 +77,8 @@ export function itemInfo(item: string): string | null {
       return `Plant it with 🌱 on bare dirt: a maple tree in ${FRONTIER_SAPLINGS.mapleSaplingGrowShifts} shifts, tapped for sap.`;
     case 'sap':
       return `From a maple tree, 1 a tap (${FRONTIER_SURFACE.sapPerTree} a tree). Boil it into syrup at a sugar shack.`;
+    case 'blastingCharge':
+      return 'Set it off with ⊕, 💣 Blast: it clears a 5 × 5 one level down for 1 tap, and you keep what it digs.';
     case 'cider':
       return 'Pressed from 3 apples at a cider house. Sells for more than the apples, and contracts ask for it.';
     case 'syrup':

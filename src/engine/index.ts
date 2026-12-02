@@ -571,6 +571,9 @@ export {
 export { fillSquare, fillSquareRefusal } from './frontier/fill';
 export { areaCost, minersHeld, tapsPerShift } from './frontier/crew';
 export { digArea, digAreaPlan, digAreaRefusal } from './frontier/dig';
+export { blast, blastPlan, blastRefusal } from './frontier/blast';
+export { prospects } from './frontier/prospect';
+export type { Prospect } from './frontier/prospect';
 export type { DigAreaRefusal } from './frontier/dig';
 export { saplingOf, uproot } from './frontier/farming';
 export {

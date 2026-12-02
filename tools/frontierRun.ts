@@ -166,6 +166,7 @@ export function actionOf(step: FrontierStep): FrontierAction {
       verb === 'place' ||
       verb === 'placeDeep' ||
       verb === 'fillSquare' ||
+      verb === 'blast' ||
       verb === 'digArea') &&
     arg !== undefined
   ) {

@@ -56,6 +56,7 @@ import {
   buildRefusal,
   hireRefusal,
   digAreaRefusal,
+  blastRefusal,
 } from '../src/engine';
 import type { FrontierState } from '../src/engine';
 import { nextFloat } from '../src/engine/rng';
@@ -167,6 +168,8 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       const x = Math.floor(nextFloat(rng) * state.cube.size.x);
       const y = Math.floor(nextFloat(rng) * state.cube.size.y);
       if (digAreaRefusal(state, x, y) === null) options.push(`digArea ${x},${y}`);
+      // A blasting charge, if one is held (engine 0.32.0).
+      if (blastRefusal(state, x, y) === null) options.push(`blast ${x},${y}`);
     }
     // A building of any kind, and a hire at a work camp, tried at a few random squares.
     for (let k = 0; k < 4; k += 1) {
@@ -176,6 +179,7 @@ function randomPolicy(rng: RngState): FrontierPolicy {
         'sawHouse',
         'sugarShack',
         'ciderHouse',
+        'prospector',
         'lumberCamp',
         'farmCamp',
         'hermitCamp',

@@ -56,6 +56,8 @@ export type BuildingKind =
   | 'sugarShack'
   // Presses apples into cider (owner, after the 0.29.0 build).
   | 'ciderHouse'
+  // Points at the nearest find out of sight (prospect.ts; owner, at shift 79 of a run).
+  | 'prospector'
   | 'lumberCamp'
   | 'farmCamp'
   | 'hermitCamp';

@@ -34,6 +34,7 @@
 import { BLOCKS } from '../../data';
 import type { ItemStack } from '../../data';
 import {
+  FRONTIER_BLAST,
   FRONTIER_FOODS,
   FRONTIER_MINERS,
   FRONTIER_RUN,
@@ -85,6 +86,7 @@ import {
 import { build, buildRefusal, buildingAt } from './buildings';
 import { fillSquare, fillSquareRefusal } from './fill';
 import { minersHeld, tapsPerShift } from './crew';
+import { blast, blastRefusal } from './blast';
 import { digArea, digAreaPlan, digAreaRefusal } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
@@ -138,6 +140,8 @@ export type FrontierAction =
   | { kind: 'fillSquare'; x: number; y: number }
   // Dig every diggable square of the 3 x 3 round (x, y), with 2 or more miners (dig.ts).
   | { kind: 'digArea'; x: number; y: number }
+  // Set a blasting charge off on (x, y): it clears the 5 x 5 round it, for 1 charge and 1 tap (blast.ts).
+  | { kind: 'blast'; x: number; y: number }
   // Hire a worker, or a horse, at the work camp on (x, y) (workers.ts).
   | { kind: 'hire'; x: number; y: number; who: Hire }
   | { kind: 'buy'; item: string; lots: number }
@@ -621,10 +625,12 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
     outcome = { ...alone, state: dragons.state, attacks: dragons.attacks };
   }
   // The accomplishments the action earned (feats.ts).
-  const at = action.kind === 'tap' || action.kind === 'digArea' ? action : null;
+  const at =
+    action.kind === 'tap' || action.kind === 'digArea' || action.kind === 'blast' ? action : null;
   const dug: { x: number; y: number }[] = [];
   if (at !== null) {
-    const reach = action.kind === 'digArea' ? 1 : 0;
+    const reach =
+      action.kind === 'digArea' ? 1 : action.kind === 'blast' ? FRONTIER_BLAST.radius : 0;
     for (let dy = -reach; dy <= reach; dy += 1) {
       for (let dx = -reach; dx <= reach; dx += 1) dug.push({ x: at.x + dx, y: at.y + dy });
     }
@@ -753,6 +759,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
           pickedApple: digAreaPlan(state, action.x, action.y).pickedApple,
         }
       : refused(state, why);
+  }
+  if (action.kind === 'blast') {
+    const why = blastRefusal(state, action.x, action.y);
+    return why === null ? spent(blast(state, action.x, action.y)) : refused(state, why);
   }
   if (action.kind === 'fillSquare') {
     const why = fillSquareRefusal(state, action.x, action.y);

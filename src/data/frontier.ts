@@ -471,6 +471,19 @@ export const FRONTIER_RECIPES: FrontierRecipe[] = [
     output: { item: 'sword', count: 1 },
     needsSmelter: true,
   },
+  // A blasting charge (owner, at shift 79 of a run: "it's just a slog of
+  // mining stone"; asked, blasting charges): from what the late game has
+  // piles of. FRONTIER_BLAST says what it does.
+  {
+    id: 'blasting-charge',
+    name: 'Blasting charge',
+    inputs: [
+      { item: 'coal', count: 5 },
+      { item: 'ironIngot', count: 2 },
+    ],
+    output: { item: 'blastingCharge', count: 1 },
+    needsSmelter: true,
+  },
   // Hay from grass (progression plan section 6.3): no smelter.
   {
     id: 'hay',
@@ -583,6 +596,44 @@ export const FRONTIER_SUGAR_SHACK = {
     { item: 'wood', count: 15 },
     { item: 'clay', count: 10 },
   ] as ItemStack[],
+};
+
+/**
+ * Blasting charges (owner, at shift 79 of a run: "it's just a slog of mining
+ * stone"; asked, blasting charges; blast.ts): one `item` and 1 tap clear
+ * every minable square of the square of squares within `radius` of the one
+ * tapped (5 x 5), one level down, keeping what the blocks yield. The recipe
+ * (FRONTIER_RECIPES, 'blasting-charge') and `radius` are [Default].
+ */
+export const FRONTIER_BLAST = {
+  item: 'blastingCharge' as ItemId,
+  radius: 2,
+};
+
+/**
+ * The prospector's hut (owner, at shift 79 of a run; asked, a prospector;
+ * prospect.ts): a one-square building, built as the saw house is, for
+ * `cost` and 1 tap. While it stands it points at the nearest of `finds`
+ * still in the ground and out of sight. The cost and the list are [Default];
+ * tin, iron, copper and coal are left out: they are everywhere.
+ */
+export const FRONTIER_PROSPECTOR = {
+  cost: [
+    { item: 'lumber', count: 20 },
+    { item: 'stone', count: 30 },
+    { item: 'copperIngot', count: 5 },
+  ] as ItemStack[],
+  finds: [
+    'relic',
+    'keystone',
+    'ruby',
+    'sapphire',
+    'emerald',
+    'goldOre',
+    'silverOre',
+    'unstableOre',
+    'crystal',
+  ] as BlockId[],
 };
 
 /**
@@ -1178,6 +1229,16 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     asks: [{ item: 'stone', count: 300 }],
     pays: 200,
   },
+  // Stone by the thousand (owner, at shift 79 of a run: "it's just a slog of
+  // mining stone"; asked, bigger stone contracts): the rock moved late on pays.
+  {
+    id: 't2-quarry',
+    tier: 2,
+    stage: 4,
+    name: 'Stone for a city wall',
+    asks: [{ item: 'stone', count: 1000 }],
+    pays: 480,
+  },
   {
     id: 't2-coal',
     tier: 2,
@@ -1313,6 +1374,14 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     name: 'Raw platinum',
     asks: [{ item: 'rareOre', count: 15 }],
     pays: 900,
+  },
+  {
+    id: 't3-stone',
+    tier: 3,
+    stage: 5,
+    name: 'Stone for a cathedral',
+    asks: [{ item: 'stone', count: 3000 }],
+    pays: 1400,
   },
   // No contract asks for an heirloom or a keystone: they are the family's,
   // and the run's goals (owner, after the 0.28.0 build). Until then three did.
@@ -1704,6 +1773,7 @@ export const FRONTIER_RAID = {
     'ironPickaxe',
     'axe',
     'miner',
+    'blastingCharge',
     'copperLantern',
     'campKit',
     'smelterKit2',

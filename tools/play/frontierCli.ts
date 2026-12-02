@@ -465,6 +465,15 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (shack !== null) {
     return `build sugarShack ${shack[2] ?? ''},${shack[3] ?? ''}`;
   }
+  // "blast X,Y" sets a blasting charge off; "prospector X,Y" builds a prospector's hut.
+  const charge = /^(blast|charge) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (charge !== null) {
+    return `blast ${charge[2] ?? ''},${charge[3] ?? ''}`;
+  }
+  const hut = /^(prospector|prospect) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (hut !== null) {
+    return `build prospector ${hut[2] ?? ''},${hut[3] ?? ''}`;
+  }
   // "cider X,Y" builds a cider house.
   const cider = /^(cider|ciderhouse) (\d+)[ ,]+(\d+)$/.exec(text);
   if (cider !== null) {
@@ -656,7 +665,10 @@ function squareChars(state: FrontierState, sight: string, x: number, y: number):
   else if (state.features[i] === APPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'A' : 'a';
   else if (state.features[i] === MAPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'M' : 'y';
   else if (buildingAt(state, x, y) !== null)
-    first = { sawHouse: 'H', ciderHouse: 'C' }[buildingAt(state, x, y)?.kind as string] ?? 'S';
+    first =
+      { sawHouse: 'H', ciderHouse: 'C', prospector: 'Q' }[
+        buildingAt(state, x, y)?.kind as string
+      ] ?? 'S';
   else if (state.planted[i] === true) first = 's';
   else if (depth >= state.cube.size.z) first = '_';
   else {
