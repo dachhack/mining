@@ -52,3 +52,21 @@ able squares. Also long tap to dig should harvest surface resources."
 - **Showing what can be dug** is a button above Undo. It marks the squares a
   tap would mine now. Squares with something on them are left out: a tap
   there gathers first. Screen only.
+
+## Added in the same batch: workers harvest before the night's growth
+
+The owner: "Let's let things grow and populate on the shift so you can see
+them, then after the shift they get harvested. You just don't have to spend
+taps."
+
+At End shift the workers of the work camps used to work last, after apples
+came back, crops ripened and mushrooms came up, so they took everything in
+the night it grew and the player never saw it. Now the order is: the crew's
+upkeep, then the workers (on the world as it stood during the shift), then
+the rest of the night. What grows tonight stands all the next shift; the
+player may take it by hand, and the workers take what is left the night
+after.
+
+A side effect, wanted: the workers now eat on the same nights as the crew.
+They used to be fed by the number of the shift about to start, one night
+out of step with the crew, though the messages said "when the crew eats".

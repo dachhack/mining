@@ -282,10 +282,39 @@ function stepAnimals(state: FrontierState): { animals: FrontierAnimal[]; rng: { 
  * shift starts with its taps, less FRONTIER_SHIFT.tapsLostPerUnpaid for each
  * item of upkeep that could not be paid. Refused once the run has ended.
  */
-export function endFrontierShift(state: FrontierState): FrontierOutcome {
-  if (state.status !== 'active') {
-    return refused(state, 'over');
+export function endFrontierShift(day: FrontierState): FrontierOutcome {
+  if (day.status !== 'active') {
+    return refused(day, 'over');
   }
+  // Upkeep first, item by item: the crew eats before anyone else. What
+  // cannot be paid costs taps of the next shift.
+  const fed = new Map(day.inventory);
+  const paid: ItemStack[] = [];
+  const unpaid: ItemStack[] = [];
+  for (const due of upkeepDue(day.shift, day.camps.length, minersHeld(day.inventory))) {
+    // What can pay it: wood pays wood; food is paid by the first of FRONTIER_FOODS held.
+    const candidates = due.item === 'food' ? FRONTIER_FOODS : [due];
+    const pay = candidates.find((c) => (fed.get(c.item) ?? 0) >= c.count);
+    if (pay === undefined) {
+      unpaid.push(due);
+      continue;
+    }
+    const left = (fed.get(pay.item) ?? 0) - pay.count;
+    if (left > 0) fed.set(pay.item, left);
+    else fed.delete(pay.item);
+    paid.push({ item: pay.item, count: pay.count });
+  }
+  // Then the work camps' workers work (workers.ts), on the world as it stood
+  // during the shift, before anything grows in the night (owner, after the
+  // 0.31.0 build: "Let's let things grow and populate on the shift so you
+  // can see them, then after the shift they get harvested. You just don't
+  // have to spend taps."). What grows tonight is there to see all the next
+  // shift, and they take it the night after. Until engine 0.32.0 they
+  // worked last, and took in the same night what had just grown.
+  const workRng = { ...day.rng };
+  const worked = nightOfWorkers({ ...day, inventory: fed }, workRng);
+  // The rest of the night happens to the world the workers left.
+  const state: FrontierState = { ...worked.state, rng: workRng };
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   // The animals step, and a new one may walk in at the edge.
@@ -314,23 +343,8 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
   }
   // Apples come back on trees whose wait is over, and felled trees on their stumps.
   const grown = regrow({ ...state, animals }, rng);
-  // Upkeep, item by item; what cannot be paid costs taps of the next shift.
+  // (Upkeep was paid above, before the workers worked.)
   const inventory = new Map(state.inventory);
-  const paid: ItemStack[] = [];
-  const unpaid: ItemStack[] = [];
-  for (const due of upkeepDue(state.shift, state.camps.length, minersHeld(state.inventory))) {
-    // What can pay it: wood pays wood; food is paid by the first of FRONTIER_FOODS held.
-    const candidates = due.item === 'food' ? FRONTIER_FOODS : [due];
-    const pay = candidates.find((c) => (inventory.get(c.item) ?? 0) >= c.count);
-    if (pay === undefined) {
-      unpaid.push(due);
-      continue;
-    }
-    const left = (inventory.get(pay.item) ?? 0) - pay.count;
-    if (left > 0) inventory.set(pay.item, left);
-    else inventory.delete(pay.item);
-    paid.push({ item: pay.item, count: pay.count });
-  }
   // Breeding, after upkeep: the crew eats first (pens.ts).
   const bred = breedPens(state.camps, inventory);
   const tapsLost = unpaid.length * FRONTIER_SHIFT.tapsLostPerUnpaid;
@@ -396,10 +410,9 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
   const mushroomed = nightOfMushrooms(beforeMushrooms, rain.rained, rng);
   // Crops grow a shift nearer ripe (crops.ts).
   const grownCrops = growCrops(mushroomed.state);
-  // The work camps' workers work (workers.ts), after the crops ripen.
-  const worked = nightOfWorkers(grownCrops.state, rng);
+  // (The work camps' workers worked first, above: what ripened tonight waits for tomorrow night.)
   // The smelters smelt what is loaded in them (smelting.ts).
-  const smelting = nightOfSmelters(worked.state);
+  const smelting = nightOfSmelters(grownCrops.state);
   const next: FrontierState = { ...smelting.state, rng };
   // A market day's market opens now, after the night, before the day (market.ts).
   next.marketOpen = isMarketDay(next);
