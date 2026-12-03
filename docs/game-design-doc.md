@@ -468,6 +468,8 @@ Each rule that comes back is its own small batch, playtested before the next.
 - **The resource counter** is one row above the map (owner, UI rework: "Inventory scroll bar - still at top").
 - **Orientation:** portrait, with a landscape layout for phones on their side. One-handed play should be possible.
 
+**Pictures** (note 0092). Where the owner has sent a picture (files in `public/art`), the screen uses it in place of the code's drawing: buildings and camps on the map, and the story's pages. The code's drawing shows wherever there is no picture yet.
+
 ## 12. Run length targets [Default]
 
 Not set for the new game yet. The simulator (`npm run sim`) measures runs; at the default numbers (100 taps a shift), with scripted players over 40 shifts (1,000 runs each, decision note 0058):

@@ -258,6 +258,8 @@ test('the # button prints each dug square’s depth on it, and hides them again'
   const canvas = await openGame(page, start);
   const show = page.getByTestId('lab2-show-depth');
   await expect(show).toHaveAttribute('aria-pressed', 'false');
+  // The pictures (art.ts) load after the page: wait, so none arrives between two looks.
+  await expect(canvas).toHaveAttribute('data-art', 'ready');
   const picture = (): Promise<string> =>
     canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
   // Dig a square, so there is a depth to print.

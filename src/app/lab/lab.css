@@ -1494,6 +1494,19 @@ body[data-screen='lab2'] {
   color: #cf9550;
 }
 
+/* A page's picture: as wide as the words, its own shape kept. */
+.lab2-story-art {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.lab2-story-art[hidden] {
+  display: none;
+}
+
 .lab2-story-text {
   display: flex;
   flex-direction: column;

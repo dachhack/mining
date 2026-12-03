@@ -9,6 +9,7 @@
 // input while it shows (as the night does, night.ts).
 
 import { FRONTIER_RUN } from '../../data/frontier';
+import { artUrl } from './art';
 import { element } from './labDom';
 
 /** The story's name, for the screen. */
@@ -33,6 +34,13 @@ export const STORY_PAGES: string[][] = [
   ],
 ];
 
+/**
+ * The picture over each page, as a file of public/art (art.ts), or `null`
+ * for a page with none yet (owner, after the 0.32.0 build: "I'd like to get
+ * some art in for some of the scenes"; the pictures are the owner's).
+ */
+export const STORY_ART: (string | null)[] = ['scenes/story-1.webp', null, null, null];
+
 /** A story being shown: `skip` ends it at once. */
 export interface Story {
   skip: () => void;
@@ -51,6 +59,15 @@ export function showStory(
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-label', STORY_TITLE);
   const title = element('p', 'lab2-story-title', STORY_TITLE);
+  // The page's picture, above its words; hidden on a page with none.
+  const art = element('img', 'lab2-story-art');
+  art.dataset['testid'] = 'lab2-story-art';
+  art.alt = '';
+  art.hidden = true;
+  // A picture that cannot be loaded is left out: the words stand alone.
+  art.addEventListener('error', () => {
+    art.hidden = true;
+  });
   const text = element('div', 'lab2-story-text');
   text.dataset['testid'] = 'lab2-story-text';
   const foot = element('div', 'lab2-story-foot');
@@ -60,7 +77,7 @@ export function showStory(
   skip.dataset['testid'] = 'lab2-story-skip';
   skip.setAttribute('type', 'button');
   foot.append(count, tapOn, skip);
-  overlay.append(title, text, foot);
+  overlay.append(title, art, text, foot);
   host.append(overlay);
   options.page.inert = true;
 
@@ -70,6 +87,10 @@ export function showStory(
     text.replaceChildren(
       ...(STORY_PAGES[at] ?? []).map((line) => element('p', 'lab2-story-line', line)),
     );
+    const picture = STORY_ART[at] ?? null;
+    art.hidden = picture === null;
+    if (picture !== null) art.src = artUrl(picture);
+    else art.removeAttribute('src');
     overlay.dataset['page'] = String(at + 1);
     count.textContent = `${at + 1} / ${STORY_PAGES.length}`;
     tapOn.textContent = at === STORY_PAGES.length - 1 ? 'Tap to begin' : 'Tap to continue';

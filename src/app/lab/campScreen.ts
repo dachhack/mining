@@ -226,6 +226,8 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
+import { drawIcon, iconsSettled, loadIcons } from './art';
+import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
 import { prospectText, prospectsText } from './prospectText';
@@ -1251,6 +1253,7 @@ export function mountCampLab(
       mode.kind === 'camp' ? mode.id : -1,
       showDiggable,
       showDepths,
+      artDraws,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1552,9 +1555,14 @@ export function mountCampLab(
         // A building (owner, after the 0.17.0 build). A 2 x 2 work camp is
         // drawn whole, clipped to this square, so one square can be redrawn.
         const building = buildingOn(x, y);
-        if (building?.kind === 'sawHouse') drawSawHouse(ctx, box);
-        if (building?.kind === 'sugarShack') drawSugarShack(ctx, box);
-        if (building?.kind === 'ciderHouse') drawCiderHouse(ctx, box);
+        // A picture where there is one (art.ts), else the code's own drawing.
+        // The picture is a little larger than the square: it has its own outline.
+        const mid = { x: box.left + box.inner / 2, y: box.top + box.inner / 2 };
+        const pictured = (name: IconName): boolean =>
+          drawIcon(ctx, name, mid.x, mid.y, box.inner * 1.12);
+        if (building?.kind === 'sawHouse' && !pictured('sawHouse')) drawSawHouse(ctx, box);
+        if (building?.kind === 'sugarShack' && !pictured('sugarShack')) drawSugarShack(ctx, box);
+        if (building?.kind === 'ciderHouse' && !pictured('ciderHouse')) drawCiderHouse(ctx, box);
         if (building?.kind === 'prospector') drawProspector(ctx, box);
         if (
           building !== null &&
@@ -1908,41 +1916,54 @@ export function mountCampLab(
     // Its defenses round the edge (hazards PR 5): stakes, a wall, a gatehouse.
     drawCampWall(ctx, base, c, camp.defense);
     const r = c * CAMP_LOOK.markerRadius;
+    // The camp's picture (art.ts), over most of its 3 x 3, with a soft shadow
+    // under it; a brighter ring round its ground says it is selected.
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
-    ctx.fillStyle = CAMP_MARKS.markerDisc;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    const pictured = drawIcon(ctx, camp.deep ? 'deepCamp' : 'camp', cx, cy, c * 2.3);
     ctx.restore();
-    ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
-    ctx.strokeStyle = CAMP_MARKS.markerRing;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+    // The tags (level, fire, lantern, defenses) sit at the corners of the
+    // camp's ground when it has a picture, clear of it; round the disc otherwise.
+    const tagOff = pictured ? c * 0.98 : r * 0.78;
+    if (!pictured) {
+      // Until the picture has loaded: the disc with a tent, as it always was.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = c * 0.2;
+      ctx.fillStyle = CAMP_MARKS.markerDisc;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
+      ctx.strokeStyle = CAMP_MARKS.markerRing;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // The tent: a triangle with a door.
-    const t = r * 0.62;
-    ctx.fillStyle = CAMP_MARKS.tent;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - t);
-    ctx.lineTo(cx + t, cy + t * 0.7);
-    ctx.lineTo(cx - t, cy + t * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = CAMP_MARKS.tentDoor;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - t * 0.05);
-    ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
-    ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
-    ctx.closePath();
-    ctx.fill();
+      // The tent: a triangle with a door.
+      const t = r * 0.62;
+      ctx.fillStyle = CAMP_MARKS.tent;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - t);
+      ctx.lineTo(cx + t, cy + t * 0.7);
+      ctx.lineTo(cx - t, cy + t * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = CAMP_MARKS.tentDoor;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - t * 0.05);
+      ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
+      ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // The level, in a small tag at the bottom right.
     const tagR = Math.max(6, c * 0.17);
-    const tx = cx + r * 0.78;
-    const ty = cy + r * 0.78;
+    const tx = cx + tagOff;
+    const ty = cy + tagOff;
     ctx.fillStyle = CAMP_MARKS.levelTag;
     ctx.beginPath();
     ctx.arc(tx, ty, tagR, 0, Math.PI * 2);
@@ -1956,7 +1977,7 @@ export function mountCampLab(
 
     // A smelter: a small flame in a tag at the bottom left.
     if (camp.smelter) {
-      const fx = cx - r * 0.78;
+      const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(fx, ty, tagR, 0, Math.PI * 2);
@@ -1971,8 +1992,8 @@ export function mountCampLab(
 
     // A lantern: a small warm light in a tag at the top left.
     if (camp.lantern) {
-      const lx = cx - r * 0.78;
-      const ly = cy - r * 0.78;
+      const lx = cx - tagOff;
+      const ly = cy - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(lx, ly, tagR, 0, Math.PI * 2);
@@ -1998,7 +2019,7 @@ export function mountCampLab(
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
-    drawDefenseTag(ctx, cx + r * 0.78, cy - r * 0.78, tagR * 2, camp.defense);
+    drawDefenseTag(ctx, cx + tagOff, cy - tagOff, tagR * 2, camp.defense);
   }
 
   /** A circle round square (x, y) at `radius` squares, as the ring a camp lights. */
@@ -5311,6 +5332,18 @@ export function mountCampLab(
       },
     });
   }
+
+  // ----- Pictures (art.ts) -----
+
+  /** How many times the map has been drawn again for a picture that loaded: part of what the kept picture depends on. */
+  let artDraws = 0;
+  loadIcons(() => {
+    artDraws += 1;
+    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
+    // The buildings are in the ground's picture: draw it all again.
+    drawnView = '';
+    draw(performance.now(), true);
+  });
 
   // ----- The end of a run (runEnd.ts) -----
 
