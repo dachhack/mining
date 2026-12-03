@@ -1062,6 +1062,35 @@ export function mountCampLab(
   const GROUND_SETTLE_MS = 150;
   /** The camera the ground was drawn for. */
   let groundCamera: LabCamera = { ...camera };
+  /**
+   * Where the map's top edge is on the screen, in css pixels (null until it
+   * is first asked for). The canvas's ResizeObserver keeps it.
+   */
+  let mapTop: number | null = null;
+  function mapTopNow(): number {
+    if (mapTop === null) {
+      mapTop = canvas.getBoundingClientRect().top;
+    }
+    return mapTop;
+  }
+  /**
+   * The camera as seen from the top of the page, not the top of the map's
+   * box: the ground is kept for this one. When the bars slide, the box's top
+   * and the camera move by the same amount, so this camera stays put and the
+   * ground needs no drawing.
+   */
+  function pageCamera(): LabCamera {
+    const c = cellPixels();
+    return c > 0 ? { ...camera, y: camera.y - mapTopNow() / c } : camera;
+  }
+  /** How far, in css pixels, the page camera has moved since the ground was drawn. */
+  function groundShift(): { x: number; y: number } {
+    const c = cellPixels();
+    const at = pageCamera();
+    return { x: (groundCamera.x - at.x) * c, y: (groundCamera.y - at.y) * c };
+  }
+  /** Less than this many css pixels is not a move (the sums above are not exact). */
+  const GROUND_STILL = 0.01;
   /** The world (and what is seen) the ground was last drawn from. */
   let groundKey: unknown[] = [];
   /** The zoom and canvas size the ground was drawn for: a change draws it all again. */
@@ -1131,13 +1160,17 @@ export function mountCampLab(
     // map's box: when the bars slide off (the map-alone view, and while the
     // map is moved) the box grows into rows that are drawn already, so the
     // slide only shifts the picture and draws no ground.
+    // It is drawn for the camera as seen from the page's top (`pageCamera`).
     const tall = Math.max(height, page.clientHeight);
     const kept = viewInDraw;
+    const cameraNow = camera;
+    camera = pageCamera();
     viewInDraw = { width, height: tall };
     try {
       drawGroundTall(width, tall, ratio, settle);
     } finally {
       viewInDraw = kept;
+      camera = cameraNow;
     }
   }
 
@@ -1146,7 +1179,7 @@ export function mountCampLab(
     const viewKey = [camera.cells, width, height, ratio].join(',');
     const shiftX = (groundCamera.x - camera.x) * c;
     const shiftY = (groundCamera.y - camera.y) * c;
-    const moved = shiftX !== 0 || shiftY !== 0;
+    const moved = Math.abs(shiftX) > GROUND_STILL || Math.abs(shiftY) > GROUND_STILL;
     const tooFar = Math.abs(shiftX) > GROUND_MARGIN || Math.abs(shiftY) > GROUND_MARGIN;
     const size = world.lab.state.size;
     const pixelWidth = Math.round((width + 2 * GROUND_MARGIN) * ratio);
@@ -1305,7 +1338,8 @@ export function mountCampLab(
     const c = cellPixels();
     const ratio = window.devicePixelRatio || 1;
     drawGround(ready.width, ready.height, ratio, settle);
-    if (groundCamera.x !== camera.x || groundCamera.y !== camera.y) {
+    const off = groundShift();
+    if (Math.abs(off.x) > GROUND_STILL || Math.abs(off.y) > GROUND_STILL) {
       // Panning: once the camera stops, draw the ground for where it stopped.
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
@@ -1411,8 +1445,10 @@ export function mountCampLab(
   ): void {
     // The ground, shifted by however far the camera has moved since it was
     // drawn (in whole device pixels, so it is copied, not resampled).
-    const shiftX = Math.round(((groundCamera.x - camera.x) * c - GROUND_MARGIN) * ratio);
-    const shiftY = Math.round(((groundCamera.y - camera.y) * c - GROUND_MARGIN) * ratio);
+    // The ground is kept from the page's top down, so the map's own top comes off.
+    const off = groundShift();
+    const shiftX = Math.round((off.x - GROUND_MARGIN) * ratio);
+    const shiftY = Math.round((off.y - GROUND_MARGIN - mapTopNow()) * ratio);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(ground, shiftX, shiftY);
@@ -2432,19 +2468,18 @@ export function mountCampLab(
     // the other way, so every square stays where it was on the screen and the
     // map only gains or loses rows at its edges (owner: "So the center of
     // the map does not move when it happens").
-    let boxTop: number | null = null;
     new ResizeObserver(() => {
       const box = `${canvas.clientWidth}x${canvas.clientHeight}`;
       const topNow = canvas.getBoundingClientRect().top;
       const c = cellPixels();
-      if (boxTop !== null && topNow !== boxTop && c > 0) {
-        const dy = -(boxTop - topNow) / c;
+      if (mapTop !== null && topNow !== mapTop && c > 0) {
+        const dy = -(mapTop - topNow) / c;
         camera = { ...camera, y: camera.y + dy };
         gestures?.shiftCamera(dy); // a drag going on carries on from here
       } else if (box === drawnBox) {
         return;
       }
-      boxTop = topNow;
+      mapTop = topNow;
       drawnBox = box;
       draw();
     }).observe(canvas);
