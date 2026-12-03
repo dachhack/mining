@@ -16,6 +16,15 @@ const ICONS = {
   sawHouse: 'saw-house',
   sugarShack: 'sugar-shack',
   ciderHouse: 'cider-house',
+  prospector: 'prospector',
+  lumberCamp: 'lumber-camp',
+  farmCamp: 'farm-camp',
+  hermitCamp: 'hermit-camp',
+  smelter: 'smelter',
+  watchTower: 'watch-tower',
+  pen: 'pen',
+  dragon: 'dragon',
+  sheep: 'sheep',
 } as const;
 
 export type IconName = keyof typeof ICONS;

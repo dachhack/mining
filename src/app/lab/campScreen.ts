@@ -226,7 +226,7 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
-import { drawIcon, iconsSettled, loadIcons } from './art';
+import { artUrl, drawIcon, iconsSettled, loadIcons } from './art';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
@@ -1429,7 +1429,14 @@ export function mountCampLab(
         drawDragonPointer(ctx, x, y, Math.atan2(my - y, mx - x), size);
         pointers += 1;
       } else {
-        drawDragon(ctx, mx, my, c);
+        // The dragon's picture spreads its wings over its neighbours.
+        // Its head points down the screen in the picture: turned to its heading.
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(Math.atan2(dragon.dy, dragon.dx) - Math.PI / 2);
+        const hasPicture = drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
+        ctx.restore();
+        if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
     }
     // For the tests: how many dragons are pointed at from the edge.
@@ -1563,7 +1570,7 @@ export function mountCampLab(
         if (building?.kind === 'sawHouse' && !pictured('sawHouse')) drawSawHouse(ctx, box);
         if (building?.kind === 'sugarShack' && !pictured('sugarShack')) drawSugarShack(ctx, box);
         if (building?.kind === 'ciderHouse' && !pictured('ciderHouse')) drawCiderHouse(ctx, box);
-        if (building?.kind === 'prospector') drawProspector(ctx, box);
+        if (building?.kind === 'prospector' && !pictured('prospector')) drawProspector(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -1579,7 +1586,15 @@ export function mountCampLab(
             top: box.top - (y - building.y) * c,
             inner: box.inner + c,
           };
-          drawWorkCamp(ctx, whole, building.kind, building.workers);
+          // The picture fills the 2 x 2; the workers' heads are drawn over it.
+          const hasPicture = drawIcon(
+            ctx,
+            building.kind,
+            whole.left + whole.inner / 2,
+            whole.top + whole.inner / 2,
+            whole.inner * 1.02,
+          );
+          drawWorkCamp(ctx, whole, building.kind, building.workers, hasPicture);
           ctx.restore();
         }
         // A crop (owner, after the 0.19.0 build): sprouts, or ripe.
@@ -1765,7 +1780,14 @@ export function mountCampLab(
         ay = step.y + (animal.y - step.y) * t;
       }
       const { px, py } = toPx(ax, ay);
-      drawAnimal(ctx, px + c / 2, py + c / 2, c, facing);
+      // The picture's head points down the screen; the code's drawing faces
+      // right. Turned to face the way the animal last stepped.
+      ctx.save();
+      ctx.translate(px + c / 2, py + c / 2);
+      ctx.rotate(facing - Math.PI / 2);
+      const hasPicture = drawIcon(ctx, 'sheep', 0, 0, c * 0.86);
+      ctx.restore();
+      if (!hasPicture) drawAnimal(ctx, px + c / 2, py + c / 2, c, facing);
     }
   }
 
@@ -1976,7 +1998,11 @@ export function mountCampLab(
     ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
     // A smelter: a small flame in a tag at the bottom left.
-    if (camp.smelter) {
+    // With pictures, the add-ons are small pictures at the camp's edge: the
+    // smelter bottom left, the pen at the left, the lantern or tower top left.
+    const addOn = c * 0.95;
+    if (camp.pen) drawIcon(ctx, 'pen', cx - tagOff, cy, addOn);
+    if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
@@ -1991,7 +2017,10 @@ export function mountCampLab(
     }
 
     // A lantern: a small warm light in a tag at the top left.
-    if (camp.lantern) {
+    if (
+      camp.lantern &&
+      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.15))
+    ) {
       const lx = cx - tagOff;
       const ly = cy - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
@@ -2901,6 +2930,13 @@ export function mountCampLab(
     when.dataset['testid'] = 'lab2-market-when';
     const list = element('div', 'lab2-book-list');
     list.dataset['testid'] = 'lab2-market-list';
+    // The market's picture (art.ts), over its lists; gone if it cannot load.
+    const scene = element('img', 'lab2-market-art');
+    scene.dataset['testid'] = 'lab2-market-art';
+    scene.alt = '';
+    scene.addEventListener('error', () => scene.remove());
+    scene.src = artUrl('scenes/market.webp');
+    list.append(scene);
     const section = (title: string): void => {
       list.append(element('span', 'lab2-market-section', title));
     };
@@ -4746,6 +4782,7 @@ export function mountCampLab(
       shift: result.report.shift,
       summary: text,
       rain: result.report.rained,
+      dragon: result.report.dragonCame,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {

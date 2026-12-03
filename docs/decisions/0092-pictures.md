@@ -22,6 +22,20 @@ prompts written for each scene, building and animal, and sent in.
   pixels kept, grown by the outline's width, inside filled); pictures sent on
   a clear background need no such step.
 
+- **Second batch** (sent while the first was in review): the prospector's
+  hut; the lumberjack, farm and hermit camps (the picture fills the 2 x 2, the
+  workers' heads are drawn over it); the dragon (turned to its heading) and
+  the sheep (turned the way it last stepped); the smelter, the pen and the
+  watch tower, drawn small at the left edge of a pictured camp in place of
+  their tags (the pen had no mark on the map before); story pages 2 and 4;
+  the night's picture behind the moon and the words (`night.ts`); the
+  market's picture at the head of its card.
+
+- **Third batch**: the run's last screen is headed by a picture, the hold
+  standing again if every heirloom was brought up, else the pass closing in
+  the snow; and on a night a dragon flies in, the night's picture is the
+  dragon's.
+
 Screen only: no rule, no state and no golden run changed.
 
 Checked by `tests/app/art.test.ts` (every picture named is a file that is

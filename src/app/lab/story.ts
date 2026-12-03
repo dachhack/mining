@@ -39,7 +39,12 @@ export const STORY_PAGES: string[][] = [
  * for a page with none yet (owner, after the 0.32.0 build: "I'd like to get
  * some art in for some of the scenes"; the pictures are the owner's).
  */
-export const STORY_ART: (string | null)[] = ['scenes/story-1.webp', null, null, null];
+export const STORY_ART: (string | null)[] = [
+  'scenes/story-1.webp',
+  'scenes/story-2.webp',
+  null,
+  'scenes/story-4.webp',
+];
 
 /** A story being shown: `skip` ends it at once. */
 export interface Story {

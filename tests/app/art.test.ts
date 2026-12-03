@@ -13,13 +13,25 @@ describe('the pictures', () => {
     }
   });
 
+  it('the night, the dragon night, the market and the two ends have their pictures', () => {
+    for (const path of [
+      'scenes/night.webp',
+      'scenes/dragon.webp',
+      'scenes/market.webp',
+      'scenes/end-hold.webp',
+      'scenes/end-winter.webp',
+    ]) {
+      expect(existsSync(`public/art/${path}`), path).toBe(true);
+    }
+  });
+
   it('each icon the map names is in public/art/icons', () => {
     // The names are read from art.ts as text: importing it would start
     // loading images, which the test's Node has none of.
     const source = readFileSync('src/app/lab/art.ts', 'utf8');
     const block = /const ICONS = \{([^}]*)\}/.exec(source)?.[1] ?? '';
     const files = [...block.matchAll(/'([a-z-]+)'/g)].map((m) => m[1] ?? '');
-    expect(files.length).toBeGreaterThanOrEqual(5);
+    expect(files.length).toBeGreaterThanOrEqual(14);
     for (const file of files) {
       expect(existsSync(`public/art/icons/${file}.webp`), file).toBe(true);
     }
