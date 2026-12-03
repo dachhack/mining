@@ -302,6 +302,10 @@ test('the ⛶ button shows the map alone: no title, counts or idle tray, and a t
   const wide = page.getByTestId('lab2-wide');
   await expect(wide).toHaveAttribute('aria-pressed', 'false');
   const before = (await canvas.boundingBox())?.height ?? 0;
+  // Where the camp is on the screen: it must not move (owner: "So the
+  // center of the map does not move when it happens").
+  const camp = createFrontier(110).camps[0] ?? { x: 0, y: 0 };
+  const campBefore = await pointOf(canvas, camp.x, camp.y);
   await wide.click();
   await expect(wide).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lab-counter')).toBeHidden();
@@ -310,6 +314,9 @@ test('the ⛶ button shows the map alone: no title, counts or idle tray, and a t
   await expect
     .poll(async () => (await canvas.boundingBox())?.height ?? 0)
     .toBeGreaterThan(before + 150);
+  await expect
+    .poll(async () => Math.abs((await pointOf(canvas, camp.x, camp.y)).y - campBefore.y))
+    .toBeLessThan(1.5);
   // The buttons that open things are on the map, and what they open shows.
   await page.getByTestId('lab2-place-tool').click();
   await expect(page.getByTestId('lab2-tray')).toBeVisible();
