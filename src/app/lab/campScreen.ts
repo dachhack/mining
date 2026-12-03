@@ -1963,16 +1963,16 @@ export function mountCampLab(
     // Its defenses round the edge (hazards PR 5): stakes, a wall, a gatehouse.
     drawCampWall(ctx, base, c, camp.defense);
     const r = c * CAMP_LOOK.markerRadius;
-    // The camp is the disc with a tent, as before the pictures (owner, on
-    // the build with a pictured camp: "Let's just use the old camp icon and
-    // place the additions above it ... so they don't intersect with the wall.
-    // Each icon in a separate square"). Its additions (the watch tower, the
-    // pen, the smelter) are pictures in the three squares of the top row of
-    // its 3 x 3, each inside its own square and clear of the wall; with any
-    // of them the disc sits a little lower, clear of that row.
-    const addOns = camp.pen || camp.smelter || camp.tower;
-    const my = cy + (addOns ? c * 0.3 : 0);
-    const tagOff = r * 0.78;
+    // The camp is the disc with a tent, as before the pictures, small enough
+    // to sit in the centre square of its 3 x 3; what the camp has is set
+    // round it, each thing in a square of its own, inside the wall (owner:
+    // "Make the camp icon smaller and fit in the center square. Arrange the
+    // other symbols and upgrades around each in a square if possible"):
+    //   lantern or tower | pen  | defenses
+    //                    | camp |
+    //   smelter          |      | level
+    const my = cy;
+    const tagOff = c * 0.95;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
@@ -2005,7 +2005,7 @@ export function mountCampLab(
     ctx.fill();
 
     // The level, in a small tag at the bottom right.
-    const tagR = Math.max(6, c * 0.17);
+    const tagR = Math.max(6, c * 0.24);
     const tx = cx + tagOff;
     const ty = my + tagOff;
     ctx.fillStyle = CAMP_MARKS.levelTag;
@@ -2019,12 +2019,12 @@ export function mountCampLab(
     // A deep camp's tag says D: it has no level to grow (progression PR 6).
     ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
-    // The additions, each in its own square of the top row: tower, pen, smelter.
+    // The additions' pictures, each inside its own square.
     const addOn = c * 0.76;
-    const rowY = cy - c * 0.95;
+    const rowY = cy - tagOff;
     if (camp.pen) drawIcon(ctx, 'pen', cx, rowY, addOn);
-    // Until its picture has loaded, a smelter is a small flame in a tag at the bottom left.
-    if (camp.smelter && !drawIcon(ctx, 'smelter', cx + c * 0.95, rowY, addOn)) {
+    // Until its picture has loaded, a smelter is a small flame in a tag.
+    if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
@@ -2038,9 +2038,9 @@ export function mountCampLab(
       ctx.fill();
     }
 
-    // A lantern: a small warm light in a tag at the top left of the disc. A
-    // watch tower is its picture in the top row instead.
-    if (camp.lantern && !(camp.tower && drawIcon(ctx, 'watchTower', cx - c * 0.95, rowY, addOn))) {
+    // A lantern: a small warm light in a tag in the top left square. A watch
+    // tower is its picture there instead.
+    if (camp.lantern && !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, rowY, addOn))) {
       const lx = cx - tagOff;
       const ly = my - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
@@ -2068,7 +2068,7 @@ export function mountCampLab(
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
-    drawDefenseTag(ctx, cx + tagOff, my - tagOff, tagR * 2, camp.defense);
+    drawDefenseTag(ctx, cx + tagOff, my - tagOff, tagR * 1.9, camp.defense);
   }
 
   /** A circle round square (x, y) at `radius` squares, as the ring a camp lights. */

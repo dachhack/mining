@@ -15,6 +15,14 @@ larger."
   across so they stay inside their square and off the wall. With any of
   them the disc sits 0.3 of a square lower, clear of that row. A plain
   lantern, the level and the defenses stay as tags on the disc.
+- **Then: the camp in the centre square, everything else round it.** The
+  owner, on that build: "Make the camp icon smaller and fit in the center
+  square. Arrange the other symbols and upgrades around each in a square if
+  possible." The disc's radius is 0.42 of a square (`CAMP_LOOK.markerRadius`,
+  was 0.62) and it stays in the middle. Each other mark has a square of the
+  3 x 3 to itself: the lantern or watch tower top left, the pen top middle,
+  the defenses' shield top right, the smelter bottom left, the level bottom
+  right. The tags are a little larger, having a square each.
 - **The map alone** (the ⛶ button on the map, above #). The title, the row of
   counts and the tray's idle contents (pinned recipes, the legend) are
   hidden and the map takes their room. The hint line stays, since it says
