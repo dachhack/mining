@@ -273,7 +273,7 @@ function plantHint(item: string): string {
 /** Why a sapling cannot be planted, for the hint (progression PR 3). */
 const PLANT_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   cost: 'You have none of those left.',
   notShown: 'Plant only inside a camp’s ring.',
   camp: 'Not on a camp’s ground.',
@@ -287,7 +287,7 @@ const FILL_HINT = 'Tap a dug square to fill it 1 level. Free.';
 /** Why a square cannot be filled, for the hint. */
 const FILL_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   notShown: 'Fill only inside a camp’s ring.',
   surface: 'Nothing to fill: that ground was never dug.',
   camp: 'Not on a camp’s ground.',
@@ -363,7 +363,7 @@ function buildingInfo(kind: BuildingKind): {
 /** Why a building cannot be built, for the hint. */
 const BUILD_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   cost: 'Not enough to build it.',
   notShown: 'Build only inside a camp’s ring.',
   camp: 'Not on a camp’s ground.',
@@ -393,7 +393,7 @@ const PLACE_DEEP_CHOSEN_HINT = 'Tap Place deep to build here, or tap another spo
 const NOT_LEVEL_TEXT = 'Ground not level: a camp needs a flat 3 × 3.';
 const DEMOLISH_FIRST = 'Build another camp that covers this one first.';
 const NO_TAPS_HINT = 'No taps left this shift: tap End shift to carry on.';
-const OVER_HINT = 'This run is over. Tap New world to start another.';
+const OVER_HINT = 'This run is over. Start another from the button at the top right.';
 const CLOSE_CONFIRM_MS = 3000;
 /** Where the tutorial's step is kept (tutorial.ts): {"step": 2, "dugArea": false}, or nothing before it starts. */
 const TUTORIAL_KEY = 'mining-game.tutorial';
@@ -4679,8 +4679,8 @@ export function mountCampLab(
     const standing = `✨ ${glory} glory: the family is ${standingOf(glory).toLowerCase()}.`;
     overBanner.textContent =
       turn.status === 'finished'
-        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap New world to start again.`
-        : `Mine closed after ${turn.shift} shifts. ${standing} Tap New world to start again.`;
+        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap ${asGame ? 'New run' : 'New world'} to start again.`
+        : `Mine closed after ${turn.shift} shifts. ${standing} Tap ${asGame ? 'New run' : 'New world'} to start again.`;
   }
 
   /**
