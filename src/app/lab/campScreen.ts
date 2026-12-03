@@ -2030,7 +2030,7 @@ export function mountCampLab(
     const rowY = cy - tagOff;
     if (camp.pen) drawIcon(ctx, 'pen', cx, rowY, addOn);
     // What waits for the player (campReady.ts): a badge at the corner of the
-    // square. A full pen: its count on gold. A smelter with no ore left: a
+    // square (the pen's at the bottom middle). A full pen: its count on gold. A smelter with no ore left: a
     // tick on green; with ore but no coal: a ! on red.
     const badge = (bx: number, by: number, text: string, fill: string): void => {
       const br = Math.max(5, c * 0.2);
@@ -2039,17 +2039,19 @@ export function mountCampLab(
       ctx.strokeStyle = '#18130f';
       ctx.lineWidth = Math.max(1, c * 0.04);
       ctx.beginPath();
-      ctx.arc(bx + c * 0.3, by - c * 0.28, br, 0, Math.PI * 2);
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#18130f';
       ctx.font = `800 ${Math.round(br * 1.4)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx + c * 0.3, by - c * 0.28 + br * 0.08);
+      ctx.fillText(text, bx, by + br * 0.08);
       ctx.restore();
     };
-    if (penFull(camp)) badge(cx, rowY, String(camp.penned), '#ffd666');
+    // The pen's at the bottom middle of its square, clear of the wall above
+    // (owner: "Put the sheep number at the bottom middle of the square").
+    if (penFull(camp)) badge(cx, rowY + c * 0.22, String(camp.penned), '#ffd666');
     // Until its picture has loaded, a smelter is a small flame in a tag.
     if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
@@ -2066,8 +2068,8 @@ export function mountCampLab(
     }
 
     const smelting = smelterState(camp);
-    if (smelting === 'done') badge(cx - tagOff, ty, '✓', '#7fd66b');
-    if (smelting === 'noCoal') badge(cx - tagOff, ty, '!', '#ff7a5c');
+    if (smelting === 'done') badge(cx - tagOff + c * 0.3, ty - c * 0.28, '✓', '#7fd66b');
+    if (smelting === 'noCoal') badge(cx - tagOff + c * 0.3, ty - c * 0.28, '!', '#ff7a5c');
 
     // A lantern: a small warm light in a tag in the top left square. A watch
     // tower is its picture there instead.

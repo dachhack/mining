@@ -13,7 +13,8 @@ changed):
   as ready to load.
 - **A smelter with ore but no coal** cannot work: a red `!` instead.
 - **A pen is full** at `FRONTIER_PEN.capacity` animals: none are born until
-  some are taken out. Its count sits on gold at the corner of its square,
+  some are taken out. Its count sits on gold at the bottom middle of its square
+  (clear of the wall; the owner wants nothing but the watch tower to touch it),
   and its line in the camp's panel ends "full: take some out".
 - **The night's news** says so once, on the night a smelter finishes, runs
   out of coal, or a pen fills.
