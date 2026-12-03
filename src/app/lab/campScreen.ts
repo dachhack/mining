@@ -180,6 +180,7 @@ import {
 } from './labDraw';
 import type { SquareBox } from './labDraw';
 import { attachLabGestures } from './labGestures';
+import type { LabGestures } from './labGestures';
 import { LAB_LOOK, LAB_MARKS } from './labLook';
 import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
@@ -888,17 +889,40 @@ export function mountCampLab(
   wideButton.dataset['testid'] = 'lab2-wide';
   wideButton.setAttribute('aria-label', 'Show the map alone');
   wideButton.title = 'Show the map alone';
+  // The map is also alone while it is being moved (owner: "when you move the
+  // map it goes full screen..when you stop it goes back"): from the start of
+  // a drag or pinch until a moment after the fingers lift.
+  let wideChosen = false;
+  let mapMoving = false;
+  let movingTimer = 0;
+  const showWide = (): void => {
+    page.classList.toggle('lab2-wide', wideChosen || mapMoving);
+    page.dataset['moving'] = String(mapMoving);
+  };
   const setWide = (wide: boolean): void => {
-    page.classList.toggle('lab2-wide', wide);
+    wideChosen = wide;
     wideButton.setAttribute('aria-pressed', String(wide));
     wideButton.classList.toggle('lab2-show-dig-on', wide);
+    showWide();
+  };
+  const setMapMoving = (moving: boolean): void => {
+    window.clearTimeout(movingTimer);
+    if (moving) {
+      mapMoving = true;
+      showWide();
+      return;
+    }
+    // A moment's wait, so a second drag straight after the first does not bring the bars back between them.
+    movingTimer = window.setTimeout(() => {
+      mapMoving = false;
+      showWide();
+    }, CAMP_LOOK.movingBackMs);
   };
   setWide(loadJson(WIDE_KEY) === true);
   wideButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    const wide = !page.classList.contains('lab2-wide');
-    setWide(wide);
-    saveJson(WIDE_KEY, wide);
+    setWide(!wideChosen);
+    saveJson(WIDE_KEY, wideChosen);
   });
   page.dataset['mode'] = 'idle';
   frame.append(
@@ -1103,6 +1127,21 @@ export function mountCampLab(
    * and the fog's mottle reach that far).
    */
   function drawGround(width: number, height: number, ratio: number, settle: boolean): void {
+    // The ground is kept for a view as tall as the whole page, not only the
+    // map's box: when the bars slide off (the map-alone view, and while the
+    // map is moved) the box grows into rows that are drawn already, so the
+    // slide only shifts the picture and draws no ground.
+    const tall = Math.max(height, page.clientHeight);
+    const kept = viewInDraw;
+    viewInDraw = { width, height: tall };
+    try {
+      drawGroundTall(width, tall, ratio, settle);
+    } finally {
+      viewInDraw = kept;
+    }
+  }
+
+  function drawGroundTall(width: number, height: number, ratio: number, settle: boolean): void {
     const c = cellPixels();
     const viewKey = [camera.cells, width, height, ratio].join(',');
     const shiftX = (groundCamera.x - camera.x) * c;
@@ -1353,6 +1392,8 @@ export function mountCampLab(
   const still = document.createElement('canvas');
   let stillFor: unknown[] = [];
   let stillSeen: unknown[] = [];
+  /** The map's gestures, once attached (at the end of this function). */
+  let gestures: LabGestures | null = null;
   /** How many frames copied `still` instead of drawing it: for the e2e tests. */
   let stillCopies = 0;
 
@@ -2397,7 +2438,9 @@ export function mountCampLab(
       const topNow = canvas.getBoundingClientRect().top;
       const c = cellPixels();
       if (boxTop !== null && topNow !== boxTop && c > 0) {
-        camera = { ...camera, y: camera.y - (boxTop - topNow) / c };
+        const dy = -(boxTop - topNow) / c;
+        camera = { ...camera, y: camera.y + dy };
+        gestures?.shiftCamera(dy); // a drag going on carries on from here
       } else if (box === drawnBox) {
         return;
       }
@@ -5532,7 +5575,9 @@ export function mountCampLab(
     showTutorial();
   }
 
-  attachLabGestures(canvas, {
+  gestures = attachLabGestures(canvas, {
+    onMoveStart: () => setMapMoving(true),
+    onMoveEnd: () => setMapMoving(false),
     camera: () => camera,
     setCamera: (next) => {
       camera = next;

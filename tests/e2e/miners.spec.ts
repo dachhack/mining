@@ -356,3 +356,43 @@ test('the map marks a smelter that has smelted all its ore and a pen that is ful
   await page.getByTestId('lab2-pen-out').click();
   await expect(canvas).toHaveAttribute('data-pens-full', '0');
 });
+
+test('moving the map shows it alone; the bars come back when the finger lifts, and the map stays under the finger', async ({
+  page,
+}) => {
+  // Owner: "when you move the map it goes full screen..when you stop it goes back".
+  const start = createFrontier(110);
+  const canvas = await openGame(page, start);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const from = await pointOf(canvas, camp.x + 2, camp.y + 2);
+  const campBefore = await pointOf(canvas, camp.x, camp.y);
+  const game = page.getByTestId('lab2');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 40, { steps: 4 });
+  // Being dragged: the map is alone.
+  await expect(game).toHaveAttribute('data-moving', 'true');
+  await expect(page.getByTestId('lab-counter')).toBeHidden();
+  await expect(page.getByTestId('lab2-tray')).toBeHidden();
+  // The camp went with the pointer, by the drag and no more, though the map's box grew.
+  await page.mouse.move(from.x + 40, from.y + 50, { steps: 2 });
+  await expect
+    .poll(async () => {
+      const now = await pointOf(canvas, camp.x, camp.y);
+      return Math.hypot(now.x - campBefore.x - 40, now.y - campBefore.y - 50);
+    })
+    .toBeLessThan(2);
+  await page.mouse.up();
+  // Let go: the bars come back, and the camp stays where it was left.
+  await expect(game).toHaveAttribute('data-moving', 'false');
+  await expect(page.getByTestId('lab-counter')).toBeVisible();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const now = await pointOf(canvas, camp.x, camp.y);
+      return Math.hypot(now.x - campBefore.x - 40, now.y - campBefore.y - 50);
+    })
+    .toBeLessThan(2);
+  // The ⛶ button's own choice is as it was: off.
+  await expect(page.getByTestId('lab2-wide')).toHaveAttribute('aria-pressed', 'false');
+});
