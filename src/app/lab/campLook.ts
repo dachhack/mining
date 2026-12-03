@@ -23,7 +23,7 @@ export const CAMP_LOOK = {
   /** Greyed squares (seen once, out of range now): how much darker than lit ones. */
   greyedDim: 0.5,
   /** The camp marker's radius, as a part of the square. */
-  markerRadius: 0.62,
+  markerRadius: 0.42,
   /** How long the "needs a level 2 camp" cue lasts, in milliseconds. */
   tooHardMs: 1100,
   /** How long the ring that spreads from a new or upgraded camp takes, in milliseconds. */

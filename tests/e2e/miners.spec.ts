@@ -3,7 +3,7 @@
 // sapling pulls it up without digging.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_BLAST, FRONTIER_MINERS } from '../../src/data/frontier';
+import { FRONTIER_BLAST, FRONTIER_MINERS, FRONTIER_PEN } from '../../src/data/frontier';
 import {
   blastPlan,
   createFrontier,
@@ -291,4 +291,61 @@ test('the # button prints each dug square’s depth on it, and hides them again'
   await show.click();
   await expect(canvas).toHaveAttribute('data-depths-shown', 'false');
   expect(await picture()).toBe(plain);
+});
+
+test('the ⛶ button shows the map alone: no title, counts or idle tray, and a taller map; it is kept', async ({
+  page,
+}) => {
+  // Owner, on the first build with pictures: "if we could quick snap to a
+  // view without the info bars so the mining area is larger."
+  const canvas = await openGame(page, createFrontier(110));
+  const wide = page.getByTestId('lab2-wide');
+  await expect(wide).toHaveAttribute('aria-pressed', 'false');
+  const before = (await canvas.boundingBox())?.height ?? 0;
+  await wide.click();
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab-counter')).toBeHidden();
+  await expect(page.getByTestId('lab2-tray')).toBeHidden();
+  await expect(page.getByTestId('lab-hint')).toBeVisible();
+  await expect
+    .poll(async () => (await canvas.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(before + 150);
+  // The buttons that open things are on the map, and what they open shows.
+  await page.getByTestId('lab2-place-tool').click();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+  // Kept over a reload; a second tap brings the bars back.
+  await page.reload();
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await wide.click();
+  await expect(page.getByTestId('lab-counter')).toBeVisible();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+});
+
+test('the map marks a smelter that has smelted all its ore and a pen that is full; the pen’s panel says so', async ({
+  page,
+}) => {
+  // Owner: "We need to show when the smelter is done and when there are
+  // sheep ready to be removed from pens."
+  const start = createFrontier(110);
+  const ready: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({
+      ...c,
+      level: 2,
+      smelter: true,
+      smelterLevel: 1,
+      pen: true,
+      penned: FRONTIER_PEN.capacity,
+    })),
+  };
+  const canvas = await openGame(page, ready);
+  await expect(canvas).toHaveAttribute('data-smelters-done', '1');
+  await expect(canvas).toHaveAttribute('data-pens-full', '1');
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const at = await pointOf(canvas, camp.x, camp.y);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('lab2-camp-pen')).toContainText('full: take some out');
+  // Taking one out clears the pen's mark.
+  await page.getByTestId('lab2-pen-out').click();
+  await expect(canvas).toHaveAttribute('data-pens-full', '0');
 });

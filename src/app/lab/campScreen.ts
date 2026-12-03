@@ -227,6 +227,7 @@ import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
 import { artUrl, drawIcon, iconsSettled, loadIcons } from './art';
+import { penFull, readyText, smelterState } from './campReady';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
@@ -423,6 +424,9 @@ function loadJson(key: string): unknown {
     return null;
   }
 }
+
+/** Where the choice of the map-alone view is kept. */
+const WIDE_KEY = 'mining-game.wide';
 
 /** Keep `value` as JSON under `key`; nothing happens without storage. */
 function saveJson(key: string, value: unknown): void {
@@ -876,7 +880,29 @@ export function mountCampLab(
   showDepthButton.setAttribute('aria-label', 'Show each square’s depth');
   showDepthButton.setAttribute('aria-pressed', 'false');
   showDepthButton.title = 'Show each square’s depth';
+  // Above the # button: the map alone (owner, on the first build with
+  // pictures: "quick snap to a view without the info bars so the mining area
+  // is larger"). The title, the counts and the idle tray go; a panel still
+  // opens in the tray when something is selected. Kept between visits.
+  const wideButton = button('lab2-show-dig lab2-wide-button', '⛶');
+  wideButton.dataset['testid'] = 'lab2-wide';
+  wideButton.setAttribute('aria-label', 'Show the map alone');
+  wideButton.title = 'Show the map alone';
+  const setWide = (wide: boolean): void => {
+    page.classList.toggle('lab2-wide', wide);
+    wideButton.setAttribute('aria-pressed', String(wide));
+    wideButton.classList.toggle('lab2-show-dig-on', wide);
+  };
+  setWide(loadJson(WIDE_KEY) === true);
+  wideButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const wide = !page.classList.contains('lab2-wide');
+    setWide(wide);
+    saveJson(WIDE_KEY, wide);
+  });
+  page.dataset['mode'] = 'idle';
   frame.append(
+    wideButton,
     hud,
     shiftButtons,
     mapButtons,
@@ -1655,6 +1681,11 @@ export function mountCampLab(
     canvas.dataset['shown'] = String(sights.filter((s) => s === 'shown').length);
     canvas.dataset['greyed'] = String(sights.filter((s) => s === 'greyed').length);
     canvas.dataset['camps'] = String(world.camps.length);
+    // What waits for the player (campReady.ts): badges on the map.
+    canvas.dataset['smeltersDone'] = String(
+      world.camps.filter((k) => smelterState(k) === 'done').length,
+    );
+    canvas.dataset['pensFull'] = String(world.camps.filter((k) => penFull(k)).length);
     // For the e2e tests: the shift, and where the animals are.
     canvas.dataset['shift'] = String(world.turn.shift);
     canvas.dataset['animals'] = world.surface.animals.map((a) => `${a.x},${a.y}`).join(' ');
@@ -1938,54 +1969,51 @@ export function mountCampLab(
     // Its defenses round the edge (hazards PR 5): stakes, a wall, a gatehouse.
     drawCampWall(ctx, base, c, camp.defense);
     const r = c * CAMP_LOOK.markerRadius;
-    // The camp's picture (art.ts), over most of its 3 x 3, with a soft shadow
-    // under it; a brighter ring round its ground says it is selected.
+    // The camp is the disc with a tent, as before the pictures, small enough
+    // to sit in the centre square of its 3 x 3; what the camp has is set
+    // round it, each thing in a square of its own, inside the wall (owner:
+    // "Make the camp icon smaller and fit in the center square. Arrange the
+    // other symbols and upgrades around each in a square if possible"):
+    //   lantern or tower | pen  | defenses
+    //                    | camp |
+    //   smelter          |      | level
+    const my = cy;
+    const tagOff = c * 0.95;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
-    const pictured = drawIcon(ctx, camp.deep ? 'deepCamp' : 'camp', cx, cy, c * 2.3);
+    ctx.fillStyle = CAMP_MARKS.markerDisc;
+    ctx.beginPath();
+    ctx.arc(cx, my, r, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
-    // The tags (level, fire, lantern, defenses) sit at the corners of the
-    // camp's ground when it has a picture, clear of it; round the disc otherwise.
-    const tagOff = pictured ? c * 0.98 : r * 0.78;
-    if (!pictured) {
-      // Until the picture has loaded: the disc with a tent, as it always was.
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = c * 0.2;
-      ctx.fillStyle = CAMP_MARKS.markerDisc;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
-      ctx.strokeStyle = CAMP_MARKS.markerRing;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
+    ctx.strokeStyle = CAMP_MARKS.markerRing;
+    ctx.beginPath();
+    ctx.arc(cx, my, r, 0, Math.PI * 2);
+    ctx.stroke();
 
-      // The tent: a triangle with a door.
-      const t = r * 0.62;
-      ctx.fillStyle = CAMP_MARKS.tent;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - t);
-      ctx.lineTo(cx + t, cy + t * 0.7);
-      ctx.lineTo(cx - t, cy + t * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = CAMP_MARKS.tentDoor;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - t * 0.05);
-      ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
-      ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // The tent: a triangle with a door.
+    const t = r * 0.62;
+    ctx.fillStyle = CAMP_MARKS.tent;
+    ctx.beginPath();
+    ctx.moveTo(cx, my - t);
+    ctx.lineTo(cx + t, my + t * 0.7);
+    ctx.lineTo(cx - t, my + t * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = CAMP_MARKS.tentDoor;
+    ctx.beginPath();
+    ctx.moveTo(cx, my - t * 0.05);
+    ctx.lineTo(cx + t * 0.32, my + t * 0.7);
+    ctx.lineTo(cx - t * 0.32, my + t * 0.7);
+    ctx.closePath();
+    ctx.fill();
 
     // The level, in a small tag at the bottom right.
-    const tagR = Math.max(6, c * 0.17);
+    const tagR = Math.max(6, c * 0.24);
     const tx = cx + tagOff;
-    const ty = cy + tagOff;
+    const ty = my + tagOff;
     ctx.fillStyle = CAMP_MARKS.levelTag;
     ctx.beginPath();
     ctx.arc(tx, ty, tagR, 0, Math.PI * 2);
@@ -1997,11 +2025,34 @@ export function mountCampLab(
     // A deep camp's tag says D: it has no level to grow (progression PR 6).
     ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
-    // A smelter: a small flame in a tag at the bottom left.
-    // With pictures, the add-ons are small pictures at the camp's edge: the
-    // smelter bottom left, the pen at the left, the lantern or tower top left.
-    const addOn = c * 0.95;
-    if (camp.pen) drawIcon(ctx, 'pen', cx - tagOff, cy, addOn);
+    // The additions' pictures, each inside its own square.
+    const addOn = c * 0.76;
+    const rowY = cy - tagOff;
+    if (camp.pen) drawIcon(ctx, 'pen', cx, rowY, addOn);
+    // What waits for the player (campReady.ts): a badge at the corner of the
+    // square (the pen's at the bottom middle). A full pen: its count on gold. A smelter with no ore left: a
+    // tick on green; with ore but no coal: a ! on red.
+    const badge = (bx: number, by: number, text: string, fill: string): void => {
+      const br = Math.max(5, c * 0.2);
+      ctx.save();
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#18130f';
+      ctx.lineWidth = Math.max(1, c * 0.04);
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#18130f';
+      ctx.font = `800 ${Math.round(br * 1.4)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx, by + br * 0.08);
+      ctx.restore();
+    };
+    // The pen's at the bottom middle of its square, clear of the wall above
+    // (owner: "Put the sheep number at the bottom middle of the square").
+    if (penFull(camp)) badge(cx, rowY + c * 0.22, String(camp.penned), '#ffd666');
+    // Until its picture has loaded, a smelter is a small flame in a tag.
     if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
@@ -2016,13 +2067,15 @@ export function mountCampLab(
       ctx.fill();
     }
 
-    // A lantern: a small warm light in a tag at the top left.
-    if (
-      camp.lantern &&
-      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.15))
-    ) {
+    const smelting = smelterState(camp);
+    if (smelting === 'done') badge(cx - tagOff + c * 0.3, ty - c * 0.28, '✓', '#7fd66b');
+    if (smelting === 'noCoal') badge(cx - tagOff + c * 0.3, ty - c * 0.28, '!', '#ff7a5c');
+
+    // A lantern: a small warm light in a tag in the top left square. A watch
+    // tower is its picture there instead.
+    if (camp.lantern && !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, rowY, addOn))) {
       const lx = cx - tagOff;
-      const ly = cy - tagOff;
+      const ly = my - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(lx, ly, tagR, 0, Math.PI * 2);
@@ -2048,7 +2101,7 @@ export function mountCampLab(
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
-    drawDefenseTag(ctx, cx + tagOff, cy - tagOff, tagR * 2, camp.defense);
+    drawDefenseTag(ctx, cx + tagOff, my - tagOff, tagR * 1.9, camp.defense);
   }
 
   /** A circle round square (x, y) at `radius` squares, as the ring a camp lights. */
@@ -4009,7 +4062,13 @@ export function mountCampLab(
       const row = element('div', 'lab2-actions');
       // Short, so it fits beside its buttons on a phone: "🐑 2/4 · lamb in 3".
       const breeding =
-        camp.breedIn > 0 ? ` · lamb in ${camp.breedIn}` : camp.penned < 2 ? ' · 2 breed' : '';
+        camp.breedIn > 0
+          ? ` · lamb in ${camp.breedIn}`
+          : camp.penned < 2
+            ? ' · 2 breed'
+            : penFull(camp)
+              ? ' · full: take some out'
+              : '';
       const has = element(
         'span',
         'lab2-panel-line',
@@ -4391,6 +4450,7 @@ export function mountCampLab(
       // The card covers the ⛏ button's place: it comes back with the ?.
       showDigButton.hidden = isOpen;
       showDepthButton.hidden = isOpen;
+      wideButton.hidden = isOpen;
     };
     tutorialMin.hidden = false;
     // A tip first: one sentence, once ever, until "Got it".
@@ -4466,6 +4526,7 @@ export function mountCampLab(
 
   function setMode(next: Mode): void {
     mode = next;
+    page.dataset['mode'] = mode.kind; // for the map-alone view: the idle tray is hidden
     if (mode.kind !== 'placing') placingDeep = false;
     preview =
       mode.kind === 'placing' && mode.target !== null
@@ -4751,6 +4812,7 @@ export function mountCampLab(
   function finishShift(): void {
     const before = world.surface.animals;
     const dragonsBefore = world.hazards.dragons;
+    const campsBefore = world.camps;
     const result = endShift(world);
     if (result.report === null) {
       return;
@@ -4768,7 +4830,9 @@ export function mountCampLab(
     }
     // The prospectors' word comes with the night's news (prospectText.ts).
     const text =
-      shiftText(result.report, result.world.turn) + prospectsText(campProspects(result.world));
+      shiftText(result.report, result.world.turn) +
+      readyText(campsBefore, result.world.camps) +
+      prospectsText(campProspects(result.world));
     setHint(text, result.report.unpaid.length > 0);
     if (result.report.raid !== null) {
       raidedLastNight = true;

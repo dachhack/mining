@@ -470,6 +470,8 @@ Each rule that comes back is its own small batch, playtested before the next.
 
 **Pictures** (note 0092). Where the owner has sent a picture (files in `public/art`), the screen uses it in place of the code's drawing: buildings and camps on the map, and the story's pages. The code's drawing shows wherever there is no picture yet.
 
+**The map alone** (note 0093). The ⛶ button on the map hides the title, the counts and the idle tray so the map is larger; a panel still opens when something is selected.
+
 ## 12. Run length targets [Default]
 
 Not set for the new game yet. The simulator (`npm run sim`) measures runs; at the default numbers (100 taps a shift), with scripted players over 40 shifts (1,000 runs each, decision note 0058):
