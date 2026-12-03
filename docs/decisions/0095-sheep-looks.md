@@ -13,3 +13,9 @@ weird bugs. Can we try a couple other options?", with a sheet of eight.
 
 Screen only. To drop a look the owner dislikes, take its line out of
 `SHEEP_LOOKS`.
+
+The first sheet of eight was on a dark, glowing background and the cut left
+a dark fringe on some; the owner sent the same eight on a plain green
+screen ("Some of the issue is that they are not trimmed well. Try this
+one"), which cuts cleanly. Pictures on a flat green (or a clear) background
+are the ones to send.
