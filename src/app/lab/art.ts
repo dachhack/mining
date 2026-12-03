@@ -22,10 +22,33 @@ const ICONS = {
   watchTower: 'watch-tower',
   pen: 'pen',
   dragon: 'dragon',
-  sheep: 'sheep',
+  sheep1: 'sheep-1',
+  sheep2: 'sheep-2',
+  sheep3: 'sheep-3',
+  sheep4: 'sheep-4',
+  sheep5: 'sheep-5',
+  sheep6: 'sheep-6',
+  sheep7: 'sheep-7',
+  sheep8: 'sheep-8',
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+/**
+ * The sheep's looks (owner: "The sheep look like weird bugs. Can we try a
+ * couple other options?"): each animal keeps one, by its number. `side` ones
+ * are drawn walking left, and are mirrored for an animal that last stepped right.
+ */
+export const SHEEP_LOOKS: { icon: IconName; side: boolean }[] = [
+  { icon: 'sheep1', side: false },
+  { icon: 'sheep2', side: false },
+  { icon: 'sheep3', side: false },
+  { icon: 'sheep4', side: false },
+  { icon: 'sheep5', side: true },
+  { icon: 'sheep6', side: true },
+  { icon: 'sheep7', side: false },
+  { icon: 'sheep8', side: false },
+];
 
 /** Where a file of public/art is served from (Vite's base path, then art/). */
 export function artUrl(path: string): string {
