@@ -321,10 +321,16 @@ export function drawWorkCamp(
   box: SquareBox,
   kind: 'lumberCamp' | 'farmCamp' | 'hermitCamp',
   workers: number,
+  onlyWorkers = false,
 ): void {
   const s = box.inner;
   const left = box.left;
   const top = box.top;
+  if (onlyWorkers) {
+    // The camp itself is a picture (art.ts): only the heads, on a dark strip so they show.
+    drawWorkerHeads(ctx, box, workers, true);
+    return;
+  }
   const walls = kind === 'lumberCamp' ? '#8a5a32' : kind === 'farmCamp' ? '#b0362a' : '#6f7d4a';
   const roof = kind === 'lumberCamp' ? '#5b3a1e' : kind === 'farmCamp' ? '#efe6d2' : '#3f5a2e';
   ctx.save();
@@ -383,12 +389,27 @@ export function drawWorkCamp(
       ctx.fill();
     }
   }
-  // The workers: small heads in a row by the door.
+  ctx.restore();
+  drawWorkerHeads(ctx, box, workers, false);
+}
+
+/** A work camp's workers: small heads in a row along the bottom (up to 6); `outlined` for over a picture. */
+function drawWorkerHeads(
+  ctx: CanvasRenderingContext2D,
+  box: SquareBox,
+  workers: number,
+  outlined: boolean,
+): void {
+  const s = box.inner;
+  ctx.save();
   ctx.fillStyle = '#f0c9a0';
+  ctx.strokeStyle = '#2a1b0e';
+  ctx.lineWidth = Math.max(1, s * 0.012);
   for (let k = 0; k < Math.min(6, workers); k += 1) {
     ctx.beginPath();
-    ctx.arc(left + s * (0.12 + k * 0.08), top + s * 0.92, s * 0.03, 0, Math.PI * 2);
+    ctx.arc(box.left + s * (0.12 + k * 0.08), box.top + s * 0.92, s * 0.03, 0, Math.PI * 2);
     ctx.fill();
+    if (outlined) ctx.stroke();
   }
   ctx.restore();
 }

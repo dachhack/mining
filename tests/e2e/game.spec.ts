@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { FRONTIER_SHIFT } from '../../src/data/frontier';
-import { STORY_PAGES } from '../../src/app/lab/story';
+import { STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
 import { ROTATING_TIPS } from '../../src/app/lab/tutorial';
 import { campTap, newCampWorld, sightMap } from '../../src/app/lab/campWorld';
 import { createFrontier, saveFrontier } from '../../src/engine';
@@ -145,10 +145,18 @@ test('a new run opens with the story of the Old Hold: taps turn its pages, Skip 
   await expect(story).toBeVisible();
   await expect(story).toHaveAttribute('data-page', '1');
   await expect(page.getByTestId('lab2-story-text')).toContainText('grandfather');
+  // The first page has its picture (the owner's, public/art/scenes); a page
+  // with none yet shows only its words.
+  const art = page.getByTestId('lab2-story-art');
+  await expect(art).toBeVisible();
+  await expect
+    .poll(() => art.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   // A tap turns the page; the last tap starts the run.
   for (let k = 2; k <= STORY_PAGES.length; k += 1) {
     await story.click({ position: { x: 20, y: 20 } });
     await expect(story).toHaveAttribute('data-page', String(k));
+    if (STORY_ART[k - 1] === null) await expect(art).toBeHidden();
   }
   await expect(page.getByTestId('lab2-story-text')).toContainText('Reclaim your family’s heritage');
   await story.click({ position: { x: 20, y: 20 } });

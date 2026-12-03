@@ -19,6 +19,7 @@
 // every phone: one step a shift through the 8 phases. This is the screen's
 // own drawing: nothing here changes the game.
 
+import { artUrl } from './art';
 import { element } from './labDom';
 
 /** The 8 phases of the moon, in order: the night after shift 1 has the first. */
@@ -104,6 +105,8 @@ export interface NightOptions {
   shift: number;
   /** What the night brought ("Shift 3 over: paid 1 wood. It rained 🌧."), or ''. */
   summary: string;
+  /** True if a dragon flew in this night: the night's picture is the dragon's. */
+  dragon?: boolean;
   /** True if it rained this night: rain falls across the sky. */
   rain: boolean;
   /** The page behind the night: greyed, then covered; it takes no input meanwhile. */
@@ -157,6 +160,12 @@ export function showNight(host: HTMLElement, options: NightOptions): Night {
     overlay.dataset['rain'] = 'true';
     overlay.append(rain);
   }
+  // The night's picture (art.ts), behind the moon and the words: it fades in
+  // with the dark. If it cannot load, the plain dark sky is as it was.
+  const art = element('div', 'lab2-night-art');
+  art.style.backgroundImage = `url("${artUrl(options.dragon === true ? 'scenes/dragon.webp' : 'scenes/night.webp')}")`;
+  overlay.dataset['scene'] = options.dragon === true ? 'dragon' : 'night';
+  overlay.prepend(art);
   overlay.append(sky);
   host.append(overlay);
 

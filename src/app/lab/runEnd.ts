@@ -16,6 +16,7 @@ import {
 } from '../../data/frontier';
 import { contractsDelivered, deepestDug, gloryOf, standingOf } from '../../engine';
 import type { FrontierState } from '../../engine';
+import { artUrl } from './art';
 import { button, element } from './labDom';
 
 /** How a run went, for its last screen. */
@@ -98,6 +99,16 @@ export function showRunEnd(
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-label', 'The end of the run');
   const card = element('div', 'lab2-end-card');
+  // The end's picture (art.ts): the hold standing again if every heirloom
+  // came up, else the pass closing in the snow. Gone if it cannot load.
+  const art = element('img', 'lab2-end-art');
+  art.dataset['testid'] = 'lab2-end-art';
+  art.alt = '';
+  const restored = summary.heirlooms.length >= summary.heirloomsInAll;
+  art.dataset['scene'] = restored ? 'hold' : 'winter';
+  art.addEventListener('error', () => art.remove());
+  art.src = artUrl(restored ? 'scenes/end-hold.webp' : 'scenes/end-winter.webp');
+  card.append(art);
 
   card.append(
     element(

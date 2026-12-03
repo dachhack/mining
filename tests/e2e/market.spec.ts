@@ -67,6 +67,12 @@ test('trade for no taps, then close the market to start the day; it does not ope
   // A run saved with its market open opens it again.
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
   await expect(page.getByTestId('lab2-buy-one-animal')).toBeDisabled();
+  // The market's picture (the owner's, public/art/scenes) heads its lists.
+  const art = page.getByTestId('lab2-market-art');
+  await expect(art).toBeVisible();
+  await expect
+    .poll(() => art.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   await page.getByTestId('lab2-sell-all-wood').click();
   await expect(page.getByTestId('lab2-book-note')).toHaveText(
     `Sold ${wood.count * 20} wood for ${wood.coins * 20} coins.`,
@@ -102,6 +108,8 @@ test('the run is over after its last shift, scored in coins', async ({ page }) =
   const end = page.getByTestId('lab2-end');
   await expect(end).toBeVisible();
   await expect(end).toContainText('Winter closes the pass');
+  // No heirloom came up: the picture is the pass closing in the snow.
+  await expect(page.getByTestId('lab2-end-art')).toHaveAttribute('data-scene', 'winter');
   await expect(page.getByTestId('lab2-end-score')).toHaveAttribute('data-coins', '42');
   await expect(page.getByTestId('lab2-end-score')).toContainText(`${FRONTIER_RUN.shifts} shifts`);
   await expect(page.getByTestId('lab2-end-feats')).toHaveAttribute('data-earned', '1');

@@ -1256,6 +1256,8 @@ test('night between shifts: the map keeps the evening picture until the night is
   const night = page.getByTestId('lab2-night');
   const picture = (): Promise<string> =>
     canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  // The pictures (art.ts) load after the page: wait, so none arrives between two looks.
+  await expect(canvas).toHaveAttribute('data-art', 'ready');
   const evening = await picture();
   await page.getByTestId('lab2-end-shift').click();
   await expect(night).toBeVisible();

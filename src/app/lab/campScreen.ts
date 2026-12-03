@@ -226,6 +226,8 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
+import { artUrl, drawIcon, iconsSettled, loadIcons } from './art';
+import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
 import { prospectText, prospectsText } from './prospectText';
@@ -1251,6 +1253,7 @@ export function mountCampLab(
       mode.kind === 'camp' ? mode.id : -1,
       showDiggable,
       showDepths,
+      artDraws,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1426,7 +1429,14 @@ export function mountCampLab(
         drawDragonPointer(ctx, x, y, Math.atan2(my - y, mx - x), size);
         pointers += 1;
       } else {
-        drawDragon(ctx, mx, my, c);
+        // The dragon's picture spreads its wings over its neighbours.
+        // Its head points down the screen in the picture: turned to its heading.
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(Math.atan2(dragon.dy, dragon.dx) - Math.PI / 2);
+        const hasPicture = drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
+        ctx.restore();
+        if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
     }
     // For the tests: how many dragons are pointed at from the edge.
@@ -1552,10 +1562,15 @@ export function mountCampLab(
         // A building (owner, after the 0.17.0 build). A 2 x 2 work camp is
         // drawn whole, clipped to this square, so one square can be redrawn.
         const building = buildingOn(x, y);
-        if (building?.kind === 'sawHouse') drawSawHouse(ctx, box);
-        if (building?.kind === 'sugarShack') drawSugarShack(ctx, box);
-        if (building?.kind === 'ciderHouse') drawCiderHouse(ctx, box);
-        if (building?.kind === 'prospector') drawProspector(ctx, box);
+        // A picture where there is one (art.ts), else the code's own drawing.
+        // The picture is a little larger than the square: it has its own outline.
+        const mid = { x: box.left + box.inner / 2, y: box.top + box.inner / 2 };
+        const pictured = (name: IconName): boolean =>
+          drawIcon(ctx, name, mid.x, mid.y, box.inner * 1.12);
+        if (building?.kind === 'sawHouse' && !pictured('sawHouse')) drawSawHouse(ctx, box);
+        if (building?.kind === 'sugarShack' && !pictured('sugarShack')) drawSugarShack(ctx, box);
+        if (building?.kind === 'ciderHouse' && !pictured('ciderHouse')) drawCiderHouse(ctx, box);
+        if (building?.kind === 'prospector' && !pictured('prospector')) drawProspector(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -1571,7 +1586,15 @@ export function mountCampLab(
             top: box.top - (y - building.y) * c,
             inner: box.inner + c,
           };
-          drawWorkCamp(ctx, whole, building.kind, building.workers);
+          // The picture fills the 2 x 2; the workers' heads are drawn over it.
+          const hasPicture = drawIcon(
+            ctx,
+            building.kind,
+            whole.left + whole.inner / 2,
+            whole.top + whole.inner / 2,
+            whole.inner * 1.02,
+          );
+          drawWorkCamp(ctx, whole, building.kind, building.workers, hasPicture);
           ctx.restore();
         }
         // A crop (owner, after the 0.19.0 build): sprouts, or ripe.
@@ -1757,7 +1780,14 @@ export function mountCampLab(
         ay = step.y + (animal.y - step.y) * t;
       }
       const { px, py } = toPx(ax, ay);
-      drawAnimal(ctx, px + c / 2, py + c / 2, c, facing);
+      // The picture's head points down the screen; the code's drawing faces
+      // right. Turned to face the way the animal last stepped.
+      ctx.save();
+      ctx.translate(px + c / 2, py + c / 2);
+      ctx.rotate(facing - Math.PI / 2);
+      const hasPicture = drawIcon(ctx, 'sheep', 0, 0, c * 0.86);
+      ctx.restore();
+      if (!hasPicture) drawAnimal(ctx, px + c / 2, py + c / 2, c, facing);
     }
   }
 
@@ -1908,41 +1938,54 @@ export function mountCampLab(
     // Its defenses round the edge (hazards PR 5): stakes, a wall, a gatehouse.
     drawCampWall(ctx, base, c, camp.defense);
     const r = c * CAMP_LOOK.markerRadius;
+    // The camp's picture (art.ts), over most of its 3 x 3, with a soft shadow
+    // under it; a brighter ring round its ground says it is selected.
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
-    ctx.fillStyle = CAMP_MARKS.markerDisc;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    const pictured = drawIcon(ctx, camp.deep ? 'deepCamp' : 'camp', cx, cy, c * 2.3);
     ctx.restore();
-    ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
-    ctx.strokeStyle = CAMP_MARKS.markerRing;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+    // The tags (level, fire, lantern, defenses) sit at the corners of the
+    // camp's ground when it has a picture, clear of it; round the disc otherwise.
+    const tagOff = pictured ? c * 0.98 : r * 0.78;
+    if (!pictured) {
+      // Until the picture has loaded: the disc with a tent, as it always was.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = c * 0.2;
+      ctx.fillStyle = CAMP_MARKS.markerDisc;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
+      ctx.strokeStyle = CAMP_MARKS.markerRing;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // The tent: a triangle with a door.
-    const t = r * 0.62;
-    ctx.fillStyle = CAMP_MARKS.tent;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - t);
-    ctx.lineTo(cx + t, cy + t * 0.7);
-    ctx.lineTo(cx - t, cy + t * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = CAMP_MARKS.tentDoor;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - t * 0.05);
-    ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
-    ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
-    ctx.closePath();
-    ctx.fill();
+      // The tent: a triangle with a door.
+      const t = r * 0.62;
+      ctx.fillStyle = CAMP_MARKS.tent;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - t);
+      ctx.lineTo(cx + t, cy + t * 0.7);
+      ctx.lineTo(cx - t, cy + t * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = CAMP_MARKS.tentDoor;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - t * 0.05);
+      ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
+      ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // The level, in a small tag at the bottom right.
     const tagR = Math.max(6, c * 0.17);
-    const tx = cx + r * 0.78;
-    const ty = cy + r * 0.78;
+    const tx = cx + tagOff;
+    const ty = cy + tagOff;
     ctx.fillStyle = CAMP_MARKS.levelTag;
     ctx.beginPath();
     ctx.arc(tx, ty, tagR, 0, Math.PI * 2);
@@ -1955,8 +1998,12 @@ export function mountCampLab(
     ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
     // A smelter: a small flame in a tag at the bottom left.
-    if (camp.smelter) {
-      const fx = cx - r * 0.78;
+    // With pictures, the add-ons are small pictures at the camp's edge: the
+    // smelter bottom left, the pen at the left, the lantern or tower top left.
+    const addOn = c * 0.95;
+    if (camp.pen) drawIcon(ctx, 'pen', cx - tagOff, cy, addOn);
+    if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
+      const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(fx, ty, tagR, 0, Math.PI * 2);
@@ -1970,9 +2017,12 @@ export function mountCampLab(
     }
 
     // A lantern: a small warm light in a tag at the top left.
-    if (camp.lantern) {
-      const lx = cx - r * 0.78;
-      const ly = cy - r * 0.78;
+    if (
+      camp.lantern &&
+      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.15))
+    ) {
+      const lx = cx - tagOff;
+      const ly = cy - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(lx, ly, tagR, 0, Math.PI * 2);
@@ -1998,7 +2048,7 @@ export function mountCampLab(
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
-    drawDefenseTag(ctx, cx + r * 0.78, cy - r * 0.78, tagR * 2, camp.defense);
+    drawDefenseTag(ctx, cx + tagOff, cy - tagOff, tagR * 2, camp.defense);
   }
 
   /** A circle round square (x, y) at `radius` squares, as the ring a camp lights. */
@@ -2880,6 +2930,13 @@ export function mountCampLab(
     when.dataset['testid'] = 'lab2-market-when';
     const list = element('div', 'lab2-book-list');
     list.dataset['testid'] = 'lab2-market-list';
+    // The market's picture (art.ts), over its lists; gone if it cannot load.
+    const scene = element('img', 'lab2-market-art');
+    scene.dataset['testid'] = 'lab2-market-art';
+    scene.alt = '';
+    scene.addEventListener('error', () => scene.remove());
+    scene.src = artUrl('scenes/market.webp');
+    list.append(scene);
     const section = (title: string): void => {
       list.append(element('span', 'lab2-market-section', title));
     };
@@ -4725,6 +4782,7 @@ export function mountCampLab(
       shift: result.report.shift,
       summary: text,
       rain: result.report.rained,
+      dragon: result.report.dragonCame,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {
@@ -5311,6 +5369,18 @@ export function mountCampLab(
       },
     });
   }
+
+  // ----- Pictures (art.ts) -----
+
+  /** How many times the map has been drawn again for a picture that loaded: part of what the kept picture depends on. */
+  let artDraws = 0;
+  loadIcons(() => {
+    artDraws += 1;
+    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
+    // The buildings are in the ground's picture: draw it all again.
+    drawnView = '';
+    draw(performance.now(), true);
+  });
 
   // ----- The end of a run (runEnd.ts) -----
 
