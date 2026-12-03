@@ -1963,6 +1963,12 @@ body[data-screen='lab2'] {
   margin-bottom: calc(-12px - var(--wide-tray, 0px));
 }
 
+.lab2.lab2-wide-still > .lab-top,
+.lab2.lab2-wide-still > .lab-counter,
+.lab2.lab2-wide-still > .lab2-tray {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lab2 > .lab-top,
   .lab2 > .lab-counter,

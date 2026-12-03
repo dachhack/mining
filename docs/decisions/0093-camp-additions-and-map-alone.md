@@ -42,3 +42,8 @@ they slide back the same way. Each is moved by a negative margin of its own
 height, which `campScreen.ts` keeps in a CSS variable. With the phone's
 "reduce motion" setting they go at once, and on a phone on its side (the
 grid layout) they are simply hidden, as before.
+
+And the map holds still while they slide (owner: "So the center of the map
+does not move when it happens"): as the map's top edge moves up the screen
+the camera moves by as much the other way, so every square stays where it
+was and the map only gains rows above and below.

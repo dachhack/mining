@@ -952,6 +952,9 @@ export function mountCampLab(
     });
     for (const [bar] of bars) keep.observe(bar);
   }
+  // Opening the game in the map-alone view: the bars are off from the start, with no slide.
+  page.classList.add('lab2-wide-still');
+  window.setTimeout(() => page.classList.remove('lab2-wide-still'), 400);
 
   // The phone's back button: Android's WebView goes back in the page's
   // history. Opening the book adds a history entry (same address, so the
@@ -2383,9 +2386,22 @@ export function mountCampLab(
   // would stretch the old picture to the new box until something drew again.
   if (typeof ResizeObserver !== 'undefined') {
     let drawnBox = '';
+    // Where the map's top edge was on the screen. When it moves (the bars of
+    // the map-alone view sliding off or back), the camera moves by as much
+    // the other way, so every square stays where it was on the screen and the
+    // map only gains or loses rows at its edges (owner: "So the center of
+    // the map does not move when it happens").
+    let boxTop: number | null = null;
     new ResizeObserver(() => {
       const box = `${canvas.clientWidth}x${canvas.clientHeight}`;
-      if (box === drawnBox) return;
+      const topNow = canvas.getBoundingClientRect().top;
+      const c = cellPixels();
+      if (boxTop !== null && topNow !== boxTop && c > 0) {
+        camera = { ...camera, y: camera.y - (boxTop - topNow) / c };
+      } else if (box === drawnBox) {
+        return;
+      }
+      boxTop = topNow;
       drawnBox = box;
       draw();
     }).observe(canvas);
