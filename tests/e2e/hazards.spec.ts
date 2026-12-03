@@ -172,6 +172,37 @@ test('a level-2 camp builds its defenses from its panel (hazards PR 5)', async (
   await expect(page.getByTestId('lab2-build-defense')).toBeDisabled();
 });
 
+test('what is done in a shift is kept when the app is closed and opened again', async ({
+  page,
+}) => {
+  // Owner, after the 0.31.0 build: "The defense math isn't correct. This camp
+  // was a fortress." The run was saved only at End shift: defenses built
+  // during a shift were gone if the app closed (or was updated) before it,
+  // and the game opened at the start of that shift with nothing said.
+  const start = createFrontier(110);
+  const state: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2 })),
+    inventory: new Map([['wood', 30]]),
+  };
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-build-defense').click();
+  await expect(canvas).toHaveAttribute('data-defenses', '1:1');
+  const taps = await page.getByTestId('lab2-hud').getAttribute('data-taps');
+  // Close and open again, mid-shift.
+  await page.reload();
+  const again = page.getByTestId('lab-map');
+  await expect(again).toHaveAttribute('data-defenses', '1:1');
+  await expect(page.getByTestId('lab-res-wood')).toHaveAttribute('data-count', '15');
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-taps', taps ?? '');
+  // The same when the app only goes to the background and is killed there:
+  // it is saved the moment it is hidden.
+  await tapSquare(page, again, camp.x, camp.y);
+  await expect(page.getByTestId('lab2-camp-defense')).toContainText('Palisade · 1/4');
+});
+
 test('a rainy night shows rain falling, and its news one line at a time (hazards PR 1)', async ({
   page,
 }) => {

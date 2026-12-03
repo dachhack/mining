@@ -34,6 +34,7 @@
 import { BLOCKS } from '../../data';
 import type { ItemStack } from '../../data';
 import {
+  FRONTIER_BLAST,
   FRONTIER_FOODS,
   FRONTIER_MINERS,
   FRONTIER_RUN,
@@ -69,8 +70,10 @@ import { isMarketDay, trade, tradeRefusal } from './market';
 import { animalAt, fullCrop } from './surface';
 import {
   buildSmelter,
+  buildTower,
   hangLantern,
   lanternRefusal,
+  towerRefusal,
   loadRefusal,
   loadSmelter,
   makeRecipe,
@@ -83,11 +86,14 @@ import {
 import { build, buildRefusal, buildingAt } from './buildings';
 import { fillSquare, fillSquareRefusal } from './fill';
 import { minersHeld, tapsPerShift } from './crew';
-import { digArea, digAreaRefusal } from './dig';
+import { blast, blastRefusal } from './blast';
+import { removeBuilding, removeBuildingRefusal } from './demolish';
+import { deepUpgradeRefusal, sinkCamp, sinkRefusal, upgradeDeep } from './shaft';
+import { digArea, digAreaPlan, digAreaRefusal } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
 import { hire, hireRefusal, nightOfWorkers } from './workers';
-import type { Hire } from './workers';
+import type { Hire, UnfedCamp } from './workers';
 import { frontierTap } from './tap';
 import type { FrontierTap } from './tap';
 import { GRASS, NO_FEATURE } from './state';
@@ -110,6 +116,13 @@ export type FrontierAction =
   | { kind: 'make'; recipe: string }
   // Hang a lantern from the store at camp `id` (smelting.ts).
   | { kind: 'hangLantern'; id: number }
+  // Build a watch tower at camp `id`, over its lantern (smelting.ts).
+  | { kind: 'buildTower'; id: number }
+  // Upgrade deep camp `id` to its second level; dig its own ground down a level (shaft.ts).
+  // Remove the building on (x, y), for half of what was spent on it (demolish.ts).
+  | { kind: 'removeBuilding'; x: number; y: number }
+  | { kind: 'upgradeDeep'; id: number }
+  | { kind: 'sinkCamp'; id: number }
   // Sell or buy `lots` lots of `item` at the market, on a market day (market.ts).
   | { kind: 'sell'; item: string; lots: number }
   // Close the market and start the day (market.ts).
@@ -134,6 +147,8 @@ export type FrontierAction =
   | { kind: 'fillSquare'; x: number; y: number }
   // Dig every diggable square of the 3 x 3 round (x, y), with 2 or more miners (dig.ts).
   | { kind: 'digArea'; x: number; y: number }
+  // Set a blasting charge off on (x, y): it clears the 5 x 5 round it, for 1 charge and 1 tap (blast.ts).
+  | { kind: 'blast'; x: number; y: number }
   // Hire a worker, or a horse, at the work camp on (x, y) (workers.ts).
   | { kind: 'hire'; x: number; y: number; who: Hire }
   | { kind: 'buy'; item: string; lots: number }
@@ -175,6 +190,8 @@ export interface ShiftReport {
   workerGathered: number;
   /** Work camps whose upkeep could not be paid: their workers skipped the night. */
   workCampsIdle: number;
+  /** Each of them: which camp, what it was due, and what the store was short of (workers.ts). */
+  workCampsUnfed: UnfedCamp[];
   /** The ingots the smelters made in the night (smelting.ts), one stack an ingot; empty if none. */
   smelted: ItemStack[];
   /** Flooded squares the pumps drained (water.ts). */
@@ -220,6 +237,8 @@ export interface FrontierOutcome {
   attacks?: DragonAttack[];
   /** The accomplishments this action earned (feats.ts), by id; missing when none. */
   feats?: string[];
+  /** True for a long-press dig that picked an apple: Undo never takes a picked apple back (dig.ts; question 141). */
+  pickedApple?: boolean;
 }
 
 /**
@@ -274,10 +293,39 @@ function stepAnimals(state: FrontierState): { animals: FrontierAnimal[]; rng: { 
  * shift starts with its taps, less FRONTIER_SHIFT.tapsLostPerUnpaid for each
  * item of upkeep that could not be paid. Refused once the run has ended.
  */
-export function endFrontierShift(state: FrontierState): FrontierOutcome {
-  if (state.status !== 'active') {
-    return refused(state, 'over');
+export function endFrontierShift(day: FrontierState): FrontierOutcome {
+  if (day.status !== 'active') {
+    return refused(day, 'over');
   }
+  // Upkeep first, item by item: the crew eats before anyone else. What
+  // cannot be paid costs taps of the next shift.
+  const fed = new Map(day.inventory);
+  const paid: ItemStack[] = [];
+  const unpaid: ItemStack[] = [];
+  for (const due of upkeepDue(day.shift, day.camps.length, minersHeld(day.inventory))) {
+    // What can pay it: wood pays wood; food is paid by the first of FRONTIER_FOODS held.
+    const candidates = due.item === 'food' ? FRONTIER_FOODS : [due];
+    const pay = candidates.find((c) => (fed.get(c.item) ?? 0) >= c.count);
+    if (pay === undefined) {
+      unpaid.push(due);
+      continue;
+    }
+    const left = (fed.get(pay.item) ?? 0) - pay.count;
+    if (left > 0) fed.set(pay.item, left);
+    else fed.delete(pay.item);
+    paid.push({ item: pay.item, count: pay.count });
+  }
+  // Then the work camps' workers work (workers.ts), on the world as it stood
+  // during the shift, before anything grows in the night (owner, after the
+  // 0.31.0 build: "Let's let things grow and populate on the shift so you
+  // can see them, then after the shift they get harvested. You just don't
+  // have to spend taps."). What grows tonight is there to see all the next
+  // shift, and they take it the night after. Until engine 0.32.0 they
+  // worked last, and took in the same night what had just grown.
+  const workRng = { ...day.rng };
+  const worked = nightOfWorkers({ ...day, inventory: fed }, workRng);
+  // The rest of the night happens to the world the workers left.
+  const state: FrontierState = { ...worked.state, rng: workRng };
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   // The animals step, and a new one may walk in at the edge.
@@ -306,23 +354,8 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
   }
   // Apples come back on trees whose wait is over, and felled trees on their stumps.
   const grown = regrow({ ...state, animals }, rng);
-  // Upkeep, item by item; what cannot be paid costs taps of the next shift.
+  // (Upkeep was paid above, before the workers worked.)
   const inventory = new Map(state.inventory);
-  const paid: ItemStack[] = [];
-  const unpaid: ItemStack[] = [];
-  for (const due of upkeepDue(state.shift, state.camps.length, minersHeld(state.inventory))) {
-    // What can pay it: wood pays wood; food is paid by the first of FRONTIER_FOODS held.
-    const candidates = due.item === 'food' ? FRONTIER_FOODS : [due];
-    const pay = candidates.find((c) => (inventory.get(c.item) ?? 0) >= c.count);
-    if (pay === undefined) {
-      unpaid.push(due);
-      continue;
-    }
-    const left = (inventory.get(pay.item) ?? 0) - pay.count;
-    if (left > 0) inventory.set(pay.item, left);
-    else inventory.delete(pay.item);
-    paid.push({ item: pay.item, count: pay.count });
-  }
   // Breeding, after upkeep: the crew eats first (pens.ts).
   const bred = breedPens(state.camps, inventory);
   const tapsLost = unpaid.length * FRONTIER_SHIFT.tapsLostPerUnpaid;
@@ -388,10 +421,9 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
   const mushroomed = nightOfMushrooms(beforeMushrooms, rain.rained, rng);
   // Crops grow a shift nearer ripe (crops.ts).
   const grownCrops = growCrops(mushroomed.state);
-  // The work camps' workers work (workers.ts), after the crops ripen.
-  const worked = nightOfWorkers(grownCrops.state, rng);
+  // (The work camps' workers worked first, above: what ripened tonight waits for tomorrow night.)
   // The smelters smelt what is loaded in them (smelting.ts).
-  const smelting = nightOfSmelters(worked.state);
+  const smelting = nightOfSmelters(grownCrops.state);
   const next: FrontierState = { ...smelting.state, rng };
   // A market day's market opens now, after the night, before the day (market.ts).
   next.marketOpen = isMarketDay(next);
@@ -419,6 +451,7 @@ export function endFrontierShift(state: FrontierState): FrontierOutcome {
       workerCrops: worked.crops,
       workerGathered: worked.gathered,
       workCampsIdle: worked.idle,
+      workCampsUnfed: worked.unfed,
       smelted: smelting.smelted,
       drained: pumping.drained,
       pumpsBack: pumping.pumpsBack,
@@ -599,10 +632,12 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
     outcome = { ...alone, state: dragons.state, attacks: dragons.attacks };
   }
   // The accomplishments the action earned (feats.ts).
-  const at = action.kind === 'tap' || action.kind === 'digArea' ? action : null;
+  const at =
+    action.kind === 'tap' || action.kind === 'digArea' || action.kind === 'blast' ? action : null;
   const dug: { x: number; y: number }[] = [];
   if (at !== null) {
-    const reach = action.kind === 'digArea' ? 1 : 0;
+    const reach =
+      action.kind === 'digArea' ? 1 : action.kind === 'blast' ? FRONTIER_BLAST.radius : 0;
     for (let dy = -reach; dy <= reach; dy += 1) {
       for (let dx = -reach; dx <= reach; dx += 1) dug.push({ x: at.x + dx, y: at.y + dy });
     }
@@ -691,6 +726,25 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     const why = makeRefusal(state, action.recipe);
     return why === null ? spent(makeRecipe(state, action.recipe)) : refused(state, why);
   }
+  if (action.kind === 'removeBuilding') {
+    const why = removeBuildingRefusal(state, action.x, action.y);
+    return why === null ? spent(removeBuilding(state, action.x, action.y)) : refused(state, why);
+  }
+  if (action.kind === 'upgradeDeep') {
+    const why = deepUpgradeRefusal(state, action.id);
+    return why === null ? spent(upgradeDeep(state, action.id)) : refused(state, why);
+  }
+  if (action.kind === 'sinkCamp') {
+    // Its own taps: a tap a square, or the miners' cap if less (shaft.ts).
+    const why = sinkRefusal(state, action.id);
+    return why === null
+      ? { state: sinkCamp(state, action.id), done: true, refusal: null, tap: null, report: null }
+      : refused(state, why);
+  }
+  if (action.kind === 'buildTower') {
+    const why = towerRefusal(state, action.id);
+    return why === null ? spent(buildTower(state, action.id)) : refused(state, why);
+  }
   if (action.kind === 'hangLantern') {
     const why = lanternRefusal(state, action.id);
     return why === null ? spent(hangLantern(state, action.id)) : refused(state, why);
@@ -724,8 +778,13 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
           refusal: null,
           tap: null,
           report: null,
+          pickedApple: digAreaPlan(state, action.x, action.y).pickedApple,
         }
       : refused(state, why);
+  }
+  if (action.kind === 'blast') {
+    const why = blastRefusal(state, action.x, action.y);
+    return why === null ? spent(blast(state, action.x, action.y)) : refused(state, why);
   }
   if (action.kind === 'fillSquare') {
     const why = fillSquareRefusal(state, action.x, action.y);

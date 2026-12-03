@@ -62,6 +62,14 @@ import {
   loadPlan as engineLoadPlan,
   smelterUpgradeRefusal as engineSmelterUpgradeRefusal,
   lanternRefusal as engineLanternRefusal,
+  blastRefusal as engineBlastRefusal,
+  removeBuildingRefusal as engineRemoveBuildingRefusal,
+  deepUpgradeRefusal as engineDeepUpgradeRefusal,
+  sinkRefusal as engineSinkRefusal,
+  sinkPlan as engineSinkPlan,
+  blastPlan as engineBlastPlan,
+  prospects as engineProspects,
+  towerRefusal as engineTowerRefusal,
   newlyCovered as engineNewlyCovered,
   placeRefusal as enginePlaceRefusal,
   seenWith,
@@ -69,6 +77,8 @@ import {
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
 } from '../../engine';
+import type { DigHazards } from '../../engine/frontier/dig';
+import type { Prospect } from '../../engine/frontier/prospect';
 import type {
   CampGround,
   FrontierAction,
@@ -382,6 +392,8 @@ export function campWorldFromLab(
       level: 1,
       smelter: false,
       lantern: false,
+      tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,
@@ -525,6 +537,8 @@ export interface CampTap {
   pump: 'set' | 'taken' | null;
   /** For 'mined': the squares its water flooded (hazards PR 2), nearest first. */
   flooded: { x: number; y: number }[];
+  /** True if this careful tap opened a water pocket that seeped away (the engine's tap.ts). */
+  seeped: boolean;
   /** For 'mined': what gas it let out did (hazards PR 3): 'exploded', 'vented' or `null`. */
   gas: 'exploded' | 'vented' | null;
   /** For 'mined': the squares a blast dug, and the squares it set on fire. */
@@ -550,6 +564,7 @@ export function campTap(world: CampWorld, x: number, y: number): CampTap {
     harvest: null,
     pump: null,
     flooded: [],
+    seeped: false,
     gas: null,
     blown: [],
     fires: [],
@@ -597,6 +612,7 @@ export function campTap(world: CampWorld, x: number, y: number): CampTap {
     world: after,
     tap: { world: after.lab, result },
     flooded: tap.flooded,
+    seeped: tap.seeped,
     gas: tap.gas,
     blown: tap.blown,
     fires: tap.fires,
@@ -699,6 +715,16 @@ export function makeCampRecipe(world: CampWorld, recipe: string): CampWorld {
 /** Why a lantern cannot be hung at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
 export function lanternRefusal(world: CampWorld, id: number): string | null {
   return turnRefusal(world) ?? engineLanternRefusal(toFrontier(world), id);
+}
+
+/** Why a watch tower cannot be built at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function towerRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineTowerRefusal(toFrontier(world), id);
+}
+
+/** Build a watch tower at camp `id`, for its cost and 1 tap; the very same world if it cannot. */
+export function buildCampTower(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'buildTower', id }).world;
 }
 
 /** Hang a lantern from the store at camp `id`, for 1 tap; the very same world if it cannot. */
@@ -851,9 +877,23 @@ export function digAreaPreview(
   world: CampWorld,
   x: number,
   y: number,
-): { dug: { x: number; y: number }[]; cost: number } {
+): {
+  dug: { x: number; y: number }[];
+  taken: { x: number; y: number }[];
+  pickedApple: boolean;
+  cost: number;
+  hazards: DigHazards;
+} {
   const plan = engineDigAreaPlan(toFrontier(world), x, y);
-  return { dug: plan.dug, cost: plan.cost };
+  // `hazards`: the water and gas the dig would set off. Shown only after the
+  // dig (it says what happened), never before it: it would give the pockets away.
+  return {
+    dug: plan.dug,
+    taken: plan.taken,
+    pickedApple: plan.pickedApple,
+    cost: plan.cost,
+    hazards: plan.hazards,
+  };
 }
 
 /** Dig the 3 x 3 round (x, y), for its taps; the very same world if it cannot. */
@@ -893,6 +933,68 @@ export function fillSquareRefusal(world: CampWorld, x: number, y: number): strin
 /** Fill (x, y) with one block of dirt, for 1 tap; the very same world if it cannot. */
 export function fillCampSquare(world: CampWorld, x: number, y: number): CampWorld {
   return act(world, { kind: 'fillSquare', x, y }).world;
+}
+
+/** Why the building on (x, y) cannot be removed now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function removeBuildingRefusal(world: CampWorld, x: number, y: number): string | null {
+  return turnRefusal(world) ?? engineRemoveBuildingRefusal(toFrontier(world), x, y);
+}
+
+/** Remove the building on (x, y), for 1 tap and half of what was spent on it; the very same world if it cannot. */
+export function removeCampBuilding(world: CampWorld, x: number, y: number): CampWorld {
+  return act(world, { kind: 'removeBuilding', x, y }).world;
+}
+
+/** Why deep camp `id` cannot go to its second level now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function deepUpgradeRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineDeepUpgradeRefusal(toFrontier(world), id);
+}
+
+/** Upgrade deep camp `id` to its second level, for its cost and 1 tap; the very same world if it cannot. */
+export function upgradeCampDeep(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'upgradeDeep', id }).world;
+}
+
+/** Why deep camp `id`'s own ground cannot be dug down now ('over', or the engine's reason), or `null` if it can. */
+export function sinkRefusal(world: CampWorld, id: number): string | null {
+  if (world.turn.status !== 'active') return 'over';
+  return engineSinkRefusal(toFrontier(world), id);
+}
+
+/** The taps digging deep camp `id`'s ground down would cost, or `null` if it cannot be dug now. */
+export function sinkCost(world: CampWorld, id: number): number | null {
+  const plan = engineSinkPlan(toFrontier(world), id);
+  return 'refusal' in plan ? null : plan.cost;
+}
+
+/** Dig deep camp `id`'s own ground down a level, for its taps; the very same world if it cannot. */
+export function sinkCampGround(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'sinkCamp', id }).world;
+}
+
+/** Why a blasting charge cannot be set off on (x, y) now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function blastRefusal(world: CampWorld, x: number, y: number): string | null {
+  return turnRefusal(world) ?? engineBlastRefusal(toFrontier(world), x, y);
+}
+
+/** What a charge on (x, y) would clear and set off, worked out on the world as it is. */
+export function blastPreview(
+  world: CampWorld,
+  x: number,
+  y: number,
+): { dug: { x: number; y: number }[]; hazards: DigHazards } {
+  const plan = engineBlastPlan(toFrontier(world), x, y);
+  return { dug: plan.dug, hazards: plan.hazards };
+}
+
+/** Set a charge off on (x, y), for 1 charge and 1 tap; the very same world if it cannot. */
+export function blastCampSquare(world: CampWorld, x: number, y: number): CampWorld {
+  return act(world, { kind: 'blast', x, y }).world;
+}
+
+/** What each prospector's hut points at now (the engine's prospect.ts). */
+export function campProspects(world: CampWorld): Prospect[] {
+  return engineProspects(toFrontier(world));
 }
 
 /** Why camp `id` cannot be demolished now, or `null` if it can. */
@@ -980,6 +1082,13 @@ export type CampStep =
   | { kind: 'make'; recipe: string }
   // Hang a lantern at a camp (PR 3).
   | { kind: 'hangLantern'; id: number }
+  // Build a watch tower over a camp's lantern (owner, after the 0.31.0 build).
+  | { kind: 'buildTower'; id: number }
+  // The deep camp's second level, and digging its own ground (owner, after the 0.31.0 build).
+  // Remove a building, for half its cost back (owner, after the 0.31.0 build).
+  | { kind: 'removeBuilding'; x: number; y: number }
+  | { kind: 'upgradeDeep'; id: number }
+  | { kind: 'sinkCamp'; id: number }
   // Sell or buy at the market (progression PR 1).
   | { kind: 'sell'; item: string; lots: number }
   | { kind: 'buy'; item: string; lots: number }
@@ -1002,6 +1111,8 @@ export type CampStep =
   | { kind: 'build'; building: string; x: number; y: number }
   // Fill a square with dirt (owner, after the 0.17.0 build).
   | { kind: 'fillSquare'; x: number; y: number }
+  // Set a blasting charge off (owner, at shift 79 of a run).
+  | { kind: 'blast'; x: number; y: number }
   // Dig a 3 x 3 with miners (owner, after the 0.20.0 build).
   | { kind: 'digArea'; x: number; y: number }
   // Hire a worker or a horse at a work camp (owner, after the 0.20.0 build).
@@ -1042,6 +1153,18 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   if (step.kind === 'hangLantern') {
     return hangCampLantern(world, step.id);
   }
+  if (step.kind === 'buildTower') {
+    return buildCampTower(world, step.id);
+  }
+  if (step.kind === 'removeBuilding') {
+    return removeCampBuilding(world, step.x, step.y);
+  }
+  if (step.kind === 'upgradeDeep') {
+    return upgradeCampDeep(world, step.id);
+  }
+  if (step.kind === 'sinkCamp') {
+    return sinkCampGround(world, step.id);
+  }
   if (step.kind === 'sell' || step.kind === 'buy') {
     return tradeCamp(world, step.kind, step.item, step.lots);
   }
@@ -1073,6 +1196,9 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'fillSquare') {
     return fillCampSquare(world, step.x, step.y);
+  }
+  if (step.kind === 'blast') {
+    return blastCampSquare(world, step.x, step.y);
   }
   if (step.kind === 'build') {
     return buildCampBuilding(world, step.building, step.x, step.y);

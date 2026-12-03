@@ -145,6 +145,9 @@ export function actionOf(step: FrontierStep): FrontierAction {
       verb === 'buildSmelter' ||
       verb === 'upgradeSmelter' ||
       verb === 'hangLantern' ||
+      verb === 'buildTower' ||
+      verb === 'upgradeDeep' ||
+      verb === 'sinkCamp' ||
       verb === 'buildPen' ||
       verb === 'penIn' ||
       verb === 'penOut' ||
@@ -165,6 +168,8 @@ export function actionOf(step: FrontierStep): FrontierAction {
       verb === 'place' ||
       verb === 'placeDeep' ||
       verb === 'fillSquare' ||
+      verb === 'removeBuilding' ||
+      verb === 'blast' ||
       verb === 'digArea') &&
     arg !== undefined
   ) {

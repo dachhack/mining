@@ -40,6 +40,8 @@ import {
   FRONTIER_FEATS,
   FRONTIER_HEIRLOOMS,
   FRONTIER_TREASURE,
+  FRONTIER_BLAST,
+  FRONTIER_WATCH_TOWER,
   FRONTIER_RAID,
   FRONTIER_STAGES,
   FRONTIER_RUN,
@@ -74,6 +76,10 @@ import {
   mostLots,
   ownsUseful,
   runPhase,
+  previewTap,
+  refundOf,
+  buildingWorth,
+  campRefund,
   saveFrontier,
 } from '../../engine';
 import type { BuildingKind, DragonAttack, FrontierBuilding, TradeSide } from '../../engine';
@@ -102,6 +108,19 @@ import {
   upgradeCampSmelter,
   hangCampLantern,
   lanternRefusal,
+  towerRefusal,
+  buildCampTower,
+  blastRefusal,
+  blastPreview,
+  removeBuildingRefusal,
+  removeCampBuilding,
+  deepUpgradeRefusal,
+  upgradeCampDeep,
+  sinkRefusal,
+  sinkCost,
+  sinkCampGround,
+  blastCampSquare,
+  campProspects,
   demolishCamp,
   demolishRefusal,
   footprintOf,
@@ -199,12 +218,17 @@ import {
   drawSawHouse,
   drawSugarShack,
   drawCiderHouse,
+  drawProspector,
   drawWorkCamp,
   mushroomLook,
 } from './buildingArt';
 import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
+import { unfedText } from './unfedText';
+import { runSummary, showRunEnd } from './runEnd';
+import type { RunEnd } from './runEnd';
+import { prospectText, prospectsText } from './prospectText';
 import { showStory } from './story';
 import {
   ROTATING_TIPS,
@@ -251,7 +275,7 @@ function plantHint(item: string): string {
 /** Why a sapling cannot be planted, for the hint (progression PR 3). */
 const PLANT_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   cost: 'You have none of those left.',
   notShown: 'Plant only inside a camp’s ring.',
   camp: 'Not on a camp’s ground.',
@@ -265,7 +289,7 @@ const FILL_HINT = 'Tap a dug square to fill it 1 level. Free.';
 /** Why a square cannot be filled, for the hint. */
 const FILL_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   notShown: 'Fill only inside a camp’s ring.',
   surface: 'Nothing to fill: that ground was never dug.',
   camp: 'Not on a camp’s ground.',
@@ -296,6 +320,13 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       short: 'Cider',
       icon: '🍎',
       does: 'Presses apples into cider.',
+    },
+    {
+      kind: 'prospector',
+      name: 'Prospector’s hut',
+      short: 'Prospect',
+      icon: '🧭',
+      does: 'Points at the nearest treasure, gem or rare ore out of sight. Tap it to ask.',
     },
     // Work camps, 2 x 2 (owner, after the 0.20.0 build).
     {
@@ -334,7 +365,7 @@ function buildingInfo(kind: BuildingKind): {
 /** Why a building cannot be built, for the hint. */
 const BUILD_REFUSALS: Record<string, string> = {
   noTaps: 'No taps left this shift: tap End shift to carry on.',
-  over: 'This run is over. Tap New world to start another.',
+  over: 'This run is over. Start another from the button at the top right.',
   cost: 'Not enough to build it.',
   notShown: 'Build only inside a camp’s ring.',
   camp: 'Not on a camp’s ground.',
@@ -364,7 +395,7 @@ const PLACE_DEEP_CHOSEN_HINT = 'Tap Place deep to build here, or tap another spo
 const NOT_LEVEL_TEXT = 'Ground not level: a camp needs a flat 3 × 3.';
 const DEMOLISH_FIRST = 'Build another camp that covers this one first.';
 const NO_TAPS_HINT = 'No taps left this shift: tap End shift to carry on.';
-const OVER_HINT = 'This run is over. Tap New world to start another.';
+const OVER_HINT = 'This run is over. Start another from the button at the top right.';
 const CLOSE_CONFIRM_MS = 3000;
 /** Where the tutorial's step is kept (tutorial.ts): {"step": 2, "dugArea": false}, or nothing before it starts. */
 const TUTORIAL_KEY = 'mining-game.tutorial';
@@ -508,9 +539,8 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.workerGathered > 0
       ? ` Gatherers 🛖 took ${report.workerGathered} apples, sap and mushrooms.`
       : '',
-    report.workCampsIdle > 0
-      ? ` ${report.workCampsIdle === 1 ? 'A work camp' : `${report.workCampsIdle} work camps`} went unfed and did no work.`
-      : '',
+    // Which camp, what it needs, and what was short (unfedText.ts).
+    unfedText(report.workCampsUnfed),
   ].join('');
   const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
@@ -579,7 +609,8 @@ type Mode =
   // Building saw houses: each tap on the map builds one (owner, after the 0.17.0 build).
   // Building (a saw house or a sugar shack), or filling squares with dirt
   // ('dirt'): each tap on the map builds or fills one (owner, after the 0.17.0 build).
-  | { kind: 'building'; what: BuildingKind | 'dirt' }
+  // ('blast': each tap sets a blasting charge off; owner, at shift 79 of a run.)
+  | { kind: 'building'; what: BuildingKind | 'dirt' | 'blast' }
   // A work camp's panel: its workers, reach and upkeep, and Hire (owner, after the 0.20.0 build).
   | { kind: 'workCamp'; x: number; y: number }
   // What can be placed (owner, UI rework: the Place button): camps, buildings, dirt, plants.
@@ -829,7 +860,31 @@ export function mountCampLab(
   helpButton.setAttribute('aria-label', 'Tips');
   helpButton.title = 'Tips';
   helpButton.hidden = true;
-  frame.append(hud, shiftButtons, mapButtons, overBanner, featToast, tutorialCard, helpButton);
+  // Above Undo: show every square that can be dug now (owner, after the
+  // 0.31.0 build: "Let's have a mode that highlights all dig able squares").
+  const showDigButton = button('lab2-show-dig', '⛏');
+  showDigButton.dataset['testid'] = 'lab2-show-dig';
+  showDigButton.setAttribute('aria-label', 'Show what can be dug');
+  showDigButton.setAttribute('aria-pressed', 'false');
+  showDigButton.title = 'Show what can be dug';
+  // Above it: print each square's depth on it (owner, after the 0.31.0
+  // build: "Need a mode that prints the level depth of each square").
+  const showDepthButton = button('lab2-show-dig lab2-show-depth', '#');
+  showDepthButton.dataset['testid'] = 'lab2-show-depth';
+  showDepthButton.setAttribute('aria-label', 'Show each square’s depth');
+  showDepthButton.setAttribute('aria-pressed', 'false');
+  showDepthButton.title = 'Show each square’s depth';
+  frame.append(
+    hud,
+    shiftButtons,
+    mapButtons,
+    overBanner,
+    featToast,
+    tutorialCard,
+    helpButton,
+    showDigButton,
+    showDepthButton,
+  );
 
   const hint = element('p', 'lab-hint', HINT);
   hint.dataset['testid'] = 'lab-hint';
@@ -905,7 +960,13 @@ export function mountCampLab(
    * digs."): the middle of the 3 x 3 under the finger, and the squares a dig
    * there would dig. `null` when no press is held.
    */
-  let held: { x: number; y: number; dug: { x: number; y: number }[] } | null = null;
+  let held: {
+    x: number;
+    y: number;
+    dug: { x: number; y: number }[];
+    /** The squares where the press would gather what is on the surface instead (after the 0.31.0 build). */
+    taken: { x: number; y: number }[];
+  } | null = null;
 
   // The ground (fog, blocks, plants, greyed squares, the lit edge) is drawn
   // into `ground`, an offscreen canvas, and each frame copies it; only what
@@ -1188,6 +1249,8 @@ export function mountCampLab(
       ratio,
       groundDraws,
       mode.kind === 'camp' ? mode.id : -1,
+      showDiggable,
+      showDepths,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1268,6 +1331,68 @@ export function mountCampLab(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(ground, shiftX, shiftY);
     ctx.restore();
+
+    // The squares that can be dug now, while that is shown: a gold edge and
+    // a light wash, under the animals and camps.
+    if (showDiggable) {
+      const can = diggableSquares();
+      const across = world.lab.state.size.x;
+      const edge = Math.max(1.5, c * 0.07);
+      ctx.save();
+      ctx.lineWidth = edge;
+      ctx.fillStyle = CAMP_MARKS.diggableWash;
+      ctx.strokeStyle = CAMP_MARKS.diggableEdge;
+      can.forEach((yes, i) => {
+        if (!yes) return;
+        const { px, py } = toPx(i % across, Math.floor(i / across));
+        ctx.fillRect(px, py, c, c);
+        ctx.strokeRect(px + edge / 2, py + edge / 2, c - edge, c - edge);
+      });
+      ctx.restore();
+    }
+
+    // Each lit square's depth, printed on it, while that is shown: how many
+    // levels it has been dug below the surface (0 is not printed).
+    if (showDepths) {
+      const across = world.lab.state.size.x;
+      ctx.save();
+      ctx.font = `700 ${Math.max(8, Math.round(c * 0.4))}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, c * 0.09);
+      ctx.strokeStyle = 'rgba(16, 12, 9, 0.85)';
+      ctx.fillStyle = '#ffffff';
+      world.lab.depths.depths.forEach((depth, i) => {
+        if (depth <= 0 || sights[i] !== 'shown') return;
+        const { px, py } = toPx(i % across, Math.floor(i / across));
+        ctx.strokeText(String(depth), px + c / 2, py + c / 2);
+        ctx.fillText(String(depth), px + c / 2, py + c / 2);
+      });
+      ctx.restore();
+    }
+    // What each prospector's hut points at: a gold ring on the square, with
+    // the depth it lies at (owner, at shift 79 of a run; asked, a prospector).
+    for (const p of prospectsNow()) {
+      const { px, py } = toPx(p.x, p.y);
+      const r = c * 0.36;
+      ctx.save();
+      ctx.strokeStyle = '#ffd666';
+      ctx.lineWidth = Math.max(2, c * 0.1);
+      ctx.setLineDash([c * 0.18, c * 0.12]);
+      ctx.beginPath();
+      ctx.arc(px + c / 2, py + c / 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = `700 ${Math.max(9, Math.round(c * 0.36))}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, c * 0.08);
+      ctx.strokeStyle = 'rgba(24, 19, 15, 0.9)';
+      ctx.strokeText(String(p.z), px + c / 2, py + c / 2);
+      ctx.fillStyle = '#ffd666';
+      ctx.fillText(String(p.z), px + c / 2, py + c / 2);
+      ctx.restore();
+    }
 
     drawAnimals(ctx, c);
     // Dragons (hazards PR 4), on lit squares only. In the morning one glides
@@ -1430,6 +1555,7 @@ export function mountCampLab(
         if (building?.kind === 'sawHouse') drawSawHouse(ctx, box);
         if (building?.kind === 'sugarShack') drawSugarShack(ctx, box);
         if (building?.kind === 'ciderHouse') drawCiderHouse(ctx, box);
+        if (building?.kind === 'prospector') drawProspector(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -1826,7 +1952,7 @@ export function mountCampLab(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // A deep camp's tag says D: it has no level to grow (progression PR 6).
-    ctx.fillText(camp.deep ? 'D' : String(camp.level), tx, ty + tagR * 0.06);
+    ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
     // A smelter: a small flame in a tag at the bottom left.
     if (camp.smelter) {
@@ -1856,6 +1982,19 @@ export function mountCampLab(
       ctx.fillStyle = '#c27443';
       ctx.fillRect(lx - tagR * 0.5, ly - tagR * 0.62, tagR, tagR * 0.24);
       ctx.fillRect(lx - tagR * 0.5, ly + tagR * 0.4, tagR, tagR * 0.22);
+      if (camp.tower) {
+        // A watch tower over it: a stone ring round the lantern's tag and a
+        // battlement on top, so it is told from a plain lantern.
+        ctx.strokeStyle = '#d7dbe0';
+        ctx.lineWidth = Math.max(1.5, tagR * 0.28);
+        ctx.beginPath();
+        ctx.arc(lx, ly, tagR * 1.12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#d7dbe0';
+        for (const k of [-0.6, 0, 0.6]) {
+          ctx.fillRect(lx + k * tagR - tagR * 0.18, ly - tagR * 1.5, tagR * 0.36, tagR * 0.4);
+        }
+      }
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
@@ -1891,12 +2030,18 @@ export function mountCampLab(
   /** A held long press: the squares it would dig washed orange, and the 3 x 3 outlined. */
   function drawDigPreview(
     ctx: CanvasRenderingContext2D,
-    at: { x: number; y: number; dug: { x: number; y: number }[] },
+    at: NonNullable<typeof held>,
     c: number,
   ): void {
     ctx.save();
     ctx.fillStyle = CAMP_MARKS.digWash;
     for (const sq of at.dug) {
+      const { px, py } = toPx(sq.x, sq.y);
+      ctx.fillRect(px, py, c, c);
+    }
+    // What it would gather from the surface: washed green.
+    ctx.fillStyle = CAMP_MARKS.gatherWash;
+    for (const sq of at.taken) {
       const { px, py } = toPx(sq.x, sq.y);
       ctx.fillRect(px, py, c, c);
     }
@@ -1912,7 +2057,7 @@ export function mountCampLab(
     );
     // The cost on the map, above the 3 x 3 (below it at the top edge), where
     // the finger does not cover it: "⚡4", red if the shift has too few taps.
-    if (at.dug.length > 0) {
+    if (at.dug.length + at.taken.length > 0) {
       const cost = digAreaPreview(world, at.x, at.y).cost;
       const label = `⚡${cost}`;
       ctx.setLineDash([]);
@@ -2020,6 +2165,8 @@ export function mountCampLab(
         level: 1,
         smelter: false,
         lantern: false,
+        tower: false,
+        shaft: false,
         pen: false,
         penned: 0,
         breedIn: 0,
@@ -2250,6 +2397,7 @@ export function mountCampLab(
       'sap',
       'syrup',
       'cider',
+      FRONTIER_BLAST.item,
       'lumber',
       'mushroom',
       FRONTIER_MINERS.item,
@@ -2660,7 +2808,7 @@ export function mountCampLab(
       }
       text.append(nameLine, costRow(recipe.cost, `lab2-recipe-${recipe.id}`));
       const does = recipe.deep
-        ? `A camp of its own at depth ${FRONTIER_DEEP_CAMP.minDepth}+: ring ${FRONTIER_DEEP_CAMP.radius}, mines as level ${FRONTIER_DEEP_CAMP.level}, never upgraded. The kit comes from the market after a tier-1 contract.`
+        ? `A camp of its own at depth ${FRONTIER_DEEP_CAMP.minDepth}+: ring ${FRONTIER_DEEP_CAMP.radius}, mines as level ${FRONTIER_DEEP_CAMP.level}. At level 2 its own ground can be dug. The kit comes from the market after a tier-1 contract.`
         : whatItDoes(makes);
       if (does !== null) {
         const line = element('span', 'lab2-recipe-does', does);
@@ -2797,7 +2945,7 @@ export function mountCampLab(
       'coal, raw ore, apples, lumber',
       'crops, animals, syrup, mushrooms',
       'ingots, bigger contracts',
-      'crystal, rare ore, silver, gold, gems',
+      'crystal, platinum, silver, gold, gems',
     ];
     const coming = FRONTIER_STAGES.find((st) => st.stage === stage + 1);
     const stageLine = element(
@@ -3103,6 +3251,10 @@ export function mountCampLab(
     if (makes?.item === 'syrup') {
       return 'Sells well at the market. Needs a sugar shack.';
     }
+    if (makes?.item === FRONTIER_BLAST.item) {
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      return `Clears a ${side} × ${side} for 1 tap: set it off with ⊕, 💣 Blast. Needs a smelter.`;
+    }
     if (makes?.item === 'cider') {
       return 'Sells for more than its apples, and cider contracts ask for it. Needs a cider house.';
     }
@@ -3205,7 +3357,7 @@ export function mountCampLab(
    * it does and costs, and ×. Each tap on bare, undug, lit ground builds the
    * one chosen, for 1 tap.
    */
-  function showBuildingTray(what: BuildingKind | 'dirt'): void {
+  function showBuildingTray(what: BuildingKind | 'dirt' | 'blast'): void {
     const head = element('div', 'lab2-panel-head');
     head.append(element('span', 'lab2-panel-title', '🔨 Build'));
     const body = element('p', 'lab2-panel-line');
@@ -3213,6 +3365,16 @@ export function mountCampLab(
     if (what === 'dirt') {
       // Filling with dirt costs nothing but the tap (owner: "No resource restrictions").
       body.textContent = FILL_HINT;
+    } else if (what === 'blast') {
+      // A blasting charge (owner, at shift 79 of a run: "a slog of mining stone").
+      const n = world.lab.counts.get(FRONTIER_BLAST.item) ?? 0;
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      body.textContent =
+        n > 0
+          ? `Tap a square: a charge clears the ${side} × ${side} round it for 1 tap. ${n} left.`
+          : `No charges: make one in the recipe book 📖 (it clears a ${side} × ${side} for 1 tap).`;
+      if (n === 0) body.classList.add('lab2-panel-warn');
+      body.dataset['charges'] = String(n);
     } else {
       const info = buildingInfo(what);
       const cost = BUILDING_COSTS[what];
@@ -3236,9 +3398,10 @@ export function mountCampLab(
     cancel.addEventListener('click', () => setMode({ kind: 'idle' }));
     head.append(cancel);
     // The choices, short so three fit a 320 px phone: the line above says what each does.
-    const choices: { kind: BuildingKind | 'dirt'; label: string; name: string }[] = [
+    const choices: { kind: BuildingKind | 'dirt' | 'blast'; label: string; name: string }[] = [
       ...BUILDINGS.map((b) => ({ kind: b.kind, label: `${b.icon} ${b.short}`, name: b.name })),
       { kind: 'dirt', label: '🟫 Dirt', name: 'Fill with dirt' },
+      { kind: 'blast', label: '💣 Blast', name: 'Set off a blasting charge' },
     ];
     // Six choices never fit a phone: the row scrolls sideways.
     const actions = element('div', 'lab2-actions lab2-actions-scroll');
@@ -3256,14 +3419,88 @@ export function mountCampLab(
     tray.replaceChildren(head, body, actions);
   }
 
+  /** "7 wood and 5 stone": what a demolish would give back, or 'nothing'. */
+  function refundText(back: ItemStack[]): string {
+    if (back.length === 0) return 'nothing';
+    const parts = back.map((s) => `${s.count} ${itemName(s.item).toLowerCase()}`);
+    const last = parts.pop() ?? '';
+    return parts.length > 0 ? `${parts.join(', ')} and ${last}` : last;
+  }
+
+  /**
+   * The Demolish button of a building's panel (owner, after the 0.31.0 build:
+   * "Need to make sure you can demolish all buildings and get some resources
+   * back"): 1 tap, and half of what was spent on it comes back.
+   */
+  function removeButton(b: FrontierBuilding): HTMLButtonElement {
+    const remove = button('lab2-pack', 'Demolish');
+    remove.dataset['testid'] = 'lab2-remove-building';
+    const back = refundOf(buildingWorth(b));
+    remove.title = `Gives back ${refundText(back)}`;
+    const why = removeBuildingRefusal(world, b.x, b.y);
+    if (why !== null) remove.classList.add('lab2-pack-short');
+    remove.addEventListener('click', () => {
+      if (why !== null) {
+        setHint(
+          why === 'lumberCamp'
+            ? 'A lumberjack camp leans on this saw house: demolish that camp first.'
+            : why === 'noTaps'
+              ? NO_TAPS_HINT
+              : OVER_HINT,
+          true,
+        );
+        return;
+      }
+      const name = buildingInfo(b.kind).name;
+      remember({ kind: 'removeBuilding', x: b.x, y: b.y });
+      mode = { kind: 'idle' };
+      setWorld(removeCampBuilding(world, b.x, b.y));
+      setHint(`${name} demolished: you got back ${refundText(back)}.`, false);
+    });
+    return remove;
+  }
+
+  /** The panel of a one-square building: what it does, what demolishing gives back, and Demolish. */
+  function showBuildingPanel(b: FrontierBuilding): void {
+    const info = buildingInfo(b.kind);
+    const head = element('div', 'lab2-panel-head');
+    head.append(element('span', 'lab2-panel-title', `${info.icon} ${info.name}`));
+    head.append(removeButton(b));
+    const cancel = button('lab2-close', '×');
+    cancel.setAttribute('aria-label', 'Close');
+    cancel.dataset['testid'] = 'lab2-building-close';
+    cancel.addEventListener('click', () => setMode({ kind: 'idle' }));
+    head.append(cancel);
+    const body = element('p', 'lab2-panel-line lab2-place-line', info.does);
+    body.dataset['testid'] = 'lab2-building-line';
+    if (b.kind === 'prospector') {
+      const found = campProspects(world).find((p) => p.hut.x === b.x && p.hut.y === b.y);
+      body.textContent =
+        found === undefined
+          ? 'The prospector 🧭 finds nothing more out of sight.'
+          : prospectText(found);
+    }
+    const back = element(
+      'p',
+      'lab2-panel-line',
+      `Demolish gives back ${refundText(refundOf(buildingWorth(b)))}.`,
+    );
+    back.dataset['testid'] = 'lab2-building-refund';
+    tray.replaceChildren(head, body, back);
+  }
+
   /**
    * A work camp's panel (owner, after the 0.20.0 build): who works there, how
    * far they reach, what they eat, and Hire. Hiring costs coins and 1 tap.
    */
   function showWorkCampTray(x: number, y: number): void {
     const camp = buildingOn(x, y);
-    if (camp === null || !isWorkCamp(camp.kind)) {
+    if (camp === null) {
       setMode({ kind: 'idle' });
+      return;
+    }
+    if (!isWorkCamp(camp.kind)) {
+      showBuildingPanel(camp);
       return;
     }
     const def = FRONTIER_WORK_CAMPS[camp.kind];
@@ -3272,6 +3509,7 @@ export function mountCampLab(
       camp.kind === 'lumberCamp' ? 'lumberjack' : camp.kind === 'farmCamp' ? 'farmer' : 'gatherer';
     const head = element('div', 'lab2-panel-head');
     head.append(element('span', 'lab2-panel-title', `${info.icon} ${info.name}`));
+    head.append(removeButton(camp));
     const cancel = button('lab2-close', '×');
     cancel.setAttribute('aria-label', 'Close');
     cancel.dataset['testid'] = 'lab2-work-close';
@@ -3361,6 +3599,15 @@ export function mountCampLab(
     dirt.setAttribute('aria-label', 'Fill with dirt');
     dirt.addEventListener('click', () => setMode({ kind: 'building', what: 'dirt' }));
     actions.append(dirt);
+    // Blasting charges, once one is held (owner, at shift 79 of a run).
+    if (held(FRONTIER_BLAST.item) > 0) {
+      const charge = button('lab2-button', '💣 Blast');
+      charge.dataset['testid'] = 'lab2-place-blast';
+      charge.setAttribute('aria-label', 'Set off a blasting charge');
+      charge.addEventListener('click', () => setMode({ kind: 'building', what: 'blast' }));
+      // Early in the row: late in a run it is what the tool is opened for.
+      camp.after(charge);
+    }
     tray.replaceChildren(head, body, actions);
   }
 
@@ -3375,6 +3622,45 @@ export function mountCampLab(
     remember({ kind: 'fillSquare', x, y });
     setWorld(fillCampSquare(world, x, y));
     setHint('Filled with dirt: 1 level higher.', false);
+  }
+
+  /** A tap on the map with the blasting tool: set a charge off there, or say why not. */
+  function tapWhileBlasting(x: number, y: number): void {
+    canvas.dataset['lastTap'] = `blast ${x},${y}`;
+    const why = blastRefusal(world, x, y);
+    if (why !== null) {
+      const side = FRONTIER_BLAST.radius * 2 + 1;
+      setHint(
+        why === 'noCharge'
+          ? 'No charges left: make one in the recipe book 📖.'
+          : why === 'nothing'
+            ? `Nothing in that ${side} × ${side} can be dug now.`
+            : why === 'noTaps'
+              ? NO_TAPS_HINT
+              : OVER_HINT,
+        true,
+      );
+      return;
+    }
+    const before = world.lab.mined;
+    const met = blastPreview(world, x, y).hazards;
+    remember({ kind: 'blast', x, y });
+    setWorld(blastCampSquare(world, x, y));
+    const dug = world.lab.mined - before;
+    const news: string[] = [];
+    if (met.exploded > 0) news.push('It set off a gas pocket too 💥.');
+    if (met.flooded.length > 0) {
+      const n = met.flooded.length;
+      news.push(`Water 💧: ${n} ${n === 1 ? 'square is' : 'squares are'} flooded.`);
+    }
+    const left = world.lab.counts.get(FRONTIER_BLAST.item) ?? 0;
+    setHint(
+      `💣 The charge cleared ${many(dug, 'square')} for 1 tap. ${left} left.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
+      news.length > 0,
+    );
+    addEffect({ kind: 'mined', x, y, label: `💣 ${dug}`, higher: [], fromRadius: 0, toRadius: 0 });
+    // Out of charges: back to the map.
+    if (left === 0) setMode({ kind: 'idle' });
   }
 
   /** A tap on the map while building: build the chosen one there, or say why not. */
@@ -3490,7 +3776,9 @@ export function mountCampLab(
     const title = element(
       'span',
       'lab2-panel-title',
-      camp.deep ? `⛏ Deep camp ${camp.id}` : `⛺ Camp ${camp.id} · Level ${camp.level}`,
+      camp.deep
+        ? `⛏ Deep camp ${camp.id}${camp.shaft ? ' · Level 2' : ''}`
+        : `⛺ Camp ${camp.id} · Level ${camp.level}`,
     );
     title.dataset['testid'] = 'lab2-camp-title';
     head.append(title);
@@ -3501,6 +3789,8 @@ export function mountCampLab(
     if (demolishRefusal(world, camp.id) !== null) {
       demolish.classList.add('lab2-pack-short');
     }
+    // Half of what was spent on it comes back (owner, after the 0.31.0 build).
+    demolish.title = `Gives back ${refundText(campRefund(camp))}`;
     demolish.addEventListener('click', () => confirmDemolish(camp.id));
     head.append(demolish);
     const close = button('lab2-close', '×');
@@ -3527,8 +3817,39 @@ export function mountCampLab(
     next.dataset['testid'] = 'lab2-camp-next';
     const actions = element('div', 'lab2-actions');
     const cost = camp.deep ? null : upgradeCostFrom(camp.level);
-    if (camp.deep) {
-      next.textContent = 'A deep camp is never upgraded.';
+    if (camp.deep && camp.shaft) {
+      // Level 2 (owner, after the 0.31.0 build: "a second level deep camp
+      // that you can mine in"): its own ground is dug from here, all nine
+      // squares at once, and the camp goes down with it.
+      const why = sinkRefusal(world, camp.id);
+      const taps = sinkCost(world, camp.id);
+      next.textContent =
+        why === null
+          ? `Dig the camp's own ground down a level: 9 squares for ${taps ?? 9} ${taps === 1 ? 'tap' : 'taps'}.`
+          : why === 'steep'
+            ? 'Dig the ground round the camp first: it can go only 1 level below it.'
+            : why === 'tooHard'
+              ? 'The rock under the camp is too hard for it: a drill is needed.'
+              : why === 'noTaps'
+                ? 'Too few taps left this shift to dig its ground.'
+                : why === 'bottom'
+                  ? 'The camp stands on the bottom of the world.'
+                  : 'Its ground cannot be dug now.';
+      if (why !== null) next.classList.add('lab2-panel-warn');
+      const sink = button('lab2-button lab2-button-main', '⛏ Dig down');
+      sink.dataset['testid'] = 'lab2-sink-camp';
+      sink.disabled = why !== null;
+      sink.addEventListener('click', () => confirmSink(camp.id));
+      actions.append(sink);
+    } else if (camp.deep) {
+      const l2 = FRONTIER_DEEP_CAMP.level2;
+      next.textContent = `Level 2: ring ${l2.radius}, and its own ground can be dug.`;
+      actions.append(costRow(l2.cost));
+      const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
+      upgrade.dataset['testid'] = 'lab2-upgrade-deep';
+      upgrade.disabled = deepUpgradeRefusal(world, camp.id) !== null;
+      upgrade.addEventListener('click', () => confirmDeepUpgrade(camp.id));
+      actions.append(upgrade);
     } else if (cost === null) {
       next.textContent = `Top level: the widest ring, and every block the lab has.`;
     } else {
@@ -3689,7 +4010,16 @@ export function mountCampLab(
     }
 
     // The lantern (PR 3): hung here from the store, or here already.
-    if (camp.lantern) {
+    if (camp.tower) {
+      // The watch tower (owner, after the 0.31.0 build): the lantern's second level.
+      const has = element(
+        'p',
+        'lab2-panel-line',
+        `🗼 Watch tower here · ring +${FRONTIER_WATCH_TOWER.ringBonus}`,
+      );
+      has.dataset['testid'] = 'lab2-camp-tower';
+      tray.append(has);
+    } else if (camp.lantern) {
       const has = element(
         'p',
         'lab2-panel-line',
@@ -3697,6 +4027,22 @@ export function mountCampLab(
       );
       has.dataset['testid'] = 'lab2-camp-lantern';
       tray.append(has);
+      // Its second level: a watch tower, from a level-3 camp, for a lot.
+      const row = element('div', 'lab2-actions');
+      row.append(costRow(FRONTIER_WATCH_TOWER.cost, 'lab2-tower-cost'));
+      const build = button('lab2-button', '🗼 Watch tower');
+      build.dataset['testid'] = 'lab2-build-tower';
+      const why = towerRefusal(world, camp.id);
+      build.disabled = why !== null;
+      build.title =
+        why === 'campLevel'
+          ? `Needs a camp of level ${FRONTIER_WATCH_TOWER.minLevel}`
+          : `The ring is ${FRONTIER_WATCH_TOWER.ringBonus} wider than the camp's own, in place of the lantern's ${FRONTIER_LANTERN.ringBonus}`;
+      if (why === 'campLevel')
+        build.textContent = `🗼 Tower · level ${FRONTIER_WATCH_TOWER.minLevel}`;
+      build.addEventListener('click', () => confirmTower(camp.id));
+      row.append(build);
+      tray.append(row);
     } else if ((world.lab.counts.get(FRONTIER_LANTERN.item) ?? 0) > 0) {
       const row = element('div', 'lab2-actions');
       row.append(
@@ -3755,6 +4101,142 @@ export function mountCampLab(
     showTray();
     draw();
     showTutorial();
+    showDiggableData();
+    saveSoon();
+  }
+
+  // ----- What the prospectors point at -----
+
+  let prospectsFor: CampWorld | null = null;
+  let prospectsKept: ReturnType<typeof campProspects> = [];
+  /** What each prospector's hut points at, worked out once for each world (it reads the whole cube). */
+  function prospectsNow(): ReturnType<typeof campProspects> {
+    if (prospectsFor !== world) {
+      prospectsFor = world;
+      prospectsKept = world.buildings.some((b) => b.kind === 'prospector')
+        ? campProspects(world)
+        : [];
+      canvas.dataset['prospects'] = prospectsKept
+        .map((p) => `${p.block}@${p.x},${p.y},${p.z}`)
+        .join(' ');
+    }
+    return prospectsKept;
+  }
+
+  // ----- Showing what can be dug -----
+
+  /** True while every diggable square is highlighted (the ⛏ button above Undo). */
+  let showDiggable = false;
+  /** Which squares a tap would mine now, for the world and sights they were worked out for. */
+  let diggable: boolean[] = [];
+  let diggableFor: { world: CampWorld; sights: Sight[] } | null = null;
+
+  /**
+   * For each square, whether a tap on it would mine its top block now: lit,
+   * within what a camp or a tool can mine, and not too steep. A square with
+   * something on it (a plant, an animal, a fire, water) is not one: a tap
+   * there does that first. Worked out once for each world.
+   */
+  function diggableSquares(): boolean[] {
+    if (diggableFor !== null && diggableFor.world === world && diggableFor.sights === sights) {
+      return diggable;
+    }
+    const state = toFrontier(world);
+    const across = state.cube.size.x;
+    diggable = sights.map(
+      (sight, i) =>
+        sight === 'shown' && previewTap(state, i % across, Math.floor(i / across)).kind === 'mined',
+    );
+    diggableFor = { world, sights };
+    return diggable;
+  }
+
+  /** For the tests: how many squares are highlighted, or '' while the mode is off. */
+  function showDiggableData(): void {
+    canvas.dataset['diggable'] = showDiggable
+      ? String(diggableSquares().filter((yes) => yes).length)
+      : '';
+  }
+
+  showDiggableData();
+
+  /** True while each lit square's depth is printed on it (the # button above ⛏). */
+  let showDepths = false;
+  showDepthButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showDepths = !showDepths;
+    showDepthButton.setAttribute('aria-pressed', String(showDepths));
+    showDepthButton.classList.toggle('lab2-show-dig-on', showDepths);
+    canvas.dataset['depthsShown'] = String(showDepths);
+    const deepest = Math.max(0, ...world.lab.depths.depths);
+    setHint(
+      showDepths
+        ? `Each dug square shows how many levels down it is. The deepest is ${deepest}.`
+        : HINT,
+      false,
+    );
+    draw();
+  });
+
+  showDigButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showDiggable = !showDiggable;
+    showDigButton.setAttribute('aria-pressed', String(showDiggable));
+    showDigButton.classList.toggle('lab2-show-dig-on', showDiggable);
+    showDiggableData();
+    if (showDiggable) {
+      const n = diggableSquares().filter((yes) => yes).length;
+      setHint(
+        n === 0
+          ? 'Nothing can be dug now: upgrade a camp or dig wider.'
+          : `${n} gold ${n === 1 ? 'square' : 'squares'} can be dug now.`,
+        false,
+      );
+    } else {
+      setHint(HINT, false);
+    }
+    draw();
+  });
+
+  // ----- Saving during a shift -----
+  //
+  // The run was saved only at End shift (question 152). What was done in a
+  // shift was lost if the app closed before it: killed in the background, or
+  // updated. It opened again at the start of that shift, and said nothing
+  // (owner, after the 0.31.0 build: "The defense math isn't correct. This
+  // camp was a fortress": the levels built that shift were gone). Now the
+  // run is also saved a moment after each action, and at once when the app
+  // is hidden or left. (Writing the whole world on every tap would slow the
+  // taps: see decision notes 0078 and 0079.)
+
+  /** How long after the last action the run is saved, in ms. */
+  const SAVE_IDLE_MS = 1500;
+  let saveTimer: number | undefined;
+  let unsaved = false;
+
+  /** Save the run now, if anything was done since it was last saved. */
+  function saveNow(): void {
+    window.clearTimeout(saveTimer);
+    if (!unsaved || !asGame) return;
+    unsaved = false;
+    saveRun(world);
+  }
+
+  /** Something was done: save the run once the player pauses. */
+  function saveSoon(): void {
+    if (!asGame) return;
+    unsaved = true;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveNow, SAVE_IDLE_MS);
+  }
+
+  if (asGame) {
+    // Hidden (another app, the home screen, the screen off) is the last
+    // moment a phone is sure to give; `pagehide` covers a reload or leaving.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    });
+    window.addEventListener('pagehide', saveNow);
   }
 
   // ----- The tutorial and its tips (tutorial.ts; owner, after the 0.26.0 build) -----
@@ -3849,6 +4331,9 @@ export function mountCampLab(
     const open = (isOpen: boolean): void => {
       tutorialCard.hidden = !isOpen;
       helpButton.hidden = isOpen;
+      // The card covers the ⛏ button's place: it comes back with the ?.
+      showDigButton.hidden = isOpen;
+      showDepthButton.hidden = isOpen;
     };
     tutorialMin.hidden = false;
     // A tip first: one sentence, once ever, until "Got it".
@@ -4046,6 +4531,47 @@ export function mountCampLab(
     });
   }
 
+  /** Upgrade deep camp `id` to its second level (owner, after the 0.31.0 build). */
+  function confirmDeepUpgrade(id: number): void {
+    const next = upgradeCampDeep(world, id);
+    if (next === world) return; // the button is off whenever this would happen
+    remember({ kind: 'upgradeDeep', id });
+    setWorld(next);
+    setHint(
+      `Deep camp ${id} is level 2: ring ${FRONTIER_DEEP_CAMP.level2.radius}, and ⛏ Dig down digs its own ground.`,
+      false,
+    );
+  }
+
+  /** Dig deep camp `id`'s own ground down a level. */
+  function confirmSink(id: number): void {
+    const taps = world.turn.tapsLeft;
+    const next = sinkCampGround(world, id);
+    if (next === world) return;
+    remember({ kind: 'sinkCamp', id });
+    setWorld(next);
+    const spent = taps - world.turn.tapsLeft;
+    setHint(
+      `The camp's ground is dug: it stands a level deeper, for ${spent} ${spent === 1 ? 'tap' : 'taps'}.`,
+      false,
+    );
+  }
+
+  /** Build a watch tower over camp `id`'s lantern (owner, after the 0.31.0 build). */
+  function confirmTower(id: number): void {
+    const before = world.camps.find((c) => c.id === id);
+    const next = buildCampTower(world, id);
+    if (before === undefined || next === world) {
+      return; // the button is off whenever this would happen
+    }
+    remember({ kind: 'buildTower', id });
+    setWorld(next);
+    setHint(
+      `A watch tower 🗼 at camp ${id}: its ring is ${FRONTIER_WATCH_TOWER.ringBonus - FRONTIER_LANTERN.ringBonus} wider again.`,
+      false,
+    );
+  }
+
   function confirmSmelter(id: number): void {
     const next = buildCampSmelter(world, id);
     if (next === world) {
@@ -4109,10 +4635,15 @@ export function mountCampLab(
       setHint(why === 'noTaps' ? NO_TAPS_HINT : why === 'over' ? OVER_HINT : DEMOLISH_FIRST, true);
       return;
     }
+    const gone = world.camps.find((c) => c.id === id);
+    const back = gone === undefined ? [] : campRefund(gone);
     remember({ kind: 'demolish', id });
     mode = { kind: 'idle' };
     setWorld(next);
-    setHint('Camp demolished: its ground can be mined now.', false);
+    setHint(
+      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.`,
+      false,
+    );
   }
 
   // ----- Shifts (plan A4) -----
@@ -4120,9 +4651,10 @@ export function mountCampLab(
   /** The HUD, the shift buttons and the end-of-run banner, from the world's turn. */
   function showHud(): void {
     const turn = world.turn;
-    hudShift.textContent = `Shift ${turn.shift}`;
+    // A run that is over has no next shift to count (it said "Shift 101 ⚡ 165").
+    hudShift.textContent = turn.status === 'active' ? `Shift ${turn.shift}` : 'Run over';
     // Taps left only: with 100 a shift, "100/100" crowds the map's buttons on a 320 px phone.
-    hudTaps.textContent = `⚡ ${turn.tapsLeft}`;
+    hudTaps.textContent = turn.status === 'active' ? `⚡ ${turn.tapsLeft}` : '';
     hudTaps.setAttribute(
       'aria-label',
       `${turn.tapsLeft} of ${tapsPerShift(world.lab.counts)} taps left`,
@@ -4150,8 +4682,8 @@ export function mountCampLab(
     const standing = `✨ ${glory} glory: the family is ${standingOf(glory).toLowerCase()}.`;
     overBanner.textContent =
       turn.status === 'finished'
-        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap New world to start again.`
-        : `Mine closed after ${turn.shift} shifts. ${standing} Tap New world to start again.`;
+        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap ${asGame ? 'here for the summary, or New run' : 'New world'} to start again.`
+        : `Mine closed after ${turn.shift} shifts. ${standing} Tap ${asGame ? 'here for the summary, or New run' : 'New world'} to start again.`;
   }
 
   /**
@@ -4177,7 +4709,9 @@ export function mountCampLab(
     if (asGame) {
       saveRun(result.world); // saved every shift (question 152)
     }
-    const text = shiftText(result.report, result.world.turn);
+    // The prospectors' word comes with the night's news (prospectText.ts).
+    const text =
+      shiftText(result.report, result.world.turn) + prospectsText(campProspects(result.world));
     setHint(text, result.report.unpaid.length > 0);
     if (result.report.raid !== null) {
       raidedLastNight = true;
@@ -4202,6 +4736,8 @@ export function mountCampLab(
         cues.start();
         // A market day: the market opens now, after the night, before the day.
         openMarket();
+        // The last night: the run's end, on the whole screen (runEnd.ts).
+        showEnd();
       },
     });
   }
@@ -4237,6 +4773,7 @@ export function mountCampLab(
     if (step.kind === 'sell' || step.kind === 'buy') return `the ${step.kind} of ${step.item}`;
     if (step.kind === 'plant') return `planting at ${step.x}, ${step.y}`;
     if (step.kind === 'fillSquare') return `filling ${step.x}, ${step.y}`;
+    if (step.kind === 'blast') return `the blast at ${step.x}, ${step.y}`;
     if (step.kind === 'hire') return `hiring at ${step.x}, ${step.y}`;
     if (step.kind === 'digArea') return `the miners' dig at ${step.x}, ${step.y}`;
     if (step.kind === 'build') {
@@ -4246,6 +4783,10 @@ export function mountCampLab(
     }
     if (step.kind === 'buildPen') return `the pen at camp ${step.id}`;
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
+    if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
+    if (step.kind === 'removeBuilding') return `demolishing the building at ${step.x}, ${step.y}`;
+    if (step.kind === 'upgradeDeep') return `the upgrade of deep camp ${step.id}`;
+    if (step.kind === 'sinkCamp') return `digging camp ${step.id}'s ground`;
     if (step.kind === 'takeContract') return 'taking the contract';
     if (step.kind === 'fillContract') return 'filling the contract';
     if (step.kind === 'deliver') return 'the delivery';
@@ -4295,6 +4836,7 @@ export function mountCampLab(
     }
     if (mode.kind === 'building') {
       if (mode.what === 'dirt') tapWhileFilling(x, y);
+      else if (mode.what === 'blast') tapWhileBlasting(x, y);
       else tapWhileBuilding(x, y, mode.what);
       return;
     }
@@ -4327,14 +4869,27 @@ export function mountCampLab(
     }
     if (result.kind === 'building') {
       const here = buildingOn(x, y);
-      // A work camp opens its panel (owner, after the 0.20.0 build).
-      if (here !== null && isWorkCamp(here.kind)) {
-        setMode({ kind: 'workCamp', x: here.x, y: here.y });
-        return;
-      }
+      // A work camp opens its panel (owner, after the 0.20.0 build); so does
+      // every other building now, with Demolish in it (after the 0.31.0 build).
       if (here !== null) {
-        const info = buildingInfo(here.kind);
-        setHint(`A ${info.name.toLowerCase()}. ${info.does}`, false);
+        setMode({ kind: 'workCamp', x: here.x, y: here.y });
+        if (!isWorkCamp(here.kind)) {
+          if (here.kind === 'prospector') {
+            const found = campProspects(world).find(
+              (p) => p.hut.x === here.x && p.hut.y === here.y,
+            );
+            setHint(
+              found === undefined
+                ? 'The prospector 🧭 finds nothing more out of sight.'
+                : prospectText(found),
+              false,
+            );
+          } else {
+            const info = buildingInfo(here.kind);
+            setHint(`A ${info.name.toLowerCase()}. ${info.does}`, false);
+          }
+        }
+        return;
       }
       return;
     }
@@ -4498,7 +5053,16 @@ export function mountCampLab(
         true,
       );
     } else if (result.gas === 'vented') {
-      setHint('You hit a gas pocket, but it vented without exploding.', false);
+      // A single tap is careful (owner, after the 0.31.0 build): gas only vents.
+      setHint(
+        'A gas pocket: tapping one square at a time, you let it vent. A long-press dig might have set it off 💥.',
+        false,
+      );
+    } else if (result.seeped) {
+      setHint(
+        'A water pocket 💧: tapping one square at a time, you let it seep away. A long-press dig would have flooded.',
+        false,
+      );
     } else if (result.flooded.length > 0) {
       const n = result.flooded.length;
       setHint(
@@ -4563,6 +5127,8 @@ export function mountCampLab(
     held = next;
     canvas.dataset['digPreview'] =
       next === null ? '' : next.dug.map((d) => `${d.x},${d.y}`).join(' ');
+    canvas.dataset['gatherPreview'] =
+      next === null ? '' : next.taken.map((d) => `${d.x},${d.y}`).join(' ');
     draw();
   }
 
@@ -4608,21 +5174,25 @@ export function mountCampLab(
     }
     const { x, y } = square;
     if (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null) {
-      setHeld({ x, y, dug: [] });
+      setHeld({ x, y, dug: [], taken: [] });
       setHint('Nothing round there can be dug now.', true);
       return;
     }
     const plan = digAreaPreview(world, x, y);
-    setHeld({ x, y, dug: plan.dug });
+    setHeld({ x, y, dug: plan.dug, taken: plan.taken });
     const dig = digAreaRefusal(world, x, y);
+    // "dig 6 squares and gather from 3": what the press would do.
+    const what = [
+      plan.dug.length > 0 ? `dig ${many(plan.dug.length, 'square')}` : '',
+      plan.taken.length > 0 ? `gather from ${many(plan.taken.length, 'square')}` : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' and ');
     if (dig === null) {
-      setHint(
-        `Release to dig ${many(plan.dug.length, 'square')} for ${many(plan.cost, 'tap')}.`,
-        false,
-      );
+      setHint(`Release to ${what} for ${many(plan.cost, 'tap')}.`, false);
     } else if (dig === 'noTaps') {
       setHint(
-        `${many(plan.dug.length, 'square')} would take ${many(plan.cost, 'tap')}: only ${world.turn.tapsLeft} left.`,
+        `To ${what} would take ${many(plan.cost, 'tap')}: only ${world.turn.tapsLeft} left.`,
         true,
       );
     } else if (dig === 'over') {
@@ -4649,13 +5219,44 @@ export function mountCampLab(
     if (digAreaRefusal(world, x, y) !== null) return; // the hint already says why
     const before = world.lab.mined;
     const taps = world.turn.tapsLeft;
-    remember({ kind: 'digArea', x, y });
+    // What the dig sets off: worked out on the world as it is, as the dig itself will.
+    const planned = digAreaPreview(world, x, y);
+    const met = planned.hazards;
+    // A picked apple is never undone (question 141), so nor is the press that picked it.
+    remember({ kind: 'digArea', x, y }, !planned.pickedApple);
     if (tutorial !== null && !tutorial.dugArea) setTutorial({ ...tutorial, dugArea: true });
     setWorld(digCampArea(world, x, y));
     const dug = world.lab.mined - before;
     const spent = taps - world.turn.tapsLeft;
     const who = areaCost(world.lab.counts) === null ? 'You' : 'Your miners';
-    setHint(`${who} dug ${many(dug, 'square')} for ${many(spent, 'tap')}.`, false);
+    // A long press is the risky way to dig (owner, after the 0.31.0 build):
+    // it says what it set off.
+    const news: string[] = [];
+    if (met.exploded > 0) {
+      const n = met.fires.length;
+      news.push(
+        `Gas 💥! The blast blew away ${many(met.blown.length, 'block')}${n > 0 ? ` and set ${many(n, 'fire')} 🔥: tap each fire to put it out before night` : ''}.`,
+      );
+    }
+    if (met.flooded.length > 0) {
+      const n = met.flooded.length;
+      news.push(
+        `You hit water 💧: ${n} ${n === 1 ? 'square is' : 'squares are'} flooded. A pump from the market 🏪 drains it.`,
+      );
+    }
+    if (met.exploded === 0 && met.vented > 0) {
+      news.push('A gas pocket vented without exploding.');
+    }
+    const did = [
+      dug > 0 ? `dug ${many(dug, 'square')}` : '',
+      planned.taken.length > 0 ? `gathered from ${many(planned.taken.length, 'square')}` : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' and ');
+    setHint(
+      `${who} ${did} for ${many(spent, 'tap')}.${news.length > 0 ? ` ${news.join(' ')}` : ''}`,
+      news.length > 0 && (met.exploded > 0 || met.flooded.length > 0),
+    );
   }
 
   /** As the game, New run takes two taps: it throws the saved run away. */
@@ -4711,6 +5312,28 @@ export function mountCampLab(
     });
   }
 
+  // ----- The end of a run (runEnd.ts) -----
+
+  /** The run's last screen while it shows, or `null`. */
+  let runEnd: RunEnd | null = null;
+  /**
+   * Show how the run went, over the whole screen, if it is over (owner, on
+   * the banner that ended a 100-shift run: "Fuller end please"). As the game
+   * only. "Look at the map" closes it; the banner over the map opens it again.
+   */
+  function showEnd(): void {
+    if (!asGame || world.turn.status === 'active' || runEnd !== null) return;
+    runEnd = showRunEnd(root, runSummary(toFrontier(world), loadBestGlory()), {
+      page,
+      newRunLabel: 'New run',
+      onNewRun: () => top.newWorld.click(),
+      onClose: () => {
+        runEnd = null;
+      },
+    });
+  }
+  overBanner.addEventListener('click', showEnd);
+
   function centreOnFirstCamp(): void {
     const first = world.camps[0];
     const v = view();
@@ -4762,4 +5385,6 @@ export function mountCampLab(
   openMarket();
   // A brand-new run opens with the story.
   if (saved === null && seed === null) tellStory();
+  // A saved run that is over opens on its last screen.
+  showEnd();
 }

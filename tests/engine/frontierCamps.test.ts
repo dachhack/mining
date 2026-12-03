@@ -105,6 +105,8 @@ describe('placing a camp (plan A2)', () => {
       level: 1,
       smelter: false,
       lantern: false,
+      tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,

@@ -127,7 +127,9 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   },
   unstableOre: {
     code: 9,
-    name: 'Unstable ore',
+    // Platinum in the new game (owner, after the 0.31.0 build: "Rare ore needs a name"; asked, platinum).
+    // The id is still 'unstableOre' (the old game's ore that could be armed).
+    name: 'Platinum ore',
     solid: true,
     mineCost: 2,
     mineCostWithDrill: null,

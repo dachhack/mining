@@ -137,7 +137,9 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
   // build): a contract for each, drawn from those the board could offer, if
   // none was taken above; at the day's most, it takes the place of the last
   // one taken that asks for neither.
-  if (open <= FRONTIER_BOARD.alwaysOfferUntilStage) {
+  // At every stage (owner, after the 0.31.0 build: "Let's make sure there are
+  // stone and clay contracts always"); until then only through stage 4.
+  {
     const asksFor = (c: FrontierContractDef, item: string): boolean =>
       c.asks.some((a) => a.item === item);
     for (const item of FRONTIER_BOARD.alwaysOffer) {

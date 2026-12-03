@@ -124,6 +124,8 @@ describe('marauders (hazards plan, section 5)', () => {
     expect(raid.upgradesLost).toBe(FRONTIER_RAID.upgradesPerShortfall);
     expect(out.state.camps[0]).toMatchObject({
       lantern: false,
+      tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       smelter: true,
@@ -144,6 +146,8 @@ describe('marauders (hazards plan, section 5)', () => {
       level: 1,
       smelter: false,
       lantern: false,
+      tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
     });

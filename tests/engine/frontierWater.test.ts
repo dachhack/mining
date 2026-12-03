@@ -4,13 +4,13 @@
 // question 181.)
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_PUMP, FRONTIER_WATER } from '../../src/data/frontier';
-import { frontierAct, placeRefusal, previewTap } from '../../src/engine';
+import { digAreaPlan, frontierAct, placeRefusal, previewTap } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { depthAt } from '../../src/engine/heightmap';
 import { waterAt } from '../../src/engine/state';
 import type { Vec3 } from '../../src/data';
 import { buildState } from './helpers';
-import { MID, SIDE, world } from './frontierHelpers';
+import { MID, SIDE, riskyTap, world } from './frontierHelpers';
 
 /** The pit's middle square: north of the camp, inside its ring. */
 const PX = MID;
@@ -53,20 +53,55 @@ function pitWorld(
 
 /** Tap (x, y) and expect it to be done. */
 function tap(state: FrontierState, x: number, y: number): FrontierState {
-  const out = frontierAct(state, { kind: 'tap', x, y });
-  expect(out.done, `tap ${x},${y}: ${out.refusal ?? ''}`).toBe(true);
+  // A flooded square (a pump is set or taken): the tap itself. Else a mine,
+  // not careful, as a long-press dig mines (a single tap floods nothing).
+  if (state.hazards.flooded[x + SIDE * y] === true) {
+    const out = frontierAct(state, { kind: 'tap', x, y });
+    expect(out.done, `tap ${x},${y}: ${out.refusal ?? ''}`).toBe(true);
+    return out.state;
+  }
+  const out = riskyTap(state, x, y);
+  expect(out.done, `tap ${x},${y}`).toBe(true);
   return out.state;
 }
 
 const flooded = (state: FrontierState): string[] =>
   state.hazards.flooded.flatMap((wet, i) => (wet ? [`${i % SIDE},${Math.floor(i / SIDE)}`] : []));
 
+describe('a single tap is careful; a long-press dig is not (owner, after the 0.31.0 build)', () => {
+  // "Only have water hazards when you are long press mining. Single press is careful."
+  it('a single tap that opens a water pocket floods nothing: the water seeps away', () => {
+    const w = pitWorld(3, [{ x: PX, y: PY, z: 4 }], [{ x: PX + 1, y: PY }]);
+    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    expect(out.done).toBe(true);
+    expect(out.tap?.kind).toBe('mined');
+    expect(out.tap?.flooded).toEqual([]);
+    expect(out.tap?.seeped).toBe(true);
+    expect(flooded(out.state)).toEqual([]);
+    // The water is gone from the cube: nothing is left to flood later.
+    expect(waterAt(out.state.cube, { x: PX, y: PY, z: 4 })).toBe(0);
+    // The square is not a flood: no pump is asked for.
+    expect(frontierAct(out.state, { kind: 'tap', x: PX, y: PY }).refusal).not.toBe('flooded');
+    // A tap that opens no water did not seep.
+    expect(frontierAct(w, { kind: 'tap', x: PX + 1, y: PY + 1 }).tap?.seeped).toBe(false);
+  });
+
+  it('a long-press dig over the same pocket floods', () => {
+    const w = pitWorld(3, [{ x: PX, y: PY, z: 4 }]);
+    const plan = digAreaPlan(w, PX, PY);
+    expect(plan.hazards.flooded.length).toBeGreaterThan(0);
+    const out = frontierAct(w, { kind: 'digArea', x: PX, y: PY });
+    expect(out.done).toBe(true);
+    expect(flooded(out.state)).toContain(`${PX},${PY}`);
+  });
+});
+
 describe('hitting water (hazards plan, section 2)', () => {
   it('floods the square, and the dug squares joined to it as deep or deeper, from depth 4', () => {
     expect(FRONTIER_WATER.fromDepth).toBe(4);
     // The floor at depth 3; (PX+1, PY) dug to 4 already; water under the middle.
     const w = pitWorld(3, [{ x: PX, y: PY, z: 4 }], [{ x: PX + 1, y: PY }]);
-    const out = frontierAct(w, { kind: 'tap', x: PX, y: PY });
+    const out = riskyTap(w, PX, PY);
     expect(out.done).toBe(true);
     expect(depthAt(out.state.cube, PX, PY)).toBe(4);
     expect(out.tap?.flooded).toEqual([

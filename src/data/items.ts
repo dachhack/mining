@@ -75,7 +75,9 @@ export type ItemId =
   | 'sapphire'
   | 'emerald'
   // Pressed from apples at a cider house (owner, after the 0.29.0 build).
-  | 'cider';
+  | 'cider'
+  // Clears a 5 x 5 for one tap (owner, at shift 79: "a slog of mining stone").
+  | 'blastingCharge';
 
 // Fuel is a gauge, not an item, so it is not here. The torch and the safety
 // lamp are gone with light (design doc v0.2, section 7). Items have no weight:
@@ -91,7 +93,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rawIronOre: { name: 'Raw iron ore' },
   rawCopperOre: { name: 'Raw copper ore' },
   crystal: { name: 'Crystal' },
-  rareOre: { name: 'Rare ore' },
+  // Platinum (owner, after the 0.31.0 build); the id is still 'rareOre'.
+  rareOre: { name: 'Raw platinum' },
   // The family's heirlooms (owner, after the 0.28.0 build): the id is still 'relic'.
   relic: { name: 'Heirlooms' },
   keystone: { name: 'Keystone' },
@@ -148,4 +151,5 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   sapphire: { name: 'Sapphires' },
   emerald: { name: 'Emeralds' },
   cider: { name: 'Cider' },
+  blastingCharge: { name: 'Blasting charges' },
 };

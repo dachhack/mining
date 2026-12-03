@@ -134,6 +134,23 @@ export const FRONTIER_DEEP_CAMP = {
   radius: 12,
   level: 3,
   minDepth: 3,
+  /**
+   * Its second level (owner, after the 0.31.0 build: "Let's have a second
+   * level deep camp that you can mine in"; asked: dig the camp's own ground;
+   * a bigger ring only; late-game materials; shaft.ts): for `cost` and 1 tap
+   * from its panel, its ring is `radius`, and its own 3 x 3 can be dug down
+   * a level at a time, the camp going down with it. It still mines as
+   * `level`. The cost and the radius are [Default].
+   */
+  level2: {
+    radius: 16,
+    cost: [
+      { item: 'lumber', count: 40 },
+      { item: 'stone', count: 100 },
+      { item: 'ironIngot', count: 20 },
+      { item: 'bronzeIngot', count: 10 },
+    ] as ItemStack[],
+  },
 };
 
 /**
@@ -471,6 +488,19 @@ export const FRONTIER_RECIPES: FrontierRecipe[] = [
     output: { item: 'sword', count: 1 },
     needsSmelter: true,
   },
+  // A blasting charge (owner, at shift 79 of a run: "it's just a slog of
+  // mining stone"; asked, blasting charges): from what the late game has
+  // piles of. FRONTIER_BLAST says what it does.
+  {
+    id: 'blasting-charge',
+    name: 'Blasting charge',
+    inputs: [
+      { item: 'coal', count: 5 },
+      { item: 'ironIngot', count: 2 },
+    ],
+    output: { item: 'blastingCharge', count: 1 },
+    needsSmelter: true,
+  },
   // Hay from grass (progression plan section 6.3): no smelter.
   {
     id: 'hay',
@@ -583,6 +613,54 @@ export const FRONTIER_SUGAR_SHACK = {
     { item: 'wood', count: 15 },
     { item: 'clay', count: 10 },
   ] as ItemStack[],
+};
+
+/**
+ * Demolishing (owner, after the 0.31.0 build: "Need to make sure you can
+ * demolish all buildings and get some resources back"; asked, half the
+ * cost; demolish.ts): `refundShare` of everything spent on a building or a
+ * camp comes back, item by item, rounded down.
+ */
+export const FRONTIER_DEMOLISH = {
+  refundShare: 0.5,
+};
+
+/**
+ * Blasting charges (owner, at shift 79 of a run: "it's just a slog of mining
+ * stone"; asked, blasting charges; blast.ts): one `item` and 1 tap clear
+ * every minable square of the square of squares within `radius` of the one
+ * tapped (5 x 5), one level down, keeping what the blocks yield. The recipe
+ * (FRONTIER_RECIPES, 'blasting-charge') and `radius` are [Default].
+ */
+export const FRONTIER_BLAST = {
+  item: 'blastingCharge' as ItemId,
+  radius: 2,
+};
+
+/**
+ * The prospector's hut (owner, at shift 79 of a run; asked, a prospector;
+ * prospect.ts): a one-square building, built as the saw house is, for
+ * `cost` and 1 tap. While it stands it points at the nearest of `finds`
+ * still in the ground and out of sight. The cost and the list are [Default];
+ * tin, iron, copper and coal are left out: they are everywhere.
+ */
+export const FRONTIER_PROSPECTOR = {
+  cost: [
+    { item: 'lumber', count: 20 },
+    { item: 'stone', count: 30 },
+    { item: 'copperIngot', count: 5 },
+  ] as ItemStack[],
+  finds: [
+    'relic',
+    'keystone',
+    'ruby',
+    'sapphire',
+    'emerald',
+    'goldOre',
+    'silverOre',
+    'unstableOre',
+    'crystal',
+  ] as BlockId[],
 };
 
 /**
@@ -733,6 +811,25 @@ export const FRONTIER_TOOLS: FrontierTool[] = [FRONTIER_DRILL, FRONTIER_STEEL_DR
 export const FRONTIER_LANTERN = {
   item: 'copperLantern' as ItemId,
   ringBonus: 3,
+};
+
+/**
+ * The watch tower (owner, after the 0.31.0 build: "Let's add a second level
+ * of the lantern which is a watch tower. Takes a lot to build it."; asked:
+ * ring +6 in all; lumber, stone and iron). Built from the panel of a camp of
+ * level `minLevel` or more that has a lantern, for `cost` and 1 tap. The
+ * camp's ring is then `ringBonus` wider than its level's, in place of the
+ * lantern's bonus. One per camp; a fire or a raid takes it before the
+ * lantern. The cost is a [Default].
+ */
+export const FRONTIER_WATCH_TOWER = {
+  minLevel: 3,
+  ringBonus: 6,
+  cost: [
+    { item: 'lumber', count: 40 },
+    { item: 'stone', count: 60 },
+    { item: 'ironIngot', count: 10 },
+  ] as ItemStack[],
 };
 
 // ----- The run and the market (docs/plans/progression-phases.md, PR 1) -----
@@ -1159,6 +1256,16 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     asks: [{ item: 'stone', count: 300 }],
     pays: 200,
   },
+  // Stone by the thousand (owner, at shift 79 of a run: "it's just a slog of
+  // mining stone"; asked, bigger stone contracts): the rock moved late on pays.
+  {
+    id: 't2-quarry',
+    tier: 2,
+    stage: 4,
+    name: 'Stone for a city wall',
+    asks: [{ item: 'stone', count: 1000 }],
+    pays: 480,
+  },
   {
     id: 't2-coal',
     tier: 2,
@@ -1291,9 +1398,17 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
     id: 't3-rare',
     stage: 5,
     tier: 3,
-    name: 'Rare ore',
+    name: 'Raw platinum',
     asks: [{ item: 'rareOre', count: 15 }],
     pays: 900,
+  },
+  {
+    id: 't3-stone',
+    tier: 3,
+    stage: 5,
+    name: 'Stone for a cathedral',
+    asks: [{ item: 'stone', count: 3000 }],
+    pays: 1400,
   },
   // No contract asks for an heirloom or a keystone: they are the family's,
   // and the run's goals (owner, after the 0.28.0 build). Until then three did.
@@ -1425,14 +1540,14 @@ export const FRONTIER_BOARD = {
    */
   reachBelowDeepest: 4,
   /**
-   * Through stage `alwaysOfferUntilStage`, every board has a contract asking
-   * for each of `alwaysOffer` that the board could offer (owner, after the
+   * At every stage (owner, after the 0.31.0 build: "Let's make sure there are
+   * stone and clay contracts always"; it was through stage 4), every board
+   * has a contract asking for each of `alwaysOffer` that the board could offer (owner, after the
    * 0.26.0 build: "There are no clay or stone contracts but I am at the phase
    * of the game where I should be filling a lot of them"; asked, a clay and
    * a stone contract on every board).
    */
   alwaysOffer: ['clay', 'stone'] as string[],
-  alwaysOfferUntilStage: 4,
   /**
    * What a surface contract may ask for that the board counts as always to
    * be had (owner, after the 0.22.0 build): trees and grass grow back,
@@ -1475,7 +1590,7 @@ export const FRONTIER_PHASES: { title: string; next: string }[] = [
   { title: 'Tier-2 contracts', next: 'Deliver a tier-2 contract: ore and ingots in bulk.' },
   {
     title: 'Tier-3 contracts and money',
-    next: 'Deliver tier-3 contracts (crystal, rare ore, relics: a steel drill mines them) and end rich.',
+    next: 'Deliver tier-3 contracts (crystal, platinum, silver, gold and gems: a steel drill mines them) and end rich.',
   },
 ];
 
@@ -1685,6 +1800,7 @@ export const FRONTIER_RAID = {
     'ironPickaxe',
     'axe',
     'miner',
+    'blastingCharge',
     'copperLantern',
     'campKit',
     'smelterKit2',

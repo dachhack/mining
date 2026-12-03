@@ -26,6 +26,7 @@ import {
   FRONTIER_CAMP_PLACE,
   FRONTIER_DEEP_CAMP,
   FRONTIER_LANTERN,
+  FRONTIER_WATCH_TOWER,
   FRONTIER_NEW_CAMP_COST,
   FRONTIER_SHIFT,
   FRONTIER_TOOLS,
@@ -42,6 +43,8 @@ import type {
   FrontierHazards,
   FrontierState,
 } from './state';
+import { campRefund } from './demolish';
+import { gained } from './surface';
 
 /**
  * What the camp rules read and change. `FrontierState` has all of these
@@ -100,7 +103,13 @@ export function campRadius(level: number): number {
  */
 export function campRing(camp: FrontierCamp): number {
   // A deep camp's ring is its own (FRONTIER_DEEP_CAMP), not its level's.
-  const ring = camp.deep ? FRONTIER_DEEP_CAMP.radius : campRadius(camp.level);
+  const ring = camp.deep
+    ? camp.shaft
+      ? FRONTIER_DEEP_CAMP.level2.radius
+      : FRONTIER_DEEP_CAMP.radius
+    : campRadius(camp.level);
+  // A watch tower's bonus is in place of the lantern's under it, not on top.
+  if (camp.tower) return ring + FRONTIER_WATCH_TOWER.ringBonus;
   return ring + (camp.lantern ? FRONTIER_LANTERN.ringBonus : 0);
 }
 
@@ -454,6 +463,8 @@ export function newlyCovered(ground: CampGround, x: number, y: number, deep = fa
         level: deep ? FRONTIER_DEEP_CAMP.level : 1,
         smelter: false,
         lantern: false,
+        tower: false,
+        shaft: false,
         pen: false,
         penned: 0,
         breedIn: 0,
@@ -517,6 +528,8 @@ export function placeCamp(ground: CampGround, x: number, y: number, deep = false
       level: deep ? FRONTIER_DEEP_CAMP.level : 1,
       smelter: false,
       lantern: false,
+      tower: false,
+      shaft: false,
       pen: false,
       penned: 0,
       breedIn: 0,
@@ -691,10 +704,17 @@ export function demolishFrontierCamp(state: FrontierState, id: number): Frontier
     return state; // refused
   }
   // A pen goes with its camp; its animals go to the store (progression plan section 6.3).
-  const penned = state.camps.find((c) => c.id === id)?.penned ?? 0;
-  const inventory =
+  const gone = state.camps.find((c) => c.id === id);
+  const penned = gone?.penned ?? 0;
+  let inventory =
     penned > 0
       ? new Map([...change.inventory, ['animal', (change.inventory.get('animal') ?? 0) + penned]])
       : change.inventory;
+  // Half of what was spent on it comes back, and what its smelter held
+  // (owner, after the 0.31.0 build; demolish.ts). Until engine 0.32.0 a
+  // demolished camp gave nothing.
+  if (gone !== undefined) {
+    for (const stack of campRefund(gone)) inventory = gained(inventory, stack);
+  }
   return { ...state, ...change, inventory };
 }

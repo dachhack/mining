@@ -46,6 +46,9 @@ import {
   upgradeRefusal,
   demolishRefusal,
   lanternRefusal,
+  towerRefusal,
+  deepUpgradeRefusal,
+  sinkRefusal,
   makeRefusal,
   smelterRefusal,
   smelterUpgradeRefusal,
@@ -55,6 +58,8 @@ import {
   buildRefusal,
   hireRefusal,
   digAreaRefusal,
+  blastRefusal,
+  removeBuildingRefusal,
 } from '../src/engine';
 import type { FrontierState } from '../src/engine';
 import { nextFloat } from '../src/engine/rng';
@@ -134,6 +139,9 @@ function randomPolicy(rng: RngState): FrontierPolicy {
           options.push(`loadSmelter ${camp.id} ${ore}`);
       }
       if (lanternRefusal(state, camp.id) === null) options.push(`hangLantern ${camp.id}`);
+      if (towerRefusal(state, camp.id) === null) options.push(`buildTower ${camp.id}`);
+      if (deepUpgradeRefusal(state, camp.id) === null) options.push(`upgradeDeep ${camp.id}`);
+      if (sinkRefusal(state, camp.id) === null) options.push(`sinkCamp ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) options.push(`${kind} ${camp.id}`);
       }
@@ -165,6 +173,8 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       const x = Math.floor(nextFloat(rng) * state.cube.size.x);
       const y = Math.floor(nextFloat(rng) * state.cube.size.y);
       if (digAreaRefusal(state, x, y) === null) options.push(`digArea ${x},${y}`);
+      // A blasting charge, if one is held (engine 0.32.0).
+      if (blastRefusal(state, x, y) === null) options.push(`blast ${x},${y}`);
     }
     // A building of any kind, and a hire at a work camp, tried at a few random squares.
     for (let k = 0; k < 4; k += 1) {
@@ -174,12 +184,18 @@ function randomPolicy(rng: RngState): FrontierPolicy {
         'sawHouse',
         'sugarShack',
         'ciderHouse',
+        'prospector',
         'lumberCamp',
         'farmCamp',
         'hermitCamp',
       ]) {
         if (buildRefusal(state, kind, x, y) === null) options.push(`build ${kind} ${x},${y}`);
       }
+    }
+    // Demolishing a building, for half its cost back (engine 0.32.0).
+    for (const b of state.buildings) {
+      if (removeBuildingRefusal(state, b.x, b.y) === null)
+        options.push(`removeBuilding ${b.x},${b.y}`);
     }
     for (const b of state.buildings) {
       for (const who of ['worker', 'horse'] as const) {

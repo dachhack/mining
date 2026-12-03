@@ -144,6 +144,46 @@ export function drawCiderHouse(ctx: CanvasRenderingContext2D, box: SquareBox): v
   ctx.restore();
 }
 
+/** A prospector's hut on a square: a small tent of canvas with a brass compass over it. */
+export function drawProspector(ctx: CanvasRenderingContext2D, box: SquareBox): void {
+  const s = box.inner;
+  const left = box.left;
+  const top = box.top;
+  const p = SAW_HOUSE_PAINT;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.strokeStyle = p.wallDark;
+  // The tent: a canvas triangle with a dark flap.
+  ctx.fillStyle = '#d8c79a';
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.12, top + s * 0.88);
+  ctx.lineTo(left + s * 0.5, top + s * 0.38);
+  ctx.lineTo(left + s * 0.88, top + s * 0.88);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = p.wallDark;
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.4, top + s * 0.88);
+  ctx.lineTo(left + s * 0.5, top + s * 0.6);
+  ctx.lineTo(left + s * 0.6, top + s * 0.88);
+  ctx.closePath();
+  ctx.fill();
+  // The compass: a brass disc with a red needle.
+  ctx.fillStyle = '#e0b83a';
+  ctx.beginPath();
+  ctx.arc(left + s * 0.5, top + s * 0.22, s * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#c0392b';
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.44, top + s * 0.28);
+  ctx.lineTo(left + s * 0.56, top + s * 0.16);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** How many looks a mushroom has (owner, after the 0.22.0 build: "Let's have like 7 versions"). */
 export const MUSHROOM_LOOKS = 7;
 

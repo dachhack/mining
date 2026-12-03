@@ -122,17 +122,21 @@ describe('clay and stone on every board', () => {
   // Owner, after the 0.26.0 build: "There are no clay or stone contracts but I
   // am at the phase of the game where I should be filling a lot of them."
   // Asked: a clay and a stone contract on every board, through stage 4.
+  // After the 0.31.0 build: "Let's make sure there are stone and clay
+  // contracts always": at stage 5 too.
   const asks = (c: { asks: { item: string }[] }, item: string): boolean =>
     c.asks.some((a) => a.item === item);
 
-  it('through stage 4 every board has a clay and a stone contract (stone from a level-2 camp)', () => {
+  it('at every stage every board has a clay and a stone contract (stone from a level-2 camp)', () => {
     for (let seed = 1; seed <= 6; seed += 1) {
       const start = createFrontier(seed);
-      for (const [level, delivered, smelter] of [
-        [2, 0, false],
-        [2, 2, false],
-        [3, 5, false],
-        [3, 9, true],
+      for (const [level, delivered, smelter, deep] of [
+        [2, 0, false, false],
+        [2, 2, false, false],
+        [3, 5, false, false],
+        [3, 9, true, false],
+        // Stage 5: a smelter, a deep camp, 14 delivered.
+        [3, 14, true, true],
       ] as const) {
         for (let shift = 3; shift <= 60; shift += 3) {
           const s = {
@@ -140,9 +144,10 @@ describe('clay and stone on every board', () => {
             shift,
             marketOpen: true,
             contractsDone: [delivered, 0, 0],
-            camps: start.camps.map((c) => ({ ...c, level, smelter })),
+            camps: start.camps.map((c) => ({ ...c, level, smelter, deep })),
           };
           const board = contractBoard(s);
+          if (deep) expect(contractStage(s)).toBe(5);
           const at = `seed ${seed}, stage ${contractStage(s)}, shift ${shift}`;
           expect(
             board.some((c) => asks(c, 'clay')),

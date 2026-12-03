@@ -164,6 +164,34 @@ describe('work camps', () => {
     expect(picked.state.regrowIn[at(H.x - 1, H.y)]).toBe(FRONTIER_SHIFT.appleRegrowShifts);
   });
 
+  it('what grows in the night is there to see for a shift: the workers take it the night after', () => {
+    // Owner, after the 0.31.0 build: "Let's let things grow and populate on
+    // the shift so you can see them, then after the shift they get harvested.
+    // You just don't have to spend taps." The workers used to take in the
+    // same night what had just grown, so it was never seen.
+    const H = { x: MID - 6, y: MID };
+    const tree = at(H.x - 1, H.y);
+    let h = act(
+      world({
+        inventory: RICH,
+        features: [{ x: H.x - 1, y: H.y, feature: APPLE_TREE, apples: 0 }],
+      }),
+      { kind: 'build', building: 'hermitCamp', ...H },
+    );
+    h = act(h, { kind: 'hire', ...H, who: 'worker' });
+    // The tree's apples come back tonight.
+    h = { ...h, regrowIn: h.regrowIn.map((n, i) => (i === tree ? 1 : n)) };
+    const first = frontierAct(h, { kind: 'endShift' });
+    expect(first.done).toBe(true);
+    const apples = first.state.apples[tree] ?? 0;
+    expect(apples).toBeGreaterThan(0); // grown, and still on the tree in the morning
+    expect(first.report?.workerGathered).toBe(0);
+    // The night after, the gatherer takes them: no taps spent.
+    const second = frontierAct({ ...first.state, marketOpen: false }, { kind: 'endShift' });
+    expect(second.report?.workerGathered).toBe(apples);
+    expect(second.state.apples[tree]).toBe(0);
+  });
+
   it('eat when the crew eats, lumberjacks and horses syrup too, and skip the night if not fed', () => {
     let w = act(
       world({ inventory: RICH, features: [{ x: LUMBER.x + 3, y: LUMBER.y, feature: TREE }] }),
@@ -186,6 +214,14 @@ describe('work camps', () => {
     };
     const hungry = nightOfWorkers(noSyrup, { s: 1 });
     expect(hungry.idle).toBe(1);
+    // Which camp, what it is due, and what the store was short of (owner,
+    // after the 0.31.0 build: "Need more details on the unfed camp").
+    expect(hungry.unfed).toEqual([
+      { kind: 'lumberCamp', ...LUMBER, food: 1, syrup: 1, short: 'syrup' },
+    ]);
+    const noFood = { ...w, shift: 2, inventory: new Map([['syrup', 5]]) };
+    expect(nightOfWorkers(noFood, { s: 1 }).unfed[0]?.short).toBe('food');
+    expect(fed.unfed).toEqual([]);
     expect(hungry.trees).toBe(0);
     expect(hungry.state.inventory.get('apple')).toBe(RICH.apple); // nothing paid
     // On a night the crew does not eat, no upkeep, and they work.

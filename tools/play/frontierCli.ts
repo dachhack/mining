@@ -44,6 +44,9 @@ import {
   levelNeededFor,
   toolNeededFor,
   lanternRefusal,
+  towerRefusal,
+  deepUpgradeRefusal,
+  sinkRefusal,
   defenseRefusal,
   makeRefusal,
   marketEvery,
@@ -443,6 +446,20 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (lantern !== null) {
     return `hangLantern ${lantern[2] ?? ''}`;
   }
+  // "deepen 2": upgrade deep camp 2 to its second level; "sink 2": dig its own ground down a level.
+  const deepen = /^(deepen|upgradedeep) (\d+)$/.exec(text);
+  if (deepen !== null) {
+    return `upgradeDeep ${deepen[2] ?? ''}`;
+  }
+  const sink = /^(sink|sinkcamp|digcamp) (\d+)$/.exec(text);
+  if (sink !== null) {
+    return `sinkCamp ${sink[2] ?? ''}`;
+  }
+  // "tower 1": build a watch tower over camp 1's lantern.
+  const tower = /^(tower|watchtower|buildtower) (\d+)$/.exec(text);
+  if (tower !== null) {
+    return `buildTower ${tower[2] ?? ''}`;
+  }
   const saw = /^(saw|sawhouse|buildsawhouse) (\d+)[ ,]+(\d+)$/.exec(text);
   if (saw !== null) {
     return `build sawHouse ${saw[2] ?? ''},${saw[3] ?? ''}`;
@@ -458,6 +475,20 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   const shack = /^(shack|sugarshack) (\d+)[ ,]+(\d+)$/.exec(text);
   if (shack !== null) {
     return `build sugarShack ${shack[2] ?? ''},${shack[3] ?? ''}`;
+  }
+  // "blast X,Y" sets a blasting charge off; "prospector X,Y" builds a prospector's hut.
+  const charge = /^(blast|charge) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (charge !== null) {
+    return `blast ${charge[2] ?? ''},${charge[3] ?? ''}`;
+  }
+  const hut = /^(prospector|prospect) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (hut !== null) {
+    return `build prospector ${hut[2] ?? ''},${hut[3] ?? ''}`;
+  }
+  // "remove X,Y" demolishes the building on X,Y, for half its cost back.
+  const remove = /^(remove|removebuilding|demolishbuilding) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (remove !== null) {
+    return `removeBuilding ${remove[2] ?? ''},${remove[3] ?? ''}`;
   }
   // "cider X,Y" builds a cider house.
   const cider = /^(cider|ciderhouse) (\d+)[ ,]+(\d+)$/.exec(text);
@@ -552,6 +583,9 @@ export function listedSteps(session: FrontierSession): FrontierStep[] {
         if (loadRefusal(state, camp.id, ore) === null) steps.push(`loadSmelter ${camp.id} ${ore}`);
       }
       if (lanternRefusal(state, camp.id) === null) steps.push(`hangLantern ${camp.id}`);
+      if (towerRefusal(state, camp.id) === null) steps.push(`buildTower ${camp.id}`);
+      if (deepUpgradeRefusal(state, camp.id) === null) steps.push(`upgradeDeep ${camp.id}`);
+      if (sinkRefusal(state, camp.id) === null) steps.push(`sinkCamp ${camp.id}`);
       if (defenseRefusal(state, camp.id) === null) steps.push(`buildDefense ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {
         if (penRefusal(state, kind, camp.id) === null) steps.push(`${kind} ${camp.id}`);
@@ -649,7 +683,10 @@ function squareChars(state: FrontierState, sight: string, x: number, y: number):
   else if (state.features[i] === APPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'A' : 'a';
   else if (state.features[i] === MAPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'M' : 'y';
   else if (buildingAt(state, x, y) !== null)
-    first = { sawHouse: 'H', ciderHouse: 'C' }[buildingAt(state, x, y)?.kind as string] ?? 'S';
+    first =
+      { sawHouse: 'H', ciderHouse: 'C', prospector: 'Q' }[
+        buildingAt(state, x, y)?.kind as string
+      ] ?? 'S';
   else if (state.planted[i] === true) first = 's';
   else if (depth >= state.cube.size.z) first = '_';
   else {

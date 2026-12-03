@@ -10,6 +10,7 @@ import {
 } from '../../src/data/frontier';
 import {
   areaCost,
+  digAreaPlan,
   digAreaRefusal,
   frontierAct,
   previewTap,
@@ -18,7 +19,7 @@ import {
   upkeepDue,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
-import { MAPLE_TREE, NO_FEATURE } from '../../src/engine/frontier/state';
+import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE } from '../../src/engine/frontier/state';
 import { depthAt } from '../../src/engine/heightmap';
 import { MID, SIDE, world } from './frontierHelpers';
 
@@ -141,6 +142,58 @@ describe('the long-press dig of a 3 x 3', () => {
     expect(dug).toBeLessThan(9);
     expect(plan.state.tapsLeft).toBe(w.tapsLeft - Math.min(4, dug));
     expect(depthAt(plan.state.cube, MID + 1, MID + 1)).toBe(0); // the camp's ground
+  });
+
+  it('gathers what is on the surface too: grass, trees, apples; one tap’s worth a square', () => {
+    // Owner, after the 0.31.0 build: "long tap to dig should harvest surface resources".
+    const w = world({
+      inventory: { [FRONTIER_MINERS.item]: 2 },
+      features: [
+        { x: C.x - 1, y: C.y - 1, feature: GRASS },
+        { x: C.x, y: C.y - 1, feature: TREE },
+        { x: C.x + 1, y: C.y - 1, feature: APPLE_TREE, apples: 2 },
+      ],
+    });
+    const plan = digAreaPlan(w, C.x, C.y);
+    // Three squares gathered (one tap's worth each), six dug.
+    expect(plan.taken).toEqual([
+      { x: C.x - 1, y: C.y - 1 },
+      { x: C.x, y: C.y - 1 },
+      { x: C.x + 1, y: C.y - 1 },
+    ]);
+    expect(plan.dug.length).toBe(6);
+    expect(plan.pickedApple).toBe(true);
+    // The miners' cap covers the whole press: 4 taps with 2 miners.
+    expect(plan.cost).toBe(4);
+    const out = act(w, { kind: 'digArea', ...C });
+    expect(out.tapsLeft).toBe(w.tapsLeft - 4);
+    expect(out.inventory.get('grass')).toBeGreaterThan(0);
+    expect(out.inventory.get('wood')).toBeGreaterThan(0);
+    expect(out.inventory.get('apple')).toBe(1); // one pick, as one tap
+    expect(out.features[C.x - 1 + SIDE * (C.y - 1)]).toBe(NO_FEATURE);
+    expect(out.features[C.x + SIDE * (C.y - 1)]).toBe(NO_FEATURE);
+    expect(out.features[C.x + 1 + SIDE * (C.y - 1)]).toBe(APPLE_TREE); // an apple left on it
+    // A gathered square is not dug by the same press.
+    expect(depthAt(out.cube, C.x, C.y - 1)).toBe(0);
+    expect(out.mined).toBe(6);
+  });
+
+  it('gathers where nothing can be dug, never catches an animal, and without miners costs a tap a square', () => {
+    const animals = [{ id: 1, x: C.x, y: C.y, facing: 0 }];
+    const w = world({
+      top: 'H', // hard rock: a base camp cannot dig it
+      animals,
+      features: [{ x: C.x + 1, y: C.y, feature: GRASS }],
+    });
+    const plan = digAreaPlan(w, C.x, C.y);
+    expect(plan.dug).toEqual([]);
+    expect(plan.taken).toEqual([{ x: C.x + 1, y: C.y }]);
+    expect(plan.pickedApple).toBe(false);
+    expect(plan.cost).toBe(1);
+    const out = act(w, { kind: 'digArea', ...C });
+    expect(out.animals).toHaveLength(1);
+    expect(out.inventory.get('animal') ?? 0).toBe(0);
+    expect(out.tapsLeft).toBe(w.tapsLeft - 1);
   });
 
   it('is refused with too few taps left, and where nothing can be dug', () => {

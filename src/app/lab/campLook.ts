@@ -67,6 +67,11 @@ export const CAMP_MARKS = {
   previewWash: 'rgba(255, 214, 150, 0.22)',
   /** A held long press: the squares it would dig, and the 3 x 3 round them. */
   digWash: 'rgba(255, 176, 74, 0.45)',
+  /** What a held long press would gather from the surface (after the 0.31.0 build). */
+  gatherWash: 'rgba(120, 220, 120, 0.45)',
+  /** The "show what can be dug" mode: a gold edge and a light wash on each diggable square. */
+  diggableWash: 'rgba(255, 214, 102, 0.22)',
+  diggableEdge: 'rgba(255, 214, 102, 0.95)',
   digOutline: '#ffb04a',
   /** The square a new camp would go on. */
   target: '#ffd27a',

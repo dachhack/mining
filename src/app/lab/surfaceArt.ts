@@ -776,6 +776,24 @@ export function labItemIcon(item: string, className: string): HTMLCanvasElement 
       ctx.fillStyle = '#efd3a0';
       ctx.fillRect(s * 0.78, s * top + s * 0.02, s * 0.06, s * 0.11);
     }
+  } else if (item === 'blastingCharge') {
+    // A blasting charge: three red sticks bound together, with a fuse.
+    ctx.fillStyle = '#2a2420';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#c0392b';
+    for (const k of [0, 1, 2]) ctx.fillRect(s * (0.26 + k * 0.17), s * 0.34, s * 0.14, s * 0.5);
+    ctx.fillStyle = '#e8d9a0';
+    ctx.fillRect(s * 0.22, s * 0.52, s * 0.56, s * 0.1);
+    ctx.strokeStyle = '#d8d0c0';
+    ctx.lineWidth = s * 0.04;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.5, s * 0.34);
+    ctx.quadraticCurveTo(s * 0.62, s * 0.2, s * 0.74, s * 0.16);
+    ctx.stroke();
+    ctx.fillStyle = '#ffb04a';
+    ctx.beginPath();
+    ctx.arc(s * 0.76, s * 0.15, s * 0.05, 0, Math.PI * 2);
+    ctx.fill();
   } else if (item === 'cider') {
     // Cider: a mug of gold cider with a white head and a handle.
     ctx.fillStyle = '#2a2420';

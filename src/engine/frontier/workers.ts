@@ -148,6 +148,18 @@ export interface WorkerNight {
   gathered: number;
   /** Camps whose upkeep could not be paid: their workers skipped the night. */
   idle: number;
+  /** Each of those camps: which it is, what it was due, and what the store was short of. */
+  unfed: UnfedCamp[];
+}
+
+/** A work camp that went unfed: where it stands, the upkeep it was due, and what the store lacked (syrup is asked first). */
+export interface UnfedCamp {
+  kind: FrontierBuilding['kind'];
+  x: number;
+  y: number;
+  food: number;
+  syrup: number;
+  short: 'food' | 'syrup';
 }
 
 /** `inventory` with `items` added. */
@@ -155,19 +167,27 @@ function add(inventory: Map<string, number>, items: ItemStack[]): void {
   for (const it of items) inventory.set(it.item, (inventory.get(it.item) ?? 0) + it.count);
 }
 
-/** Pay `food` food (from FRONTIER_FOODS, as the crew eats) and `syrup` syrup from `inventory`, or `false` and nothing paid. */
-function payUpkeep(inventory: Map<string, number>, food: number, syrup: number): boolean {
+/**
+ * Pay `food` food (from FRONTIER_FOODS, as the crew eats) and `syrup` syrup
+ * from `inventory`: `null` if paid, or what the store was short of, with
+ * nothing paid.
+ */
+function payUpkeep(
+  inventory: Map<string, number>,
+  food: number,
+  syrup: number,
+): 'food' | 'syrup' | null {
   const trial = new Map(inventory);
-  if ((trial.get('syrup') ?? 0) < syrup) return false;
+  if ((trial.get('syrup') ?? 0) < syrup) return 'syrup';
   if (syrup > 0) trial.set('syrup', (trial.get('syrup') ?? 0) - syrup);
   for (let k = 0; k < food; k += 1) {
     const meal = FRONTIER_FOODS.find((f) => (trial.get(f.item) ?? 0) >= f.count);
-    if (meal === undefined) return false;
+    if (meal === undefined) return 'food';
     trial.set(meal.item, (trial.get(meal.item) ?? 0) - meal.count);
   }
   inventory.clear();
   for (const [item, count] of trial) if (count > 0) inventory.set(item, count);
-  return true;
+  return null;
 }
 
 /** The night's work of every work camp on `state`, with `rng` for the seeds (which it advances): see the top of this file. */
@@ -175,7 +195,8 @@ export function nightOfWorkers(state: FrontierState, rng: RngState): WorkerNight
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   const camps = state.buildings.filter((b) => isWorkCamp(b.kind) && b.workers > 0);
-  if (camps.length === 0) return { state, wood: 0, trees: 0, crops: 0, gathered: 0, idle: 0 };
+  if (camps.length === 0)
+    return { state, wood: 0, trees: 0, crops: 0, gathered: 0, idle: 0, unfed: [] };
   const inventory = new Map(state.inventory);
   const features = [...state.features];
   const apples = [...state.apples];
@@ -191,10 +212,13 @@ export function nightOfWorkers(state: FrontierState, rng: RngState): WorkerNight
   let cropCount = 0;
   let gathered = 0;
   let idle = 0;
+  const unfed: UnfedCamp[] = [];
   for (const camp of camps) {
     const due = campUpkeep(camp);
-    if (eats && !payUpkeep(inventory, due.food, due.syrup)) {
+    const short = eats ? payUpkeep(inventory, due.food, due.syrup) : null;
+    if (short !== null) {
       idle += 1;
+      unfed.push({ kind: camp.kind, x: camp.x, y: camp.y, ...due, short });
       continue;
     }
     // The squares in reach, nearest the camp first, then row by row.
@@ -277,5 +301,6 @@ export function nightOfWorkers(state: FrontierState, rng: RngState): WorkerNight
     crops: cropCount,
     gathered,
     idle,
+    unfed,
   };
 }

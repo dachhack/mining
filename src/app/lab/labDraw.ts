@@ -5,6 +5,7 @@
 // Everything here only draws on a canvas; nothing reads or changes a world.
 
 import type { HigherNeighbour, SquareDirection } from '../../engine';
+import { depthBrightness } from './depthLook';
 import { LAB_LOOK, LAB_MARKS } from './labLook';
 import { textureFor } from './textures';
 
@@ -43,11 +44,9 @@ export function drawBlockSquare(
     ctx.drawImage(texture, left, top, inner, inner);
   }
 
-  // Deeper squares are a little darker, so a pit reads as a pit even without its shadows.
-  const brightness = Math.max(
-    LAB_LOOK.depthMinBrightness,
-    LAB_LOOK.depthBrightnessPerLevel ** depth,
-  );
+  // Deeper squares are a little darker, so a pit reads as a pit even without
+  // its shadows; a block worth finding barely dims (depthLook.ts).
+  const brightness = depthBrightness(code, depth);
   if (brightness < 1) {
     ctx.fillStyle = `rgba(0, 0, 0, ${1 - brightness})`;
     ctx.fillRect(left, top, inner, inner);

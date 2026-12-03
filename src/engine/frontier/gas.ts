@@ -8,7 +8,9 @@
 //   its gas on the square. If the square is then at depth
 //   FRONTIER_GAS.fromDepth or more, the gas explodes with a chance of
 //   FRONTIER_GAS.explodeChance, rolled on the state's generator; otherwise it
-//   vents. Either way the gas units are cleared from the cube.
+//   vents. Either way the gas units are cleared from the cube. Only a
+//   long-press dig can set it off: a single tap is careful, and its gas
+//   always vents (owner, after the 0.31.0 build).
 // - A blast takes the top block off every other square within
 //   FRONTIER_GAS.blastRadius of the mined square, row by row, wherever the
 //   level rule allows it at that moment (the mined square itself has just
@@ -52,7 +54,13 @@ export interface Blast {
  * it, on `state` (the state after the mine, whose cube is the mine's own copy
  * and is changed here). If no gas was opened, the very same state comes back.
  */
-export function gasOpened(state: FrontierState, x: number, y: number, z: number): Blast {
+export function gasOpened(
+  state: FrontierState,
+  x: number,
+  y: number,
+  z: number,
+  careful = false,
+): Blast {
   const cube = state.cube;
   const opened = { x, y, z };
   if (gasAt(cube, opened) <= 0) {
@@ -61,6 +69,11 @@ export function gasOpened(state: FrontierState, x: number, y: number, z: number)
   setGas(cube, opened, 0);
   if (depthAt(cube, x, y) < FRONTIER_GAS.fromDepth) {
     return { state, gas: null, blown: [], fires: [] };
+  }
+  // A careful tap (a single tap, tap.ts) lets the gas out slowly: it always
+  // vents, and nothing is rolled (owner, after the 0.31.0 build).
+  if (careful) {
+    return { state, gas: 'vented', blown: [], fires: [] };
   }
   // The roll is on a copy of the state's generator, kept in the new state.
   const rng = { ...state.rng };
