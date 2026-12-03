@@ -180,6 +180,7 @@ import {
 } from './labDraw';
 import type { SquareBox } from './labDraw';
 import { attachLabGestures } from './labGestures';
+import type { LabGestures } from './labGestures';
 import { LAB_LOOK, LAB_MARKS } from './labLook';
 import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
@@ -888,17 +889,40 @@ export function mountCampLab(
   wideButton.dataset['testid'] = 'lab2-wide';
   wideButton.setAttribute('aria-label', 'Show the map alone');
   wideButton.title = 'Show the map alone';
+  // The map is also alone while it is being moved (owner: "when you move the
+  // map it goes full screen..when you stop it goes back"): from the start of
+  // a drag or pinch until a moment after the fingers lift.
+  let wideChosen = false;
+  let mapMoving = false;
+  let movingTimer = 0;
+  const showWide = (): void => {
+    page.classList.toggle('lab2-wide', wideChosen || mapMoving);
+    page.dataset['moving'] = String(mapMoving);
+  };
   const setWide = (wide: boolean): void => {
-    page.classList.toggle('lab2-wide', wide);
+    wideChosen = wide;
     wideButton.setAttribute('aria-pressed', String(wide));
     wideButton.classList.toggle('lab2-show-dig-on', wide);
+    showWide();
+  };
+  const setMapMoving = (moving: boolean): void => {
+    window.clearTimeout(movingTimer);
+    if (moving) {
+      mapMoving = true;
+      showWide();
+      return;
+    }
+    // A moment's wait, so a second drag straight after the first does not bring the bars back between them.
+    movingTimer = window.setTimeout(() => {
+      mapMoving = false;
+      showWide();
+    }, CAMP_LOOK.movingBackMs);
   };
   setWide(loadJson(WIDE_KEY) === true);
   wideButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    const wide = !page.classList.contains('lab2-wide');
-    setWide(wide);
-    saveJson(WIDE_KEY, wide);
+    setWide(!wideChosen);
+    saveJson(WIDE_KEY, wideChosen);
   });
   page.dataset['mode'] = 'idle';
   frame.append(
@@ -1038,6 +1062,35 @@ export function mountCampLab(
   const GROUND_SETTLE_MS = 150;
   /** The camera the ground was drawn for. */
   let groundCamera: LabCamera = { ...camera };
+  /**
+   * Where the map's top edge is on the screen, in css pixels (null until it
+   * is first asked for). The canvas's ResizeObserver keeps it.
+   */
+  let mapTop: number | null = null;
+  function mapTopNow(): number {
+    if (mapTop === null) {
+      mapTop = canvas.getBoundingClientRect().top;
+    }
+    return mapTop;
+  }
+  /**
+   * The camera as seen from the top of the page, not the top of the map's
+   * box: the ground is kept for this one. When the bars slide, the box's top
+   * and the camera move by the same amount, so this camera stays put and the
+   * ground needs no drawing.
+   */
+  function pageCamera(): LabCamera {
+    const c = cellPixels();
+    return c > 0 ? { ...camera, y: camera.y - mapTopNow() / c } : camera;
+  }
+  /** How far, in css pixels, the page camera has moved since the ground was drawn. */
+  function groundShift(): { x: number; y: number } {
+    const c = cellPixels();
+    const at = pageCamera();
+    return { x: (groundCamera.x - at.x) * c, y: (groundCamera.y - at.y) * c };
+  }
+  /** Less than this many css pixels is not a move (the sums above are not exact). */
+  const GROUND_STILL = 0.01;
   /** The world (and what is seen) the ground was last drawn from. */
   let groundKey: unknown[] = [];
   /** The zoom and canvas size the ground was drawn for: a change draws it all again. */
@@ -1103,11 +1156,30 @@ export function mountCampLab(
    * and the fog's mottle reach that far).
    */
   function drawGround(width: number, height: number, ratio: number, settle: boolean): void {
+    // The ground is kept for a view as tall as the whole page, not only the
+    // map's box: when the bars slide off (the map-alone view, and while the
+    // map is moved) the box grows into rows that are drawn already, so the
+    // slide only shifts the picture and draws no ground.
+    // It is drawn for the camera as seen from the page's top (`pageCamera`).
+    const tall = Math.max(height, page.clientHeight);
+    const kept = viewInDraw;
+    const cameraNow = camera;
+    camera = pageCamera();
+    viewInDraw = { width, height: tall };
+    try {
+      drawGroundTall(width, tall, ratio, settle);
+    } finally {
+      viewInDraw = kept;
+      camera = cameraNow;
+    }
+  }
+
+  function drawGroundTall(width: number, height: number, ratio: number, settle: boolean): void {
     const c = cellPixels();
     const viewKey = [camera.cells, width, height, ratio].join(',');
     const shiftX = (groundCamera.x - camera.x) * c;
     const shiftY = (groundCamera.y - camera.y) * c;
-    const moved = shiftX !== 0 || shiftY !== 0;
+    const moved = Math.abs(shiftX) > GROUND_STILL || Math.abs(shiftY) > GROUND_STILL;
     const tooFar = Math.abs(shiftX) > GROUND_MARGIN || Math.abs(shiftY) > GROUND_MARGIN;
     const size = world.lab.state.size;
     const pixelWidth = Math.round((width + 2 * GROUND_MARGIN) * ratio);
@@ -1266,7 +1338,8 @@ export function mountCampLab(
     const c = cellPixels();
     const ratio = window.devicePixelRatio || 1;
     drawGround(ready.width, ready.height, ratio, settle);
-    if (groundCamera.x !== camera.x || groundCamera.y !== camera.y) {
+    const off = groundShift();
+    if (Math.abs(off.x) > GROUND_STILL || Math.abs(off.y) > GROUND_STILL) {
       // Panning: once the camera stops, draw the ground for where it stopped.
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
@@ -1353,6 +1426,8 @@ export function mountCampLab(
   const still = document.createElement('canvas');
   let stillFor: unknown[] = [];
   let stillSeen: unknown[] = [];
+  /** The map's gestures, once attached (at the end of this function). */
+  let gestures: LabGestures | null = null;
   /** How many frames copied `still` instead of drawing it: for the e2e tests. */
   let stillCopies = 0;
 
@@ -1370,8 +1445,10 @@ export function mountCampLab(
   ): void {
     // The ground, shifted by however far the camera has moved since it was
     // drawn (in whole device pixels, so it is copied, not resampled).
-    const shiftX = Math.round(((groundCamera.x - camera.x) * c - GROUND_MARGIN) * ratio);
-    const shiftY = Math.round(((groundCamera.y - camera.y) * c - GROUND_MARGIN) * ratio);
+    // The ground is kept from the page's top down, so the map's own top comes off.
+    const off = groundShift();
+    const shiftX = Math.round((off.x - GROUND_MARGIN) * ratio);
+    const shiftY = Math.round((off.y - GROUND_MARGIN - mapTopNow()) * ratio);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(ground, shiftX, shiftY);
@@ -2391,17 +2468,18 @@ export function mountCampLab(
     // the other way, so every square stays where it was on the screen and the
     // map only gains or loses rows at its edges (owner: "So the center of
     // the map does not move when it happens").
-    let boxTop: number | null = null;
     new ResizeObserver(() => {
       const box = `${canvas.clientWidth}x${canvas.clientHeight}`;
       const topNow = canvas.getBoundingClientRect().top;
       const c = cellPixels();
-      if (boxTop !== null && topNow !== boxTop && c > 0) {
-        camera = { ...camera, y: camera.y - (boxTop - topNow) / c };
+      if (mapTop !== null && topNow !== mapTop && c > 0) {
+        const dy = -(mapTop - topNow) / c;
+        camera = { ...camera, y: camera.y + dy };
+        gestures?.shiftCamera(dy); // a drag going on carries on from here
       } else if (box === drawnBox) {
         return;
       }
-      boxTop = topNow;
+      mapTop = topNow;
       drawnBox = box;
       draw();
     }).observe(canvas);
@@ -5532,7 +5610,9 @@ export function mountCampLab(
     showTutorial();
   }
 
-  attachLabGestures(canvas, {
+  gestures = attachLabGestures(canvas, {
+    onMoveStart: () => setMapMoving(true),
+    onMoveEnd: () => setMapMoving(false),
     camera: () => camera,
     setCamera: (next) => {
       camera = next;

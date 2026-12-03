@@ -22,6 +22,8 @@ export const CAMP_LOOK = {
   spillAlpha: 0.16,
   /** Greyed squares (seen once, out of range now): how much darker than lit ones. */
   greyedDim: 0.5,
+  /** How long after a drag or pinch of the map ends the bars come back, in milliseconds. */
+  movingBackMs: 450,
   /** The camp marker's radius, as a part of the square. */
   markerRadius: 0.42,
   /** How long the "needs a level 2 camp" cue lasts, in milliseconds. */

@@ -314,6 +314,36 @@ test('a fully revealed map: a short pan draws no ground until it stops, then dra
   expect(await groundDraws(canvas)).toBe(before + 1);
 });
 
+test('a fully revealed map: sliding the bars off and back draws no ground', async ({ page }) => {
+  // The ground is kept from the page's top down, so the map-alone view (and
+  // the map alone while it is moved) only shifts the picture. Large text makes
+  // the bars tall: the slide is then further than the ground's spare margin.
+  const state = revealedWorld();
+  await page.goto('/');
+  await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
+    RUN_KEY,
+    saveFrontier(state),
+  ] as const);
+  await page.reload();
+  await page.addStyleTag({ content: 'html { font-size: 150%; }' });
+  const canvas = page.getByTestId('lab-map');
+  await expect(canvas).toHaveAttribute('data-shown', String(32 * 32));
+  await page.waitForTimeout(500);
+  const before = await groundDraws(canvas);
+  const height = (await canvas.boundingBox())?.height ?? 0;
+  // The ⛶ button's class, set by hand: the button itself is not shown in this world.
+  const slide = (): Promise<boolean> =>
+    page.getByTestId('lab2').evaluate((el) => el.classList.toggle('lab2-wide'));
+  await slide();
+  await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(height);
+  await page.waitForTimeout(500);
+  expect(await groundDraws(canvas)).toBe(before);
+  await slide();
+  await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBe(height);
+  await page.waitForTimeout(500);
+  expect(await groundDraws(canvas)).toBe(before);
+});
+
 test('a tap on a full map updates the counter in place: no chip is built again', async ({
   page,
 }) => {

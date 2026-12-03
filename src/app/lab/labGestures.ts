@@ -39,10 +39,24 @@ export interface LabGestureHooks {
   grab?: (x: number, y: number) => boolean;
   /** The finger, dragging what it grabbed, is over square (x, y) now. */
   onGrabMove?: (x: number, y: number) => void;
+  /** A drag or a pinch of the map has begun. Optional. */
+  onMoveStart?: () => void;
+  /** The drag or pinch is over: every finger has lifted. Optional. */
+  onMoveEnd?: () => void;
+}
+
+/** What `attachLabGestures` gives back. */
+export interface LabGestures {
+  /**
+   * The screen moved the camera by `dy` squares down while a drag or pinch
+   * may be going on (the map's box moved on the page): the gesture carries on
+   * from the moved camera, not from where it began.
+   */
+  shiftCamera: (dy: number) => void;
 }
 
 /** Listen for drags, pinches, the wheel and taps on `canvas`. */
-export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHooks): void {
+export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHooks): LabGestures {
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: {
     kind: 'press' | 'drag' | 'pinch' | 'held' | 'grab';
@@ -107,6 +121,7 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
       stopHoldTimer();
       // A second finger lets go of a hold: nothing is dug.
       if (gesture.kind === 'held') hooks.onHoldEnd?.(null, true);
+      if (gesture.kind !== 'drag' && gesture.kind !== 'pinch') hooks.onMoveStart?.();
       gesture.kind = 'pinch';
       gesture.camera = { ...hooks.camera() };
       gesture.pinchDistance = fingers.distance;
@@ -196,6 +211,7 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
     if (gesture.kind === 'press' && Math.hypot(dx, dy) > PREVIEW_MAP.dragThresholdPx) {
       gesture.kind = 'drag';
       stopHoldTimer();
+      hooks.onMoveStart?.();
     }
     if (gesture.kind === 'drag') {
       hooks.setCamera(pannedLab(gesture.camera, dx, dy, hooks.ground(), view()));
@@ -219,6 +235,7 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
     stopHoldTimer();
     const ended = gesture;
     gesture = null;
+    if (ended.kind === 'drag' || ended.kind === 'pinch') hooks.onMoveEnd?.();
     if (ended.kind === 'held') {
       hooks.onHoldEnd?.(squareAt(event.clientX, event.clientY), cancelled);
       return;
@@ -249,4 +266,10 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
   window.addEventListener('resize', () => {
     hooks.setCamera(clampLabCamera(hooks.camera(), hooks.ground(), view()));
   });
+
+  return {
+    shiftCamera: (dy) => {
+      if (gesture !== null) gesture.camera = { ...gesture.camera, y: gesture.camera.y + dy };
+    },
+  };
 }
