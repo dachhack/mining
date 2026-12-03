@@ -227,6 +227,7 @@ import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
 import { artUrl, drawIcon, iconsSettled, loadIcons } from './art';
+import { penFull, readyText, smelterState } from './campReady';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
@@ -1680,6 +1681,11 @@ export function mountCampLab(
     canvas.dataset['shown'] = String(sights.filter((s) => s === 'shown').length);
     canvas.dataset['greyed'] = String(sights.filter((s) => s === 'greyed').length);
     canvas.dataset['camps'] = String(world.camps.length);
+    // What waits for the player (campReady.ts): badges on the map.
+    canvas.dataset['smeltersDone'] = String(
+      world.camps.filter((k) => smelterState(k) === 'done').length,
+    );
+    canvas.dataset['pensFull'] = String(world.camps.filter((k) => penFull(k)).length);
     // For the e2e tests: the shift, and where the animals are.
     canvas.dataset['shift'] = String(world.turn.shift);
     canvas.dataset['animals'] = world.surface.animals.map((a) => `${a.x},${a.y}`).join(' ');
@@ -2023,6 +2029,27 @@ export function mountCampLab(
     const addOn = c * 0.76;
     const rowY = cy - tagOff;
     if (camp.pen) drawIcon(ctx, 'pen', cx, rowY, addOn);
+    // What waits for the player (campReady.ts): a badge at the corner of the
+    // square. A full pen: its count on gold. A smelter with no ore left: a
+    // tick on green; with ore but no coal: a ! on red.
+    const badge = (bx: number, by: number, text: string, fill: string): void => {
+      const br = Math.max(5, c * 0.2);
+      ctx.save();
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#18130f';
+      ctx.lineWidth = Math.max(1, c * 0.04);
+      ctx.beginPath();
+      ctx.arc(bx + c * 0.3, by - c * 0.28, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#18130f';
+      ctx.font = `800 ${Math.round(br * 1.4)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + c * 0.3, by - c * 0.28 + br * 0.08);
+      ctx.restore();
+    };
+    if (penFull(camp)) badge(cx, rowY, String(camp.penned), '#ffd666');
     // Until its picture has loaded, a smelter is a small flame in a tag.
     if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
@@ -2037,6 +2064,10 @@ export function mountCampLab(
       ctx.quadraticCurveTo(fx - tagR * 0.65, ty, fx, ty - tagR * 0.7);
       ctx.fill();
     }
+
+    const smelting = smelterState(camp);
+    if (smelting === 'done') badge(cx - tagOff, ty, '✓', '#7fd66b');
+    if (smelting === 'noCoal') badge(cx - tagOff, ty, '!', '#ff7a5c');
 
     // A lantern: a small warm light in a tag in the top left square. A watch
     // tower is its picture there instead.
@@ -4029,7 +4060,13 @@ export function mountCampLab(
       const row = element('div', 'lab2-actions');
       // Short, so it fits beside its buttons on a phone: "🐑 2/4 · lamb in 3".
       const breeding =
-        camp.breedIn > 0 ? ` · lamb in ${camp.breedIn}` : camp.penned < 2 ? ' · 2 breed' : '';
+        camp.breedIn > 0
+          ? ` · lamb in ${camp.breedIn}`
+          : camp.penned < 2
+            ? ' · 2 breed'
+            : penFull(camp)
+              ? ' · full: take some out'
+              : '';
       const has = element(
         'span',
         'lab2-panel-line',
@@ -4773,6 +4810,7 @@ export function mountCampLab(
   function finishShift(): void {
     const before = world.surface.animals;
     const dragonsBefore = world.hazards.dragons;
+    const campsBefore = world.camps;
     const result = endShift(world);
     if (result.report === null) {
       return;
@@ -4790,7 +4828,9 @@ export function mountCampLab(
     }
     // The prospectors' word comes with the night's news (prospectText.ts).
     const text =
-      shiftText(result.report, result.world.turn) + prospectsText(campProspects(result.world));
+      shiftText(result.report, result.world.turn) +
+      readyText(campsBefore, result.world.camps) +
+      prospectsText(campProspects(result.world));
     setHint(text, result.report.unpaid.length > 0);
     if (result.report.raid !== null) {
       raidedLastNight = true;

@@ -3,7 +3,7 @@
 // sapling pulls it up without digging.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_BLAST, FRONTIER_MINERS } from '../../src/data/frontier';
+import { FRONTIER_BLAST, FRONTIER_MINERS, FRONTIER_PEN } from '../../src/data/frontier';
 import {
   blastPlan,
   createFrontier,
@@ -319,4 +319,33 @@ test('the ⛶ button shows the map alone: no title, counts or idle tray, and a t
   await wide.click();
   await expect(page.getByTestId('lab-counter')).toBeVisible();
   await expect(page.getByTestId('lab2-tray')).toBeVisible();
+});
+
+test('the map marks a smelter that has smelted all its ore and a pen that is full; the pen’s panel says so', async ({
+  page,
+}) => {
+  // Owner: "We need to show when the smelter is done and when there are
+  // sheep ready to be removed from pens."
+  const start = createFrontier(110);
+  const ready: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({
+      ...c,
+      level: 2,
+      smelter: true,
+      smelterLevel: 1,
+      pen: true,
+      penned: FRONTIER_PEN.capacity,
+    })),
+  };
+  const canvas = await openGame(page, ready);
+  await expect(canvas).toHaveAttribute('data-smelters-done', '1');
+  await expect(canvas).toHaveAttribute('data-pens-full', '1');
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const at = await pointOf(canvas, camp.x, camp.y);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('lab2-camp-pen')).toContainText('full: take some out');
+  // Taking one out clears the pen's mark.
+  await page.getByTestId('lab2-pen-out').click();
+  await expect(canvas).toHaveAttribute('data-pens-full', '0');
 });
