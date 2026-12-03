@@ -1919,15 +1919,68 @@ body[data-screen='lab2'] {
   bottom: 152px;
 }
 
-/* The map alone: no title, no counts, and no tray while nothing is selected. */
+/* The map alone: no title, no counts, and no tray while nothing is selected.
+   They slide off, the title and counts up and the tray down, and the map
+   grows into their room (owner: "Slide the footer and header off"). Each is
+   moved by a negative margin as large as itself (its height is kept in a
+   variable by campScreen.ts), so the map's box grows as they go; once gone
+   they are hidden from taps and screen readers too. */
+.lab2 {
+  overflow: clip; /* what has slid off is not drawn, and the page does not scroll to it */
+}
+
+.lab2 > .lab-top,
+.lab2 > .lab-counter,
+.lab2 > .lab2-tray {
+  transition:
+    margin 260ms ease,
+    opacity 200ms ease,
+    visibility 0s;
+}
+
 .lab2.lab2-wide > .lab-top,
 .lab2.lab2-wide > .lab-counter,
 .lab2.lab2-wide[data-mode='idle'] > .lab2-tray {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    margin 260ms ease,
+    opacity 200ms ease,
+    visibility 0s 260ms;
 }
 
-.lab2.lab2-wide {
-  padding-top: 8px;
+.lab2.lab2-wide > .lab-top {
+  margin-top: calc(8px - var(--wide-top, 0px));
+}
+
+.lab2.lab2-wide > .lab-counter {
+  margin-top: calc(0px - var(--wide-counter, 0px));
+  margin-bottom: 0;
+}
+
+.lab2.lab2-wide[data-mode='idle'] > .lab2-tray {
+  margin-bottom: calc(-12px - var(--wide-tray, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab2 > .lab-top,
+  .lab2 > .lab-counter,
+  .lab2 > .lab2-tray,
+  .lab2.lab2-wide > .lab-top,
+  .lab2.lab2-wide > .lab-counter,
+  .lab2.lab2-wide[data-mode='idle'] > .lab2-tray {
+    transition: none;
+  }
+}
+
+/* A phone on its side lays the page out as a grid: there they are simply gone. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .lab2.lab2-wide > .lab-top,
+  .lab2.lab2-wide > .lab-counter,
+  .lab2.lab2-wide[data-mode='idle'] > .lab2-tray {
+    display: none;
+  }
 }
 
 .lab .lab2-show-dig[hidden] {

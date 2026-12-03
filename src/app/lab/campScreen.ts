@@ -939,6 +939,19 @@ export function mountCampLab(
 
   page.append(top.bar, counter, frame, hint, tray, bookCard);
   root.replaceChildren(page);
+  // For the map-alone view's slide (lab.css): each bar's height, kept in a
+  // variable as it changes, so a negative margin of that size moves it off.
+  if (typeof ResizeObserver !== 'undefined') {
+    const bars: [HTMLElement, string][] = [
+      [top.bar, '--wide-top'],
+      [counter, '--wide-counter'],
+      [tray, '--wide-tray'],
+    ];
+    const keep = new ResizeObserver(() => {
+      for (const [bar, name] of bars) page.style.setProperty(name, `${bar.offsetHeight}px`);
+    });
+    for (const [bar] of bars) keep.observe(bar);
+  }
 
   // The phone's back button: Android's WebView goes back in the page's
   // history. Opening the book adds a history entry (same address, so the

@@ -34,3 +34,11 @@ Screen only: no rule, no state and no golden run changed.
 
 Checked by `tests/e2e/miners.spec.ts` (the map-alone view) and by looking at
 a camp with all three add-ons.
+
+Later (owner: "Let's make the full view have a bit of animation. Slide the
+footer and header off"): the title and the counts slide up and the tray
+slides down, over 260 ms, and the map grows into their room as they go;
+they slide back the same way. Each is moved by a negative margin of its own
+height, which `campScreen.ts` keeps in a CSS variable. With the phone's
+"reduce motion" setting they go at once, and on a phone on its side (the
+grid layout) they are simply hidden, as before.
