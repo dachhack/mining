@@ -54,6 +54,9 @@ jobs:
       - run: npm ci
       # The web build, into dist/.
       - run: npm run build
+        env:
+          # Shown next to the game's title, after the engine's version (src/app/version.ts).
+          VITE_BUILD: ${{ github.run_number }}
       # Copy dist/ into the Android project (android/app/src/main/assets/public).
       - run: npx cap sync android
       # Capacitor 8's Android project is compiled for Java 21.

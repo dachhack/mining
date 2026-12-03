@@ -7,7 +7,7 @@ import { FRONTIER_SHIFT } from '../../src/data/frontier';
 import { STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
 import { ROTATING_TIPS } from '../../src/app/lab/tutorial';
 import { campTap, newCampWorld, sightMap } from '../../src/app/lab/campWorld';
-import { createFrontier, saveFrontier } from '../../src/engine';
+import { ENGINE_VERSION, createFrontier, saveFrontier } from '../../src/engine';
 
 /** Skip the night that follows End shift or Rest (a tap on it), and see it go. */
 async function skipNight(page: Page): Promise<void> {
@@ -59,7 +59,9 @@ test('the app opens on the game; the old game and the labs are under Other versi
 }) => {
   await page.goto('/');
   await expect(page.getByTestId('lab2')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mining Game' })).toBeVisible();
+  // The game's name, and its version on the line under it.
+  await expect(page.getByRole('heading', { name: 'Cosy Miner' })).toBeVisible();
+  await expect(page.getByTestId('lab-subtitle')).toHaveText(`v${ENGINE_VERSION}`);
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-shift', '1');
   // A brand-new run opens with the story (below): skip it.
   await page.getByTestId('lab2-story-skip').click();
@@ -68,7 +70,7 @@ test('the app opens on the game; the old game and the labs are under Other versi
   await expect(page.getByTestId('launch-game')).toBeVisible();
   await expect(page.getByTestId('launch-lab1')).toBeVisible();
   await page.getByTestId('launch-play').click();
-  await expect(page.getByRole('heading', { name: 'Mining Game' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cosy Miner' })).toBeVisible();
 });
 
 test('a run is saved every shift and carries on when the app opens again', async ({ page }) => {

@@ -1,4 +1,4 @@
-# Mining Game
+# Cosy Miner
 
 A turn-based roguelike for Android and iOS: mine a 32×32×32 cube from the top down, fulfil a contract, and escape.
 

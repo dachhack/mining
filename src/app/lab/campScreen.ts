@@ -244,6 +244,7 @@ import {
 } from './tutorial';
 import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
+import { GAME_TITLE, GAME_VERSION } from '../version';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
@@ -774,7 +775,7 @@ export function mountCampLab(
   const page = element('main', 'lab lab2');
   page.dataset['testid'] = 'lab2';
   const top = asGame
-    ? labTopBar('Mining Game', 'Camps and fog', onBack, 'Other versions')
+    ? labTopBar(GAME_TITLE, GAME_VERSION, onBack, 'Other versions')
     : labTopBar('Lab 2', 'Camps and fog', onBack);
   if (asGame) {
     top.newWorld.textContent = 'New run';
