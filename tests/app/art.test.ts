@@ -31,7 +31,7 @@ describe('the pictures', () => {
     const source = readFileSync('src/app/lab/art.ts', 'utf8');
     const block = /const ICONS = \{([^}]*)\}/.exec(source)?.[1] ?? '';
     const files = [...block.matchAll(/'([a-z-]+)'/g)].map((m) => m[1] ?? '');
-    expect(files.length).toBeGreaterThanOrEqual(14);
+    expect(files.length).toBeGreaterThanOrEqual(12);
     for (const file of files) {
       expect(existsSync(`public/art/icons/${file}.webp`), file).toBe(true);
     }

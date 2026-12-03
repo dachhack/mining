@@ -11,8 +11,6 @@
 
 /** The pictures for the map, by name: the file in public/art/icons, without its ending. */
 const ICONS = {
-  camp: 'camp',
-  deepCamp: 'deep-camp',
   sawHouse: 'saw-house',
   sugarShack: 'sugar-shack',
   ciderHouse: 'cider-house',

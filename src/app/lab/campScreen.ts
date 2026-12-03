@@ -1963,64 +1963,51 @@ export function mountCampLab(
     // Its defenses round the edge (hazards PR 5): stakes, a wall, a gatehouse.
     drawCampWall(ctx, base, c, camp.defense);
     const r = c * CAMP_LOOK.markerRadius;
-    // The camp's picture (art.ts), over most of its 3 x 3, with a soft shadow
-    // under it; a brighter ring round its ground says it is selected.
+    // The camp is the disc with a tent, as before the pictures (owner, on
+    // the build with a pictured camp: "Let's just use the old camp icon and
+    // place the additions above it ... so they don't intersect with the wall.
+    // Each icon in a separate square"). Its additions (the watch tower, the
+    // pen, the smelter) are pictures in the three squares of the top row of
+    // its 3 x 3, each inside its own square and clear of the wall; with any
+    // of them the disc sits a little lower, clear of that row.
+    const addOns = camp.pen || camp.smelter || camp.tower;
+    const my = cy + (addOns ? c * 0.3 : 0);
+    const tagOff = r * 0.78;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
-    // (Owner, on the first build with pictures: "A lot of icon crowding.
-    // Maybe make the camp smaller." The tent is smaller, and moves right to
-    // leave a clear column on the left when the camp has add-ons there.)
-    const addOns = camp.pen || camp.smelter || camp.tower;
-    const pictured = drawIcon(
-      ctx,
-      camp.deep ? 'deepCamp' : 'camp',
-      cx + (addOns ? c * 0.32 : 0),
-      cy,
-      c * (addOns ? 1.7 : 1.9),
-    );
+    ctx.fillStyle = CAMP_MARKS.markerDisc;
+    ctx.beginPath();
+    ctx.arc(cx, my, r, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
-    // The tags (level, fire, lantern, defenses) sit at the corners of the
-    // camp's ground when it has a picture, clear of it; round the disc otherwise.
-    const tagOff = pictured ? c * 0.98 : r * 0.78;
-    if (!pictured) {
-      // Until the picture has loaded: the disc with a tent, as it always was.
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = c * 0.2;
-      ctx.fillStyle = CAMP_MARKS.markerDisc;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
-      ctx.strokeStyle = CAMP_MARKS.markerRing;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.lineWidth = Math.max(2, c * (selected ? 0.1 : 0.07));
+    ctx.strokeStyle = CAMP_MARKS.markerRing;
+    ctx.beginPath();
+    ctx.arc(cx, my, r, 0, Math.PI * 2);
+    ctx.stroke();
 
-      // The tent: a triangle with a door.
-      const t = r * 0.62;
-      ctx.fillStyle = CAMP_MARKS.tent;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - t);
-      ctx.lineTo(cx + t, cy + t * 0.7);
-      ctx.lineTo(cx - t, cy + t * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = CAMP_MARKS.tentDoor;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - t * 0.05);
-      ctx.lineTo(cx + t * 0.32, cy + t * 0.7);
-      ctx.lineTo(cx - t * 0.32, cy + t * 0.7);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // The tent: a triangle with a door.
+    const t = r * 0.62;
+    ctx.fillStyle = CAMP_MARKS.tent;
+    ctx.beginPath();
+    ctx.moveTo(cx, my - t);
+    ctx.lineTo(cx + t, my + t * 0.7);
+    ctx.lineTo(cx - t, my + t * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = CAMP_MARKS.tentDoor;
+    ctx.beginPath();
+    ctx.moveTo(cx, my - t * 0.05);
+    ctx.lineTo(cx + t * 0.32, my + t * 0.7);
+    ctx.lineTo(cx - t * 0.32, my + t * 0.7);
+    ctx.closePath();
+    ctx.fill();
 
     // The level, in a small tag at the bottom right.
     const tagR = Math.max(6, c * 0.17);
     const tx = cx + tagOff;
-    const ty = cy + tagOff;
+    const ty = my + tagOff;
     ctx.fillStyle = CAMP_MARKS.levelTag;
     ctx.beginPath();
     ctx.arc(tx, ty, tagR, 0, Math.PI * 2);
@@ -2032,12 +2019,12 @@ export function mountCampLab(
     // A deep camp's tag says D: it has no level to grow (progression PR 6).
     ctx.fillText(camp.deep ? (camp.shaft ? 'D2' : 'D') : String(camp.level), tx, ty + tagR * 0.06);
 
-    // A smelter: a small flame in a tag at the bottom left.
-    // With pictures, the add-ons are small pictures at the camp's edge: the
-    // smelter bottom left, the pen at the left, the lantern or tower top left.
-    const addOn = c * 0.84;
-    if (camp.pen) drawIcon(ctx, 'pen', cx - tagOff, cy, addOn);
-    if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
+    // The additions, each in its own square of the top row: tower, pen, smelter.
+    const addOn = c * 0.76;
+    const rowY = cy - c * 0.95;
+    if (camp.pen) drawIcon(ctx, 'pen', cx, rowY, addOn);
+    // Until its picture has loaded, a smelter is a small flame in a tag at the bottom left.
+    if (camp.smelter && !drawIcon(ctx, 'smelter', cx + c * 0.95, rowY, addOn)) {
       const fx = cx - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
@@ -2051,13 +2038,11 @@ export function mountCampLab(
       ctx.fill();
     }
 
-    // A lantern: a small warm light in a tag at the top left.
-    if (
-      camp.lantern &&
-      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.1))
-    ) {
+    // A lantern: a small warm light in a tag at the top left of the disc. A
+    // watch tower is its picture in the top row instead.
+    if (camp.lantern && !(camp.tower && drawIcon(ctx, 'watchTower', cx - c * 0.95, rowY, addOn))) {
       const lx = cx - tagOff;
-      const ly = cy - tagOff;
+      const ly = my - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
       ctx.beginPath();
       ctx.arc(lx, ly, tagR, 0, Math.PI * 2);
@@ -2083,7 +2068,7 @@ export function mountCampLab(
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
-    drawDefenseTag(ctx, cx + tagOff, cy - tagOff, tagR * 2, camp.defense);
+    drawDefenseTag(ctx, cx + tagOff, my - tagOff, tagR * 2, camp.defense);
   }
 
   /** A circle round square (x, y) at `radius` squares, as the ring a camp lights. */

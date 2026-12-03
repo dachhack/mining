@@ -1,15 +1,20 @@
-# 0093: A smaller camp picture, and the map alone
+# 0093: The camp's additions above the old camp icon, and the map alone
 
 The owner, on the first build with pictures (a camp with a pen and a
 smelter): "A lot of icon crowding. Maybe make the camp smaller. Also if we
 could quick snap to a view without the info bars so the mining area is
 larger."
 
-- **The camp's picture is smaller.** The tent was 2.3 squares across on the
-  camp's 3 x 3 and the pen, smelter and tower were drawn over its left side.
-  It is now 1.9 squares, or 1.7 and moved right when the camp has one of
-  those add-ons; they are 0.84 of a square in a column down the left edge,
-  clear of the tent.
+- **The camp is the old disc with a tent again.** A smaller tent picture
+  was tried first; the owner then said: "Let's just use the old camp icon
+  and place the additions above it and place them so they don't intersect
+  with the wall. Each icon in a separate square." So the camp and deep camp
+  pictures are no longer used (their files are removed). The watch tower,
+  the pen and the smelter are pictures in the three squares of the top row
+  of the camp's 3 x 3, one each (left, middle, right), 0.76 of a square
+  across so they stay inside their square and off the wall. With any of
+  them the disc sits 0.3 of a square lower, clear of that row. A plain
+  lantern, the level and the defenses stay as tags on the disc.
 - **The map alone** (the ⛶ button on the map, above #). The title, the row of
   counts and the tray's idle contents (pinned recipes, the legend) are
   hidden and the map takes their room. The hint line stays, since it says
