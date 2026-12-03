@@ -96,6 +96,29 @@ test('the run is over after its last shift, scored in coins', async ({ page }) =
   await expect(over).toContainText('🪙 42 coins');
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-status', 'finished');
   await expect(page.getByTestId('lab2-end-shift')).toBeDisabled();
+  // After the last night, the whole screen says how the run went (owner, on
+  // that banner: "Fuller end please").
+  await page.getByTestId('lab2-night').click();
+  const end = page.getByTestId('lab2-end');
+  await expect(end).toBeVisible();
+  await expect(end).toContainText('Winter closes the pass');
+  await expect(page.getByTestId('lab2-end-score')).toHaveAttribute('data-coins', '42');
+  await expect(page.getByTestId('lab2-end-score')).toContainText(`${FRONTIER_RUN.shifts} shifts`);
+  await expect(page.getByTestId('lab2-end-feats')).toHaveAttribute('data-earned', '1');
+  await expect(page.getByTestId('lab2-end-feats')).toContainText('Before the pass closed');
+  await expect(page.getByTestId('lab2-end-heirlooms')).toContainText('still in the deep');
+  await expect(page.getByTestId('lab2-end-totals')).toContainText('Squares dug');
+  // "Look at the map" closes it; the HUD no longer counts a shift that will
+  // not be played; the banner over the map opens the summary again.
+  await page.getByTestId('lab2-end-look').click();
+  await expect(end).toHaveCount(0);
+  await expect(page.getByTestId('lab2-hud')).toContainText('Run over');
+  await over.click();
+  await expect(end).toBeVisible();
+  // New run starts again at shift 1.
+  await page.getByTestId('lab2-end-new').click();
+  await expect(end).toHaveCount(0);
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-shift', '1');
 });
 
 test('the market shows what you own of each thing to buy, and an info chip says what it does', async ({

@@ -226,6 +226,8 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
+import { runSummary, showRunEnd } from './runEnd';
+import type { RunEnd } from './runEnd';
 import { prospectText, prospectsText } from './prospectText';
 import { showStory } from './story';
 import {
@@ -4649,9 +4651,10 @@ export function mountCampLab(
   /** The HUD, the shift buttons and the end-of-run banner, from the world's turn. */
   function showHud(): void {
     const turn = world.turn;
-    hudShift.textContent = `Shift ${turn.shift}`;
+    // A run that is over has no next shift to count (it said "Shift 101 ⚡ 165").
+    hudShift.textContent = turn.status === 'active' ? `Shift ${turn.shift}` : 'Run over';
     // Taps left only: with 100 a shift, "100/100" crowds the map's buttons on a 320 px phone.
-    hudTaps.textContent = `⚡ ${turn.tapsLeft}`;
+    hudTaps.textContent = turn.status === 'active' ? `⚡ ${turn.tapsLeft}` : '';
     hudTaps.setAttribute(
       'aria-label',
       `${turn.tapsLeft} of ${tapsPerShift(world.lab.counts)} taps left`,
@@ -4679,8 +4682,8 @@ export function mountCampLab(
     const standing = `✨ ${glory} glory: the family is ${standingOf(glory).toLowerCase()}.`;
     overBanner.textContent =
       turn.status === 'finished'
-        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap ${asGame ? 'New run' : 'New world'} to start again.`
-        : `Mine closed after ${turn.shift} shifts. ${standing} Tap ${asGame ? 'New run' : 'New world'} to start again.`;
+        ? `The pass is closing after ${FRONTIER_RUN.shifts} shifts: 🪙 ${score} coins. ${standing} Tap ${asGame ? 'here for the summary, or New run' : 'New world'} to start again.`
+        : `Mine closed after ${turn.shift} shifts. ${standing} Tap ${asGame ? 'here for the summary, or New run' : 'New world'} to start again.`;
   }
 
   /**
@@ -4733,6 +4736,8 @@ export function mountCampLab(
         cues.start();
         // A market day: the market opens now, after the night, before the day.
         openMarket();
+        // The last night: the run's end, on the whole screen (runEnd.ts).
+        showEnd();
       },
     });
   }
@@ -5307,6 +5312,28 @@ export function mountCampLab(
     });
   }
 
+  // ----- The end of a run (runEnd.ts) -----
+
+  /** The run's last screen while it shows, or `null`. */
+  let runEnd: RunEnd | null = null;
+  /**
+   * Show how the run went, over the whole screen, if it is over (owner, on
+   * the banner that ended a 100-shift run: "Fuller end please"). As the game
+   * only. "Look at the map" closes it; the banner over the map opens it again.
+   */
+  function showEnd(): void {
+    if (!asGame || world.turn.status === 'active' || runEnd !== null) return;
+    runEnd = showRunEnd(root, runSummary(toFrontier(world), loadBestGlory()), {
+      page,
+      newRunLabel: 'New run',
+      onNewRun: () => top.newWorld.click(),
+      onClose: () => {
+        runEnd = null;
+      },
+    });
+  }
+  overBanner.addEventListener('click', showEnd);
+
   function centreOnFirstCamp(): void {
     const first = world.camps[0];
     const v = view();
@@ -5358,4 +5385,6 @@ export function mountCampLab(
   openMarket();
   // A brand-new run opens with the story.
   if (saved === null && seed === null) tellStory();
+  // A saved run that is over opens on its last screen.
+  showEnd();
 }

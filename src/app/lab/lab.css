@@ -1038,7 +1038,9 @@ body[data-screen='lab2'] {
   border: 1px solid #c98c4c;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
   /* Taps go through to the map, which answers them ("This run is over"). */
-  pointer-events: none;
+  /* A tap on it opens the run's summary again (runEnd.ts). */
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .lab2-over[hidden] {
@@ -1531,6 +1533,122 @@ body[data-screen='lab2'] {
   color: #f2e2c4;
   background: rgba(24, 19, 15, 0.88);
   border: 1px solid #7a6650;
+}
+
+/* The end of a run (runEnd.ts): the whole screen, as the story is. The card
+   scrolls; the two buttons stay at the bottom. */
+.lab2-end {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: calc(var(--inset-top, 0px) + 20px) calc(var(--inset-right, 0px) + 16px)
+    calc(var(--inset-bottom, 0px) + 16px) calc(var(--inset-left, 0px) + 16px);
+  background: #0a0806;
+}
+
+.lab2-end-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab2-end-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #cf9550;
+  text-align: center;
+}
+
+.lab2-end-standing {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  color: #f8e9c9;
+  text-align: center;
+}
+
+.lab2-end-score {
+  margin: 0;
+  font-size: 1rem;
+  color: #f2e2c4;
+  text-align: center;
+}
+
+.lab2-end-best {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  color: #a89a84;
+  text-align: center;
+}
+
+.lab2-end-best-new {
+  color: #9be07a;
+  font-weight: 700;
+}
+
+.lab2-end-section {
+  margin: 10px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid #3f362f;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cf9550;
+}
+
+.lab2-end-list,
+.lab2-end-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lab2-end-earned,
+.lab2-end-missed,
+.lab2-end-total {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: #f2e2c4;
+}
+
+.lab2-end-missed {
+  color: #8f8578;
+}
+
+.lab2-end-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lab2-end-total-value {
+  font-weight: 700;
+}
+
+.lab2-end-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.lab2-end-actions > button {
+  flex: 1 1 0;
 }
 
 /* Accomplishments (owner, after the 0.26.0 build): the toast over the map

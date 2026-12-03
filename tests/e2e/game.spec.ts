@@ -124,8 +124,13 @@ test('a closed mine stays closed when the app opens again', async ({ page }) => 
   await page.reload();
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-status', 'closed');
   await expect(page.getByTestId('lab2-over')).toContainText('Mine closed');
-  // New run needs one tap once the run is over.
-  await page.getByTestId('new-run').click();
+  // A run that is over opens on its last screen (runEnd.ts), which says so.
+  const end = page.getByTestId('lab2-end');
+  await expect(end).toBeVisible();
+  await expect(end).toContainText('The mine is closed');
+  // New run, from there, needs one tap once the run is over.
+  await page.getByTestId('lab2-end-new').click();
+  await expect(end).toHaveCount(0);
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-status', 'active');
 });
 
