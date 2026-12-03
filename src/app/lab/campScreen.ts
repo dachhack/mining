@@ -226,7 +226,7 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
-import { artUrl, drawIcon, iconsSettled, loadIcons } from './art';
+import { SHEEP_LOOKS, artUrl, drawIcon, iconsSettled, loadIcons } from './art';
 import { penFull, readyText, smelterState } from './campReady';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
@@ -1811,13 +1811,18 @@ export function mountCampLab(
         ay = step.y + (animal.y - step.y) * t;
       }
       const { px, py } = toPx(ax, ay);
-      // The picture's head points down the screen; the code's drawing faces
-      // right. Turned to face the way the animal last stepped.
-      ctx.save();
-      ctx.translate(px + c / 2, py + c / 2);
-      ctx.rotate(facing - Math.PI / 2);
-      const hasPicture = drawIcon(ctx, 'sheep', 0, 0, c * 0.86);
-      ctx.restore();
+      // A picture of a sheep, upright (turned round, it looked like a bug:
+      // owner, on the first build with it). Each animal keeps one of the
+      // looks; one drawn walking left is mirrored after a step to the right.
+      const look = SHEEP_LOOKS[animal.id % SHEEP_LOOKS.length];
+      let hasPicture = false;
+      if (look !== undefined) {
+        ctx.save();
+        ctx.translate(px + c / 2, py + c / 2);
+        if (look.side && step !== undefined && Math.cos(facing) > 0.5) ctx.scale(-1, 1);
+        hasPicture = drawIcon(ctx, look.icon, 0, 0, c * 0.92);
+        ctx.restore();
+      }
       if (!hasPicture) drawAnimal(ctx, px + c / 2, py + c / 2, c, facing);
     }
   }
