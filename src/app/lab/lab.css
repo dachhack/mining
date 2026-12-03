@@ -1914,6 +1914,22 @@ body[data-screen='lab2'] {
   font-weight: 700;
 }
 
+/* The map-alone button sits above the # one. */
+.lab .lab2-show-dig.lab2-wide-button {
+  bottom: 152px;
+}
+
+/* The map alone: no title, no counts, and no tray while nothing is selected. */
+.lab2.lab2-wide > .lab-top,
+.lab2.lab2-wide > .lab-counter,
+.lab2.lab2-wide[data-mode='idle'] > .lab2-tray {
+  display: none;
+}
+
+.lab2.lab2-wide {
+  padding-top: 8px;
+}
+
 .lab .lab2-show-dig[hidden] {
   display: none;
 }

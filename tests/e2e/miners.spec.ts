@@ -292,3 +292,31 @@ test('the # button prints each dug square’s depth on it, and hides them again'
   await expect(canvas).toHaveAttribute('data-depths-shown', 'false');
   expect(await picture()).toBe(plain);
 });
+
+test('the ⛶ button shows the map alone: no title, counts or idle tray, and a taller map; it is kept', async ({
+  page,
+}) => {
+  // Owner, on the first build with pictures: "if we could quick snap to a
+  // view without the info bars so the mining area is larger."
+  const canvas = await openGame(page, createFrontier(110));
+  const wide = page.getByTestId('lab2-wide');
+  await expect(wide).toHaveAttribute('aria-pressed', 'false');
+  const before = (await canvas.boundingBox())?.height ?? 0;
+  await wide.click();
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab-counter')).toBeHidden();
+  await expect(page.getByTestId('lab2-tray')).toBeHidden();
+  await expect(page.getByTestId('lab-hint')).toBeVisible();
+  await expect
+    .poll(async () => (await canvas.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(before + 150);
+  // The buttons that open things are on the map, and what they open shows.
+  await page.getByTestId('lab2-place-tool').click();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+  // Kept over a reload; a second tap brings the bars back.
+  await page.reload();
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await wide.click();
+  await expect(page.getByTestId('lab-counter')).toBeVisible();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+});

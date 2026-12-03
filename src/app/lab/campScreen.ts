@@ -424,6 +424,9 @@ function loadJson(key: string): unknown {
   }
 }
 
+/** Where the choice of the map-alone view is kept. */
+const WIDE_KEY = 'mining-game.wide';
+
 /** Keep `value` as JSON under `key`; nothing happens without storage. */
 function saveJson(key: string, value: unknown): void {
   try {
@@ -876,7 +879,29 @@ export function mountCampLab(
   showDepthButton.setAttribute('aria-label', 'Show each square’s depth');
   showDepthButton.setAttribute('aria-pressed', 'false');
   showDepthButton.title = 'Show each square’s depth';
+  // Above the # button: the map alone (owner, on the first build with
+  // pictures: "quick snap to a view without the info bars so the mining area
+  // is larger"). The title, the counts and the idle tray go; a panel still
+  // opens in the tray when something is selected. Kept between visits.
+  const wideButton = button('lab2-show-dig lab2-wide-button', '⛶');
+  wideButton.dataset['testid'] = 'lab2-wide';
+  wideButton.setAttribute('aria-label', 'Show the map alone');
+  wideButton.title = 'Show the map alone';
+  const setWide = (wide: boolean): void => {
+    page.classList.toggle('lab2-wide', wide);
+    wideButton.setAttribute('aria-pressed', String(wide));
+    wideButton.classList.toggle('lab2-show-dig-on', wide);
+  };
+  setWide(loadJson(WIDE_KEY) === true);
+  wideButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const wide = !page.classList.contains('lab2-wide');
+    setWide(wide);
+    saveJson(WIDE_KEY, wide);
+  });
+  page.dataset['mode'] = 'idle';
   frame.append(
+    wideButton,
     hud,
     shiftButtons,
     mapButtons,
@@ -1943,7 +1968,17 @@ export function mountCampLab(
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = c * 0.2;
-    const pictured = drawIcon(ctx, camp.deep ? 'deepCamp' : 'camp', cx, cy, c * 2.3);
+    // (Owner, on the first build with pictures: "A lot of icon crowding.
+    // Maybe make the camp smaller." The tent is smaller, and moves right to
+    // leave a clear column on the left when the camp has add-ons there.)
+    const addOns = camp.pen || camp.smelter || camp.tower;
+    const pictured = drawIcon(
+      ctx,
+      camp.deep ? 'deepCamp' : 'camp',
+      cx + (addOns ? c * 0.32 : 0),
+      cy,
+      c * (addOns ? 1.7 : 1.9),
+    );
     ctx.restore();
     // The tags (level, fire, lantern, defenses) sit at the corners of the
     // camp's ground when it has a picture, clear of it; round the disc otherwise.
@@ -2000,7 +2035,7 @@ export function mountCampLab(
     // A smelter: a small flame in a tag at the bottom left.
     // With pictures, the add-ons are small pictures at the camp's edge: the
     // smelter bottom left, the pen at the left, the lantern or tower top left.
-    const addOn = c * 0.95;
+    const addOn = c * 0.84;
     if (camp.pen) drawIcon(ctx, 'pen', cx - tagOff, cy, addOn);
     if (camp.smelter && !drawIcon(ctx, 'smelter', cx - tagOff, ty, addOn)) {
       const fx = cx - tagOff;
@@ -2019,7 +2054,7 @@ export function mountCampLab(
     // A lantern: a small warm light in a tag at the top left.
     if (
       camp.lantern &&
-      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.15))
+      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, cy - tagOff, addOn * 1.1))
     ) {
       const lx = cx - tagOff;
       const ly = cy - tagOff;
@@ -4391,6 +4426,7 @@ export function mountCampLab(
       // The card covers the ⛏ button's place: it comes back with the ?.
       showDigButton.hidden = isOpen;
       showDepthButton.hidden = isOpen;
+      wideButton.hidden = isOpen;
     };
     tutorialMin.hidden = false;
     // A tip first: one sentence, once ever, until "Got it".
@@ -4466,6 +4502,7 @@ export function mountCampLab(
 
   function setMode(next: Mode): void {
     mode = next;
+    page.dataset['mode'] = mode.kind; // for the map-alone view: the idle tray is hidden
     if (mode.kind !== 'placing') placingDeep = false;
     preview =
       mode.kind === 'placing' && mode.target !== null
