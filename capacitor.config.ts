@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   // The Android package name. It can never change once an app is on the
   // Play Store, so it was chosen by the owner.
   appId: 'com.dachhack.mininggame',
-  appName: 'Mining Game',
+  appName: 'Cosy Miner',
   webDir: 'dist',
 };
 

@@ -14,6 +14,7 @@
 // them has to tidy up after itself. Later labs add a button and a hash here.
 
 import { ENGINE_VERSION } from '../engine';
+import { GAME_TITLE } from './version';
 import { mountCampLab } from './lab/campScreen';
 import { mountLab } from './lab/labScreen';
 import { mountPreview } from './preview';
@@ -30,7 +31,7 @@ interface LaunchEntry {
 const ENTRIES: LaunchEntry[] = [
   {
     hash: 'play',
-    title: 'The game',
+    title: GAME_TITLE,
     blurb: 'Camps, fog and shifts: your saved run.',
     testid: 'launch-play',
   },

@@ -65,7 +65,10 @@ export function labTopBar(
   const seedText = element('span', 'lab-seed');
   seedText.dataset['testid'] = 'lab-seed';
   const subline = element('p', 'lab-subline');
-  subline.append(element('span', 'lab-subtitle', subtitle), ' · ', seedText);
+  // (For the game the subtitle is its version: src/app/version.ts.)
+  const subtitleText = element('span', 'lab-subtitle', subtitle);
+  subtitleText.dataset['testid'] = 'lab-subtitle';
+  subline.append(subtitleText, ' · ', seedText);
   titleBox.append(element('h1', 'lab-title', title), subline);
   const newWorld = button('lab-new', 'New world');
   bar.append(back, titleBox, newWorld);

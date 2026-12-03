@@ -1,6 +1,6 @@
-# Mining Game — Game Design Doc (v0.3)
+# Cosy Miner — Game Design Doc (v0.3)
 
-Working title: **Mining Game**. A turn-based roguelike for Android and iOS. The player looks down on a 32×32×32 cube from above. Camps light the ground around them; the rest is fog. Shift by shift, the player gathers from the surface, digs a terraced pit under the level rule, and pushes camps out into the dark, while feeding the crew.
+Title: **Cosy Miner** (owner, 2026-12-03; note 0097; "Mining Game" was the working title, and the old game under Other versions keeps it). A turn-based roguelike for Android and iOS. The player looks down on a 32×32×32 cube from above. Camps light the ground around them; the rest is fog. Shift by shift, the player gathers from the surface, digs a terraced pit under the level rule, and pushes camps out into the dark, while feeding the crew.
 
 **How to read this doc**
 - **[Decided]** marks a choice the designer (Matt) has made. Do not change these without asking.
@@ -489,7 +489,7 @@ With 100 taps, upkeep takes about 2 taps a shift: close to trivial, and the owne
 1. Run length targets and the contracts (sections 8 and 12): a run is now 100 shifts (owner, 2026-11-23); the progression plan's defaults are questions 167 to 176.
 2. Art direction and audio: pixel art chosen (decision note 0004); details open.
 3. Monetisation: not yet discussed.
-4. Game title.
+4. ~~Game title.~~ Decided: Cosy Miner (note 0097).
 
 Answered by the owner on 2026-11-23, to be built next: smelting and crafting (questions 159 and 161 to 164; `docs/plans/smelting-and-crafting.md`), and upkeep stays easy at 100 taps (question 160).
 

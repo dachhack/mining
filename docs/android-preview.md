@@ -22,7 +22,7 @@ The release is rebuilt every time `main` changes, so this link always has the ne
 1. Open the downloaded file (from the browser's downloads, or the notification).
 2. The first time, Android says that for your safety the phone is not allowed to install unknown apps from this source. Tap **Settings**, turn on **Allow from this source** for the browser you used, and go back.
 3. Tap **Install**. Google Play Protect may warn that it does not recognise the app; choose **Install anyway** (the wording varies by phone).
-4. Open **Mining Game** from the app drawer.
+4. Open **Cosy Miner** from the app drawer.
 
 You can turn "Allow from this source" off again afterwards; it is only needed while installing.
 
@@ -32,7 +32,7 @@ Download the APK again from the same link and install it over the old one. Your 
 
 Every preview build is signed with the same key, so a new one installs over the old one. That key (`android/app/debug-preview.keystore`, the standard Android debug settings: alias `androiddebugkey`, password `android`) is public on purpose: it is for this debug preview only and is never used for the Play Store. The Play builds in M4 use a separate, secret upload key.
 
-If Android ever refuses with "App not installed" or a "conflicting package" message (for example over a copy you built yourself on another machine, which is signed with that machine's own debug key), uninstall Mining Game first and install again. The saved run is lost on uninstall.
+If Android ever refuses with "App not installed" or a "conflicting package" message (for example over a copy you built yourself on another machine, which is signed with that machine's own debug key), uninstall Cosy Miner first and install again. The saved run is lost on uninstall.
 
 ## Playing
 
