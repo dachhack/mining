@@ -102,6 +102,7 @@ export function world(options: WorldOptions = {}): FrontierState {
     stumps: new Array<Feature>(SIDE * SIDE).fill(NO_FEATURE),
     grassIn: new Array<number>(SIDE * SIDE).fill(-1),
     planted: new Array<boolean>(SIDE * SIDE).fill(false),
+    paths: new Array<boolean>(SIDE * SIDE).fill(false),
     treesFelled: 0,
     contracts: [],
     contractsDone: [0, 0, 0],

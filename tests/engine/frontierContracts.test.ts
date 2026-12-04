@@ -69,9 +69,14 @@ describe('the contract board (plan section 5)', () => {
       const board = contractBoard(allOpen(shift));
       expect(board.length, `shift ${shift}`).toBeGreaterThanOrEqual(low);
       expect(board.length, `shift ${shift}`).toBeLessThanOrEqual(high);
-      // The newest three stages are always offered (taken in turn, newest
-      // first), each contract once, lowest tier first.
-      for (const stage of [3, 4, 5]) expect(board.some((c) => c.stage === stage)).toBe(true);
+      // The newest two stages are always offered (taken in turn, newest
+      // first), each contract once, lowest tier first. The stages before
+      // them hold only tier-1 contracts, of which one at most is offered
+      // now (question 179; frontierOwnerAnswers.test.ts).
+      for (const stage of [4, 5]) expect(board.some((c) => c.stage === stage)).toBe(true);
+      expect(board.filter((c) => c.tier === 1).length).toBeLessThanOrEqual(
+        FRONTIER_BOARD.tier1Most,
+      );
       expect(new Set(board.map((c) => c.id)).size).toBe(board.length);
       expect(board.map((c) => c.tier)).toEqual([...board.map((c) => c.tier)].sort());
       sizes.add(board.length);

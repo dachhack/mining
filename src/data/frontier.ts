@@ -195,6 +195,12 @@ export const FRONTIER_SURFACE = {
    * whole and a path is unbroken. Ore and other rock stay as they are.
    */
   soilFrom: ['stone'] as BlockId[],
+  /**
+   * Grass never spreads onto a square of a path (owner, on build 294,
+   * question 208: "Stay bare for good"), so the paths the world begins with
+   * stay bare dirt all run. A sapling or a crop may still be planted on one.
+   */
+  grassOnPaths: false,
   /** Apple trees, scattered one by one: every world has this many (owner, after the 0.23.0 build: "a floor of 10"). */
   appleTrees: 10,
   /**
@@ -339,7 +345,8 @@ export const FRONTIER_FOODS: ItemStack[] = [
  */
 export const FRONTIER_MINERS = {
   item: 'miner' as ItemId,
-  most: 4,
+  // 6 (owner, on build 294: "Let's add two more levels of available miner hires"; it was 4).
+  most: 6,
   foodEach: 1,
   levels: [
     // The first miner caps the dig too ([Default] 5; owner, after the 0.30.0
@@ -349,6 +356,10 @@ export const FRONTIER_MINERS = {
     { taps: 135, areaCost: 4 },
     { taps: 150, areaCost: 3 },
     { taps: 165, areaCost: 2 },
+    // The fifth and sixth (owner, on build 294; the numbers are [Default]): the
+    // fifth adds taps only, the sixth digs a whole 3 x 3 for 1 tap.
+    { taps: 180, areaCost: 2 },
+    { taps: 200, areaCost: 1 },
   ] as { taps: number; areaCost: number | null }[],
 };
 
@@ -1056,6 +1067,14 @@ export const FRONTIER_CONTRACT_TIMING = {
   lateMostPercent: 50,
   tipPercentPerShift: 2,
   tipMostPercent: 25,
+  /**
+   * A contract the market can fill outright (it sells every item asked for:
+   * wood, hay, apples, animals, clay) pays no tip when early (owner, on
+   * build 294, question 207: "No tip on those"): bought on a market day and
+   * handed over, the tip paid a little more than the goods cost. Late, it
+   * pays less as any contract does.
+   */
+  tipWhenMarketFills: false,
 };
 
 /**
@@ -1588,6 +1607,16 @@ export const FRONTIER_BOARD = {
    */
   reachBelowDeepest: 4,
   /**
+   * Once the board has reached the first stage with a contract bigger than
+   * tier 1, it offers at most this many tier-1 contracts a day (owner, on
+   * build 294, question 179: "Fewer once tier 2 opens"; in the simulator 4
+   * contracts in 5 delivered were small tier-1 ones). The stage's own draw
+   * is then not held to `perStage`, so the board still fills. Clay and
+   * stone (`alwaysOffer`) come first: if only a tier-1 contract can ask for
+   * one of them, it is offered over this limit.
+   */
+  tier1Most: 1,
+  /**
    * At every stage (owner, after the 0.31.0 build: "Let's make sure there are
    * stone and clay contracts always"; it was through stage 4), every board
    * has a contract asking for each of `alwaysOffer` that the board could offer (owner, after the
@@ -1959,7 +1988,7 @@ export const FRONTIER_FEATS: FrontierFeat[] = [
   { id: 'depth-20', name: 'The deep hall', how: 'Dig a square 20 deep.', glory: 25 },
   { id: 'deep-camp', name: 'A camp below', how: 'Place a deep camp.', glory: 15 },
   { id: 'worker', name: 'Hands for hire', how: 'Hire a worker at a work camp.', glory: 10 },
-  { id: 'full-crew', name: 'A full crew', how: 'Have 4 miners.', glory: 15 },
+  { id: 'full-crew', name: 'A full crew', how: 'Have 6 miners.', glory: 15 },
   {
     id: 'dragon-slayer',
     name: 'Dragon-driver',

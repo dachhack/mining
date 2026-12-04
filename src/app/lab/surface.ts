@@ -29,6 +29,8 @@ export interface Surface {
   grassIn: number[];
   /** True where the stump is a planted sapling (farming). */
   planted: boolean[];
+  /** True on the squares of the world's paths: grass never spreads onto them. */
+  paths: boolean[];
   /** How many trees have been felled in the run. */
   treesFelled: number;
   animals: Animal[];

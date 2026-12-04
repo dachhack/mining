@@ -97,6 +97,7 @@ test('build a pen at a camp, put animals in and take one out, and undo', async (
   const canvas = await openGame(page, state);
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
+  await page.getByTestId('lab2-camp-tab-pen').click();
   await page.getByTestId('lab2-build-pen').click();
   await expect(page.getByTestId('lab2-camp-pen')).toContainText('🐑 0/4');
   await expect(page.getByTestId('lab2-pen-out')).toBeDisabled();

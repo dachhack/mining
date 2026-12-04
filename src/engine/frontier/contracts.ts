@@ -32,7 +32,11 @@
 //   so many shifts after it is taken, by its tier. Delivered before, it pays
 //   a tip for each shift left; after, less for each shift late, down to a
 //   floor. It never fails by itself. Delivered on the shift it was taken (as
-//   every filled contract is) it pays its plain pay.
+//   every filled contract is) it pays its plain pay. A contract the market
+//   can fill outright (`marketCanFill`) pays no tip (question 207).
+// - Fewer small contracts later (question 179): from the first stage with a
+//   contract bigger than tier 1, a board offers at most
+//   FRONTIER_BOARD.tier1Most tier-1 contracts.
 // - Taking one (while the market is open, holding fewer than the limit; no tap), delivering it (any shift,
 //   holding everything it asks for: the items leave the store and its
 //   coins arrive), and dropping it (any shift, nothing back) cost no tap,
@@ -52,6 +56,7 @@ import {
   FRONTIER_MARKET,
   FRONTIER_STAGES,
 } from '../../data/frontier';
+import type { ItemStack } from '../../data';
 import type { FrontierContractDef } from '../../data/frontier';
 import { createRng, nextInt } from '../rng';
 import { canAfford, pay } from './camps';
@@ -107,6 +112,12 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
   const stock = worldStock(state, deepestDug(state) + FRONTIER_BOARD.reachBelowDeepest);
   const level = bestCampLevel(state);
   const open = contractStage(state);
+  // Question 179: once the stage with the first bigger contracts is open,
+  // only `tier1Most` tier-1 contracts are offered. A stage's whole pool is
+  // then drawn (not `perStage` of it), so there are enough bigger ones.
+  const fewer = open >= firstBiggerStage();
+  const perStage = fewer ? FRONTIER_CONTRACTS.length : FRONTIER_BOARD.perStage;
+  let tier1Left = fewer ? FRONTIER_BOARD.tier1Most : FRONTIER_CONTRACTS.length;
   // Each open stage's draw, the first stage first.
   const byStage: FrontierContractDef[][] = [];
   for (let stage = 1; stage <= open; stage += 1) {
@@ -116,7 +127,7 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
     // Draw without putting back: a few steps of a shuffle.
     const left = [...pool];
     const drawn: FrontierContractDef[] = [];
-    while (drawn.length < FRONTIER_BOARD.perStage && left.length > 0) {
+    while (drawn.length < perStage && left.length > 0) {
       const [picked] = left.splice(nextInt(rng, left.length), 1);
       if (picked !== undefined) drawn.push(picked);
     }
@@ -128,16 +139,24 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
   const [low, high] = FRONTIER_BOARD.offers;
   const most = low + nextInt(rng, high - low + 1);
   const chosen: FrontierContractDef[] = [];
-  for (let round = 0; chosen.length < most; round += 1) {
+  // How far into each stage's draw the taking has got.
+  const next = byStage.map(() => 0);
+  for (;;) {
     let any = false;
     for (let t = byStage.length - 1; t >= 0 && chosen.length < most; t -= 1) {
-      const pick = byStage[t]?.[round];
+      const drawn = byStage[t] ?? [];
+      let at = next[t] ?? 0;
+      // Pass over tier-1 contracts once the day's few are taken.
+      while (tier1Left <= 0 && drawn[at]?.tier === 1) at += 1;
+      const pick = drawn[at];
+      next[t] = at + 1;
       if (pick !== undefined) {
         chosen.push(pick);
+        if (pick.tier === 1) tier1Left -= 1;
         any = true;
       }
     }
-    if (!any) break;
+    if (!any || chosen.length >= most) break;
   }
   // Clay and stone on every board through stage 4 (owner, after the 0.26.0
   // build): a contract for each, drawn from those the board could offer, if
@@ -158,8 +177,14 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
           !chosen.includes(c) &&
           worldCanFill(stock, c.asks),
       );
-      const pick = can[nextInt(rng, Math.max(1, can.length))];
+      // A bigger one if the day's tier-1 contracts are taken; a tier-1 one
+      // all the same if nothing bigger can ask for it (clay and stone come
+      // before the limit).
+      const bigger = can.filter((c) => c.tier > 1);
+      const from = tier1Left <= 0 && bigger.length > 0 ? bigger : can;
+      const pick = from[nextInt(rng, Math.max(1, from.length))];
       if (pick === undefined) continue;
+      if (pick.tier === 1) tier1Left -= 1;
       if (chosen.length >= high) {
         let k = chosen.length - 1;
         while (
@@ -175,6 +200,24 @@ export function contractBoard(state: FrontierState): FrontierContractDef[] {
   }
   // One taken or filled today has left the board (`boardUsed`).
   return FRONTIER_CONTRACTS.filter((c) => chosen.includes(c) && !state.boardUsed.includes(c.id));
+}
+
+/** The first stage that has a contract bigger than tier 1 (FRONTIER_CONTRACTS). */
+function firstBiggerStage(): number {
+  let first = Infinity;
+  for (const c of FRONTIER_CONTRACTS) {
+    if (c.tier > 1 && c.stage < first) first = c.stage;
+  }
+  return first;
+}
+
+/**
+ * True if the market sells every item the contract asks for (wood, hay,
+ * apples, animals, clay), whenever it begins to sell them: such a contract
+ * can be bought and handed over, so it pays no early tip (question 207).
+ */
+export function marketCanFill(contract: { asks: ItemStack[] }): boolean {
+  return contract.asks.every((a) => FRONTIER_MARKET.buyPrices.some((lot) => lot.item === a.item));
 }
 
 /** The contract with this id, or `null`. */
@@ -291,7 +334,11 @@ export function contractPayPercent(state: FrontierState, id: string): number {
   if (held === undefined || state.shift === held.takenOn) return 0;
   const timing = FRONTIER_CONTRACT_TIMING;
   const left = contractDue(held) - state.shift; // shifts to spare; negative when late
-  if (left >= 0) return Math.min(timing.tipMostPercent, left * timing.tipPercentPerShift);
+  if (left >= 0) {
+    const def = contractById(id);
+    if (!timing.tipWhenMarketFills && def !== null && marketCanFill(def)) return 0;
+    return Math.min(timing.tipMostPercent, left * timing.tipPercentPerShift);
+  }
   return -Math.min(timing.lateMostPercent, -left * timing.latePercentPerShift);
 }
 

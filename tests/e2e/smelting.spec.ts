@@ -87,6 +87,7 @@ test('a smelter from a level-2 camp is loaded with ore and coal, smelts overnigh
   // The camp's panel: Build smelter, with its cost.
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-camp-title')).toContainText('Level 2');
+  await page.getByTestId('lab2-camp-tab-smelter').click();
   const build = page.getByTestId('lab2-build-smelter');
   await expect(build).toBeEnabled();
   await build.click();
@@ -103,7 +104,7 @@ test('a smelter from a level-2 camp is loaded with ore and coal, smelts overnigh
   await load.click();
   await expect(smelter).toHaveAttribute('data-iron', '6');
   await expect(smelter).toHaveAttribute('data-coal', '4');
-  await expect(smelter).toContainText('ore 6/20');
+  await expect(smelter).toContainText('Ore 6/20');
   await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps - 2));
   await expect.poll(() => count(page, 'rawIronOre')).toBe(0);
   await expect(page.getByTestId('lab2-smelter-load-rawCopperOre')).toBeDisabled();
@@ -189,6 +190,7 @@ test('an iron pickaxe doubles a mining tap; a copper lantern hung at a camp wide
   const shownBefore = Number(await canvas.getAttribute('data-shown'));
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-camp-line')).toContainText(`Ring ${campRadius(2)} `);
+  await page.getByTestId('lab2-camp-tab-lantern').click();
   await page.getByTestId('lab2-hang-lantern').click();
   await expect(page.getByTestId('lab2-camp-lantern')).toBeVisible();
   await expect(page.getByTestId('lab2-camp-line')).toContainText(
@@ -215,6 +217,7 @@ test('tin and copper loaded together smelt into bronze overnight (owner, after t
   const canvas = await openGame(page, state);
   const camp = state.camps[0] ?? { x: 0, y: 0 };
   await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-smelter').click();
   const smelter = page.getByTestId('lab2-camp-smelter');
   // "Load tin" shows because tin is held; silver and gold are not held, so their buttons are not there.
   await expect(page.getByTestId('lab2-smelter-load-rawSilverOre')).toHaveCount(0);
@@ -223,7 +226,9 @@ test('tin and copper loaded together smelt into bronze overnight (owner, after t
   await expect(smelter).toHaveAttribute('data-tin', '3');
   await page.getByTestId('lab2-smelter-load-rawCopperOre').click();
   await expect(smelter).toHaveAttribute('data-copper', '3');
-  await expect(smelter).toContainText('ore 6/20 (3 copper, 3 tin)');
+  await expect(smelter).toContainText('Ore 6/20');
+  // The kinds loaded are on the line under it.
+  await expect(page.getByTestId('lab2-camp-smelter-makes')).toHaveText('3 copper, 3 tin loaded');
   await page.getByTestId('lab2-camp-close').click();
   await page.getByTestId('lab2-end-shift').click();
   const night = page.getByTestId('lab2-night');
@@ -292,6 +297,7 @@ test('a watch tower is built over a lantern at a level-3 camp, and widens the ri
   const canvas = await openGame(page, state);
   const shownBefore = Number(await canvas.getAttribute('data-shown'));
   await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-lantern').click();
   await expect(page.getByTestId('lab2-camp-lantern')).toBeVisible();
   const build = page.getByTestId('lab2-build-tower');
   await expect(build).toBeEnabled();

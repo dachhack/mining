@@ -31,6 +31,7 @@ describe('contract timing', () => {
       lateMostPercent: 50,
       tipPercentPerShift: 2,
       tipMostPercent: 25,
+      tipWhenMarketFills: false, // question 207
     });
   });
 

@@ -2017,3 +2017,109 @@ body[data-screen='lab2'] {
 .lab .lab2-help[hidden] {
   display: none;
 }
+
+/* A camp's panel (question 180: "One row of buttons"): four rows that always
+   fit the tray's height, so the map never shrinks while it is open. */
+.lab2-camp-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lab2-camp-panel .lab2-panel-head {
+  margin-bottom: -4px;
+}
+
+/* One button for each part of the camp: the camp, its smelter, pen, defenses
+   and lantern. They share the row's width; on a narrow phone it scrolls. */
+.lab2-camp-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 0 0 auto;
+}
+.lab2-camp-tabs[hidden] {
+  display: none;
+}
+.lab2-camp-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.lab .lab2-camp-tab {
+  flex: 1 0 auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  color: #d8cbb6;
+  background: #26201b;
+  border: 1px solid #3f362f;
+}
+
+/* A part not built yet: quieter, with a dashed edge. */
+.lab .lab2-camp-tab.lab2-camp-tab-none {
+  color: #a59a8b;
+  border-style: dashed;
+}
+
+/* The open part. */
+.lab .lab2-camp-tab[aria-pressed='true'] {
+  color: #1b1510;
+  background: #e0b06c;
+  border-color: #f3d29c;
+  border-style: solid;
+  font-weight: 700;
+}
+
+/* The open part's row: words (or a cost) on the left, its buttons on the right. */
+.lab2-camp-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-top: auto;
+  flex: 0 0 auto;
+}
+
+.lab2-camp-words {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.lab2-camp-words .lab2-cost-chip {
+  height: 26px;
+}
+
+/* A line with no cost under it may take two lines. */
+.lab2-camp-words .lab2-panel-line.lab2-camp-two-lines {
+  height: 2.6em;
+  white-space: normal;
+}
+
+/* The buttons never take more than about half the row; more of them scroll sideways. */
+.lab2-camp-acts {
+  flex: 0 1 auto;
+  max-width: 50%;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lab2-camp-acts:empty {
+  display: none;
+}
+.lab2-camp-acts::-webkit-scrollbar {
+  display: none;
+}
+.lab2-camp-acts .lab2-button {
+  flex: 0 0 auto;
+}

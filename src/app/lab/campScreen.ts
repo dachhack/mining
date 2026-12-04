@@ -3987,6 +3987,19 @@ export function mountCampLab(
     return `Need ${short.length > 0 ? `${short.join(', ')} and ${last}` : last}`;
   }
 
+  /** The parts of a camp's panel: the camp itself, and what can be built at it. */
+  type CampTab = 'camp' | 'smelter' | 'pen' | 'defense' | 'lantern';
+  /** The part of the camp's panel that is open; kept while the panel is drawn again and from camp to camp. */
+  let campTab: CampTab = 'camp';
+
+  /**
+   * A camp's panel (owner, on build 294, question 180: "One row of buttons").
+   * Four rows, whatever the camp has, so the tray keeps its height and the
+   * map never shrinks: the title; one row of buttons, one for each part
+   * (the camp, its smelter, pen, defenses and lantern); the camp's ring and
+   * what it mines; and the open part's own row: two short lines of words
+   * (or one, over what it costs) beside its buttons.
+   */
   function showCampTray(camp: Camp): void {
     const head = element('div', 'lab2-panel-head');
     const title = element(
@@ -4015,10 +4028,10 @@ export function mountCampLab(
     close.addEventListener('click', () => setMode({ kind: 'idle' }));
     head.append(close);
 
-    // Now: its ring and what it mines.
+    // Its ring and what it mines: always shown.
     const line = element('p', 'lab2-panel-line');
     line.dataset['testid'] = 'lab2-camp-line';
-    // With a lantern, the ring is its level's plus the lantern's (said on the lantern's line below).
+    // With a lantern, the ring is its level's plus the lantern's (said on the lantern's part).
     // A drill in the store adds ore (🔩) and a steel drill crystal and relics too (⚙️), on any camp's ground.
     const held = (item: string): boolean => (world.lab.counts.get(item) ?? 0) > 0;
     const tools = held(FRONTIER_STEEL_DRILL.item)
@@ -4028,65 +4041,122 @@ export function mountCampLab(
         : '';
     line.textContent = `Ring ${campRing(camp)} · mines ${minesText(camp.level)}${tools}`;
 
-    // Next: what the upgrade gives, and what it costs.
-    const next = element('p', 'lab2-panel-line lab2-panel-next');
-    next.dataset['testid'] = 'lab2-camp-next';
-    const actions = element('div', 'lab2-actions');
-    const cost = camp.deep ? null : upgradeCostFrom(camp.level);
-    if (camp.deep && camp.shaft) {
-      // Level 2 (owner, after the 0.31.0 build: "a second level deep camp
-      // that you can mine in"): its own ground is dug from here, all nine
-      // squares at once, and the camp goes down with it.
-      const why = sinkRefusal(world, camp.id);
-      const taps = sinkCost(world, camp.id);
-      next.textContent =
-        why === null
-          ? `Dig the camp's own ground down a level: 9 squares for ${taps ?? 9} ${taps === 1 ? 'tap' : 'taps'}.`
-          : why === 'steep'
-            ? 'Dig the ground round the camp first: it can go only 1 level below it.'
-            : why === 'tooHard'
-              ? 'The rock under the camp is too hard for it: a drill is needed.'
-              : why === 'noTaps'
-                ? 'Too few taps left this shift to dig its ground.'
-                : why === 'bottom'
-                  ? 'The camp stands on the bottom of the world.'
-                  : 'Its ground cannot be dug now.';
-      if (why !== null) next.classList.add('lab2-panel-warn');
-      const sink = button('lab2-button lab2-button-main', '⛏ Dig down');
-      sink.dataset['testid'] = 'lab2-sink-camp';
-      sink.disabled = why !== null;
-      sink.addEventListener('click', () => confirmSink(camp.id));
-      actions.append(sink);
-    } else if (camp.deep) {
-      const l2 = FRONTIER_DEEP_CAMP.level2;
-      next.textContent = `Level 2: ring ${l2.radius}, and its own ground can be dug.`;
-      actions.append(costRow(l2.cost));
-      const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
-      upgrade.dataset['testid'] = 'lab2-upgrade-deep';
-      upgrade.disabled = deepUpgradeRefusal(world, camp.id) !== null;
-      upgrade.addEventListener('click', () => confirmDeepUpgrade(camp.id));
-      actions.append(upgrade);
-    } else if (cost === null) {
-      next.textContent = `Top level: the widest ring, and every block the lab has.`;
-    } else {
-      const up = camp.level + 1;
-      const ring = campRing({ ...camp, level: up });
-      const adds = addedNamesAt(up);
-      next.textContent =
-        adds.length === 0
-          ? `Level ${up}: ring ${ring}, nothing new to mine`
-          : `Level ${up}: ring ${ring}, adds ${adds.join(', ')}`;
-      actions.append(costRow(cost));
-      const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
-      upgrade.dataset['testid'] = 'lab2-upgrade';
-      upgrade.disabled = !canAfford(world.lab.counts, cost) || turnRefusal(world) !== null;
-      upgrade.addEventListener('click', () => confirmUpgrade(camp.id));
-      actions.append(upgrade);
+    // The parts this camp has, or could have now. `built` marks the ones standing.
+    // Words only: five of them fit a 360 px phone, and the open part's line has its picture.
+    const tabs: { tab: CampTab; label: string; built: boolean }[] = [
+      { tab: 'camp', label: 'Camp', built: true },
+    ];
+    if (camp.smelter || camp.level >= FRONTIER_SMELTER.minLevel) {
+      tabs.push({ tab: 'smelter', label: 'Smelter', built: camp.smelter });
     }
-    tray.replaceChildren(head, line, next, actions);
+    if (camp.pen || camp.level >= FRONTIER_PEN.minLevel) {
+      tabs.push({ tab: 'pen', label: 'Pen', built: camp.pen });
+    }
+    if (camp.level >= FRONTIER_DEFENSE_MIN_LEVEL) {
+      tabs.push({ tab: 'defense', label: 'Defense', built: camp.defense > 0 });
+    }
+    if (camp.tower || camp.lantern || held(FRONTIER_LANTERN.item)) {
+      tabs.push({
+        tab: 'lantern',
+        label: camp.tower ? 'Tower' : 'Lantern',
+        built: camp.tower || camp.lantern,
+      });
+    }
+    // A part this camp does not have: back to the camp itself.
+    const open: CampTab = tabs.some((t) => t.tab === campTab) ? campTab : 'camp';
+    const tabRow = element('div', 'lab2-camp-tabs');
+    tabRow.dataset['testid'] = 'lab2-camp-tabs';
+    tabRow.dataset['open'] = open;
+    for (const t of tabs) {
+      const chip = button('lab2-camp-tab', t.label);
+      chip.dataset['testid'] = `lab2-camp-tab-${t.tab}`;
+      chip.setAttribute('aria-pressed', String(t.tab === open));
+      if (!t.built) chip.classList.add('lab2-camp-tab-none');
+      chip.addEventListener('click', () => {
+        campTab = t.tab;
+        showCampTray(camp);
+      });
+      tabRow.append(chip);
+    }
+    // With the camp alone (a level-1 camp), there is nothing to choose.
+    tabRow.hidden = tabs.length < 2;
+
+    // The open part's row: words on the left (two short lines, or one over
+    // a cost), buttons on the right. `words` and `acts` are filled below.
+    const words = element('div', 'lab2-camp-words');
+    const acts = element('div', 'lab2-camp-acts');
+    const part = element('div', 'lab2-camp-part');
+    part.dataset['testid'] = 'lab2-camp-part';
+    part.append(words, acts);
+    /** A line of words for the open part. */
+    const say = (text: string, testid = ''): HTMLElement => {
+      const p = element('p', 'lab2-panel-line', text);
+      if (testid !== '') p.dataset['testid'] = testid;
+      words.append(p);
+      return p;
+    };
+
+    if (open === 'camp') {
+      // Next: what the upgrade gives, and what it costs.
+      const next = say('', 'lab2-camp-next');
+      next.classList.add('lab2-panel-next');
+      const cost = camp.deep ? null : upgradeCostFrom(camp.level);
+      if (camp.deep && camp.shaft) {
+        // Level 2 (owner, after the 0.31.0 build: "a second level deep camp
+        // that you can mine in"): its own ground is dug from here, all nine
+        // squares at once, and the camp goes down with it.
+        const why = sinkRefusal(world, camp.id);
+        const taps = sinkCost(world, camp.id);
+        next.textContent =
+          why === null
+            ? `Dig the camp's own ground down a level: 9 squares for ${taps ?? 9} ${taps === 1 ? 'tap' : 'taps'}.`
+            : why === 'steep'
+              ? 'Dig the ground round the camp first: it can go only 1 level below it.'
+              : why === 'tooHard'
+                ? 'The rock under the camp is too hard for it: a drill is needed.'
+                : why === 'noTaps'
+                  ? 'Too few taps left this shift to dig its ground.'
+                  : why === 'bottom'
+                    ? 'The camp stands on the bottom of the world.'
+                    : 'Its ground cannot be dug now.';
+        // Two lines, wrapped: there is no cost under it.
+        next.classList.add('lab2-camp-two-lines');
+        if (why !== null) next.classList.add('lab2-panel-warn');
+        const sink = button('lab2-button lab2-button-main', '⛏ Dig down');
+        sink.dataset['testid'] = 'lab2-sink-camp';
+        sink.disabled = why !== null;
+        sink.addEventListener('click', () => confirmSink(camp.id));
+        acts.append(sink);
+      } else if (camp.deep) {
+        const l2 = FRONTIER_DEEP_CAMP.level2;
+        next.textContent = `Level 2: ring ${l2.radius}, and its own ground can be dug.`;
+        words.append(costRow(l2.cost));
+        const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
+        upgrade.dataset['testid'] = 'lab2-upgrade-deep';
+        upgrade.disabled = deepUpgradeRefusal(world, camp.id) !== null;
+        upgrade.addEventListener('click', () => confirmDeepUpgrade(camp.id));
+        acts.append(upgrade);
+      } else if (cost === null) {
+        next.textContent = `Top level: the widest ring, and every block the lab has.`;
+      } else {
+        const up = camp.level + 1;
+        const ring = campRing({ ...camp, level: up });
+        const adds = addedNamesAt(up);
+        next.textContent =
+          adds.length === 0
+            ? `Level ${up}: ring ${ring}, nothing new to mine`
+            : `Level ${up}: ring ${ring}, adds ${adds.join(', ')}`;
+        words.append(costRow(cost));
+        const upgrade = button('lab2-button lab2-button-main', 'Upgrade');
+        upgrade.dataset['testid'] = 'lab2-upgrade';
+        upgrade.disabled = !canAfford(world.lab.counts, cost) || turnRefusal(world) !== null;
+        upgrade.addEventListener('click', () => confirmUpgrade(camp.id));
+        acts.append(upgrade);
+      }
+    }
 
     // The smelter (smelting and crafting): built here from level 2, or here already.
-    if (camp.smelter) {
+    if (open === 'smelter' && camp.smelter) {
       // Loaded here, it smelts overnight (owner, after the 0.27.0 build).
       const data = FRONTIER_SMELTER.levels[Math.max(1, camp.smelterLevel) - 1];
       // Every ore shares the smelter's room; only the kinds loaded are named.
@@ -4101,12 +4171,12 @@ export function mountCampLab(
       const loaded = ORE_WORDS.filter(([n]) => n > 0)
         .map(([n, word]) => `${n} ${word}`)
         .join(', ');
-      const has = element(
-        'p',
-        'lab2-panel-line',
-        `🔥 Smelter L${camp.smelterLevel} · ore ${ore}/${data?.ore ?? 0}${loaded === '' ? '' : ` (${loaded})`} · coal ${camp.smeltCoal}/${data?.coal ?? 0} · makes ${data?.perNight ?? 0} ingots a night`,
+      // Short, to leave room for the load buttons beside it.
+      const has = say(
+        `🔥 Ore ${ore}/${data?.ore ?? 0} · coal ${camp.smeltCoal}/${data?.coal ?? 0}`,
+        'lab2-camp-smelter',
       );
-      has.dataset['testid'] = 'lab2-camp-smelter';
+      has.title = `Smelter level ${camp.smelterLevel}: ore ${ore} of ${data?.ore ?? 0}${loaded === '' ? '' : ` (${loaded})`}, coal ${camp.smeltCoal} of ${data?.coal ?? 0}; it makes ${data?.perNight ?? 0} ingots a night`;
       has.dataset['level'] = String(camp.smelterLevel);
       has.dataset['iron'] = String(camp.smeltIron);
       has.dataset['copper'] = String(camp.smeltCopper);
@@ -4114,9 +4184,13 @@ export function mountCampLab(
       has.dataset['silver'] = String(camp.smeltSilver);
       has.dataset['gold'] = String(camp.smeltGold);
       has.dataset['coal'] = String(camp.smeltCoal);
-      tray.append(has);
-      // The row scrolls sideways: with tin, silver and gold there can be five loads.
-      const row = element('div', 'lab2-actions lab2-actions-scroll');
+      say(
+        loaded === ''
+          ? `L${camp.smelterLevel} · ${data?.perNight ?? 0} ingots a night`
+          : `${loaded} loaded`,
+        'lab2-camp-smelter-makes',
+      );
+      // The buttons scroll sideways: with tin, silver and gold there can be five loads.
       for (const [oreItem, label] of [
         ['rawIronOre', 'Load iron'],
         ['rawCopperOre', 'Load copper'],
@@ -4137,7 +4211,7 @@ export function mountCampLab(
           (plan.ore === 0 && plan.coal === 0);
         load.title = `Loads ${plan.ore} ore and ${plan.coal} coal from your store, for 1 tap`;
         load.addEventListener('click', () => confirmLoad(camp.id, oreItem));
-        row.append(load);
+        acts.append(load);
       }
       const kit = FRONTIER_SMELTER.kits[camp.smelterLevel - 1];
       if (kit !== undefined && camp.smelterLevel < FRONTIER_SMELTER.levels.length) {
@@ -4149,24 +4223,20 @@ export function mountCampLab(
             ? `Use your ${itemName(kit)}, for 1 tap`
             : `Needs a ${itemName(kit)} from the market 🏪`;
         up.addEventListener('click', () => confirmSmelterKit(camp.id));
-        row.append(up);
+        acts.append(up);
       }
-      tray.append(row);
-    } else if (camp.level >= FRONTIER_SMELTER.minLevel) {
-      const row = element('div', 'lab2-actions');
-      row.append(costRow(FRONTIER_SMELTER.cost, 'lab2-smelter-cost'));
+    } else if (open === 'smelter') {
+      say('Smelts ore into ingots overnight');
+      words.append(costRow(FRONTIER_SMELTER.cost, 'lab2-smelter-cost'));
       const build = button('lab2-button', '🔥 Build smelter');
       build.dataset['testid'] = 'lab2-build-smelter';
       build.disabled = smelterRefusal(world, camp.id) !== null;
       build.addEventListener('click', () => confirmSmelter(camp.id));
-      row.append(build);
-      tray.append(row);
+      acts.append(build);
     }
 
     // The animal pen (progression PR 4): build one, or move animals in and out.
-    if (camp.pen) {
-      const row = element('div', 'lab2-actions');
-      // Short, so it fits beside its buttons on a phone: "🐑 2/4 · lamb in 3".
+    if (open === 'pen' && camp.pen) {
       const breeding =
         camp.breedIn > 0
           ? ` · lamb in ${camp.breedIn}`
@@ -4175,13 +4245,11 @@ export function mountCampLab(
             : penFull(camp)
               ? ' · full: take some out'
               : '';
-      const has = element(
-        'span',
-        'lab2-panel-line',
-        `🐑 ${camp.penned}/${FRONTIER_PEN.capacity}${breeding}`,
-      );
+      const has = say(`🐑 ${camp.penned}/${FRONTIER_PEN.capacity}${breeding}`, 'lab2-camp-pen');
       has.title = `Pen: ${camp.penned} of ${FRONTIER_PEN.capacity}. Two or more breed every ${FRONTIER_PEN.breedEveryShifts} shifts, eating ${FRONTIER_PEN.hayPerBirth} hay.`;
-      has.dataset['testid'] = 'lab2-camp-pen';
+      say(
+        `A lamb every ${FRONTIER_PEN.breedEveryShifts} shifts, for ${FRONTIER_PEN.hayPerBirth} hay`,
+      );
       const putIn = button('lab2-button', 'In');
       putIn.dataset['testid'] = 'lab2-pen-in';
       putIn.setAttribute('aria-label', 'Put an animal in the pen');
@@ -4192,66 +4260,49 @@ export function mountCampLab(
       takeOut.setAttribute('aria-label', 'Take an animal out of the pen');
       takeOut.disabled = penRefusal(world, 'penOut', camp.id) !== null;
       takeOut.addEventListener('click', () => confirmPen('penOut', camp.id));
-      row.append(has, putIn, takeOut);
-      tray.append(row);
-    } else if (camp.level >= FRONTIER_PEN.minLevel) {
-      const row = element('div', 'lab2-actions');
-      row.append(costRow(FRONTIER_PEN.cost, 'lab2-pen-cost'));
+      acts.append(putIn, takeOut);
+    } else if (open === 'pen') {
+      say(`Holds ${FRONTIER_PEN.capacity} animals: two or more breed`);
+      words.append(costRow(FRONTIER_PEN.cost, 'lab2-pen-cost'));
       const build = button('lab2-button', '🐑 Build pen');
       build.dataset['testid'] = 'lab2-build-pen';
       build.disabled = penRefusal(world, 'buildPen', camp.id) !== null;
       build.addEventListener('click', () => confirmPen('buildPen', camp.id));
-      row.append(build);
-      tray.append(row);
+      acts.append(build);
     }
 
     // Defenses (hazards PR 5): built a level at a time, against marauders,
-    // from level 2 as the smelter and pen (a base camp's panel has no room).
-    if (camp.level >= FRONTIER_DEFENSE_MIN_LEVEL) {
-      const row = element('div', 'lab2-actions');
+    // from level 2 as the smelter and pen.
+    if (open === 'defense') {
       const next = FRONTIER_DEFENSE[camp.defense];
       const have =
         camp.defense === 0 ? 'No defenses' : (FRONTIER_DEFENSE[camp.defense - 1]?.name ?? '');
-      const line = element(
-        'span',
-        'lab2-panel-line',
+      const has = say(
         `🛡 ${have} · ${camp.defense}/${FRONTIER_DEFENSE.length}`,
+        'lab2-camp-defense',
       );
-      line.title = `Marauders come 1 to ${FRONTIER_RAID.strengthChances.length} strong, the stronger the rarer: a camp with that many levels of defenses turns them away, and each level short lets them take less.`;
-      line.dataset['testid'] = 'lab2-camp-defense';
-      row.append(line);
+      has.title = `Marauders come 1 to ${FRONTIER_RAID.strengthChances.length} strong, the stronger the rarer: a camp with that many levels of defenses turns them away, and each level short lets them take less.`;
       if (next !== undefined) {
-        row.append(costRow(next.cost, 'lab2-defense-cost'));
+        words.append(costRow(next.cost, 'lab2-defense-cost'));
         const build = button('lab2-button', `🛡 ${next.name}`);
         build.dataset['testid'] = 'lab2-build-defense';
         build.disabled = defenseRefusal(world, camp.id) !== null;
         build.addEventListener('click', () => confirmDefense(camp.id));
-        row.append(build);
+        acts.append(build);
+      } else {
+        say('Every level built: it turns any raid away');
       }
-      tray.append(row);
     }
 
     // The lantern (PR 3): hung here from the store, or here already.
-    if (camp.tower) {
+    if (open === 'lantern' && camp.tower) {
       // The watch tower (owner, after the 0.31.0 build): the lantern's second level.
-      const has = element(
-        'p',
-        'lab2-panel-line',
-        `🗼 Watch tower here · ring +${FRONTIER_WATCH_TOWER.ringBonus}`,
-      );
-      has.dataset['testid'] = 'lab2-camp-tower';
-      tray.append(has);
-    } else if (camp.lantern) {
-      const has = element(
-        'p',
-        'lab2-panel-line',
-        `🏮 Lantern here · ring +${FRONTIER_LANTERN.ringBonus}`,
-      );
-      has.dataset['testid'] = 'lab2-camp-lantern';
-      tray.append(has);
+      say(`🗼 Watch tower here · ring +${FRONTIER_WATCH_TOWER.ringBonus}`, 'lab2-camp-tower');
+      say('The widest ring a camp can have');
+    } else if (open === 'lantern' && camp.lantern) {
+      say(`🏮 Lantern here · ring +${FRONTIER_LANTERN.ringBonus}`, 'lab2-camp-lantern');
       // Its second level: a watch tower, from a level-3 camp, for a lot.
-      const row = element('div', 'lab2-actions');
-      row.append(costRow(FRONTIER_WATCH_TOWER.cost, 'lab2-tower-cost'));
+      words.append(costRow(FRONTIER_WATCH_TOWER.cost, 'lab2-tower-cost'));
       const build = button('lab2-button', '🗼 Watch tower');
       build.dataset['testid'] = 'lab2-build-tower';
       const why = towerRefusal(world, camp.id);
@@ -4263,20 +4314,20 @@ export function mountCampLab(
       if (why === 'campLevel')
         build.textContent = `🗼 Tower · level ${FRONTIER_WATCH_TOWER.minLevel}`;
       build.addEventListener('click', () => confirmTower(camp.id));
-      row.append(build);
-      tray.append(row);
-    } else if ((world.lab.counts.get(FRONTIER_LANTERN.item) ?? 0) > 0) {
-      const row = element('div', 'lab2-actions');
-      row.append(
-        element('span', 'lab2-panel-line', `Ring +${FRONTIER_LANTERN.ringBonus} for 1 lantern`),
-      );
+      acts.append(build);
+    } else if (open === 'lantern') {
+      say(`Ring +${FRONTIER_LANTERN.ringBonus} for 1 lantern`);
+      say('It stays with the camp');
       const hang = button('lab2-button', '🏮 Hang lantern');
       hang.dataset['testid'] = 'lab2-hang-lantern';
       hang.disabled = lanternRefusal(world, camp.id) !== null;
       hang.addEventListener('click', () => confirmLantern(camp.id));
-      row.append(hang);
-      tray.append(row);
+      acts.append(hang);
     }
+
+    const panel = element('div', 'lab2-camp-panel');
+    panel.append(head, tabRow, line, part);
+    tray.replaceChildren(panel);
   }
 
   // ----- Accomplishments (owner, after the 0.26.0 build) -----

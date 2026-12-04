@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { FRONTIER_CONTRACT_TIMING, FRONTIER_PHASES, FRONTIER_SHIFT } from '../../src/data/frontier';
-import { contractBoard, createFrontier, saveFrontier } from '../../src/engine';
+import { contractBoard, createFrontier, marketCanFill, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -46,7 +46,8 @@ test('take a contract at the market when the store is short of what it asks for'
   // On the board it says how long it would have (contract timing, note 0099).
   const due = FRONTIER_CONTRACT_TIMING.dueShifts[offer.tier - 1] ?? 0;
   await expect(page.getByTestId(`lab2-contract-due-${offer.id}`)).toHaveText(
-    `Due ${due} shifts after you take it`,
+    // A contract the market sells everything for pays no early tip (question 207).
+    `Due ${due} shifts after you take it${marketCanFill(offer) ? ' · no early tip' : ''}`,
   );
   await page.getByTestId(`lab2-contract-take-${offer.id}`).click();
   await expect(page.getByTestId('lab2-book-note')).toContainText(`Taken: ${offer.name}`);
@@ -54,7 +55,7 @@ test('take a contract at the market when the store is short of what it asks for'
   await expect(page.getByTestId(`lab2-contract-marketHeld-${offer.id}`)).toBeVisible();
   // Taken today: the whole time is left, and today there is no tip.
   await expect(page.getByTestId(`lab2-contract-due-${offer.id}`)).toHaveText(
-    `Due in ${due} shifts`,
+    `Due in ${due} shifts${marketCanFill(offer) ? ' · no early tip' : ''}`,
   );
 });
 

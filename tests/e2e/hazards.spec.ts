@@ -162,6 +162,7 @@ test('a level-2 camp builds its defenses from its panel (hazards PR 5)', async (
   await expect(canvas).toHaveAttribute('data-defenses', '1:0');
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
+  await page.getByTestId('lab2-camp-tab-defense').click();
   await expect(page.getByTestId('lab2-camp-defense')).toContainText('No defenses · 0/4');
   await page.getByTestId('lab2-build-defense').click();
   await expect(page.getByTestId('lab2-camp-defense')).toContainText('Palisade · 1/4');
@@ -188,6 +189,7 @@ test('what is done in a shift is kept when the app is closed and opened again', 
   const camp = state.camps[0] ?? { x: 0, y: 0 };
   const canvas = await openGame(page, state);
   await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-defense').click();
   await page.getByTestId('lab2-build-defense').click();
   await expect(canvas).toHaveAttribute('data-defenses', '1:1');
   const taps = await page.getByTestId('lab2-hud').getAttribute('data-taps');
@@ -200,6 +202,7 @@ test('what is done in a shift is kept when the app is closed and opened again', 
   // The same when the app only goes to the background and is killed there:
   // it is saved the moment it is hidden.
   await tapSquare(page, again, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-defense').click();
   await expect(page.getByTestId('lab2-camp-defense')).toContainText('Palisade · 1/4');
 });
 

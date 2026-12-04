@@ -45,19 +45,29 @@ describe('miners', () => {
     const hired = act(market(0), { kind: 'buy', item: FRONTIER_MINERS.item, lots: 2 });
     expect(hired.inventory.get(FRONTIER_MINERS.item)).toBe(2);
     expect(hired.inventory.get('coin')).toBe(1000 - 2 * (lot?.coins ?? 0));
-    expect(tradeRefusal(market(3), 'buy', FRONTIER_MINERS.item, 2)).toBe('lots');
-    expect(tradeRefusal(market(4), 'buy', FRONTIER_MINERS.item, 1)).toBe('owned');
+    // Up to 6 (owner, on build 294: "two more levels of available miner hires"; it was 4).
+    expect(FRONTIER_MINERS.most).toBe(6);
+    expect(FRONTIER_MINERS.levels.length).toBe(6);
+    expect(tradeRefusal(market(4), 'buy', FRONTIER_MINERS.item, 2)).toBe(null);
+    expect(tradeRefusal(market(5), 'buy', FRONTIER_MINERS.item, 2)).toBe('lots');
+    expect(tradeRefusal(market(6), 'buy', FRONTIER_MINERS.item, 1)).toBe('owned');
     // Never sold.
     expect(FRONTIER_MARKET.sellPrices.some((l) => l.item === FRONTIER_MINERS.item)).toBe(false);
   });
 
-  it('give 125, 135, 150 and 165 taps a shift from the next shift on', () => {
-    expect([0, 1, 2, 3, 4].map((n) => tapsPerShift(new Map([['miner', n]])))).toEqual([
+  it('give 125, 135, 150, 165, 180 and 200 taps a shift from the next shift on', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((n) => tapsPerShift(new Map([['miner', n]])))).toEqual([
       FRONTIER_SHIFT.taps,
       125,
       135,
       150,
       165,
+      180,
+      200,
+    ]);
+    // The long-press dig of a 3 x 3 costs at most 5, 4, 3, 2, 2 and 1 taps.
+    expect([1, 2, 3, 4, 5, 6].map((n) => areaCost(new Map([['miner', n]])))).toEqual([
+      5, 4, 3, 2, 2, 1,
     ]);
     const night = act(withMiners(3, { wood: 9, apple: 9 }), { kind: 'endShift' });
     expect(night.tapsLeft).toBe(150);
