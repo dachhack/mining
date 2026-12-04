@@ -19,7 +19,14 @@ export const SURFACE_PAINT = {
   mapleTree: {
     canopy: '#c4462a',
     canopyDark: '#8a2a18',
-    canopyLight: '#ec7a3c',
+    canopyLight: '#f08a3e',
+    // The clumps of leaves round the crown's edge, in turn (mapleCrown).
+    clumps: [
+      { light: '#f6b040', mid: '#d9702a' },
+      { light: '#ee6a3a', mid: '#b83a24' },
+      { light: '#f2913a', mid: '#c9532a' },
+    ],
+    leaf: '#ffd470',
     bucket: '#9aa3ab',
     bucketDark: '#5d656c',
     sap: '#e8c46a',
@@ -327,6 +334,75 @@ export function drawAppleTree(
 }
 
 /**
+ * A maple's crown (owner's art review, on build 299: one flat red shape read
+ * as a boulder). Leafy instead: a ring of round clumps of leaves in autumn
+ * reds, oranges and golds round a middle one, each lit from the upper left,
+ * with a few bright leaves on top. The same square always gets the same crown.
+ */
+function mapleCrown(
+  ctx: CanvasRenderingContext2D,
+  box: SquareBox,
+  x: number,
+  y: number,
+): { cx: number; cy: number; r: number } {
+  const p = SURFACE_PAINT.mapleTree;
+  const cx = box.left + box.inner / 2;
+  const cy = box.top + box.inner / 2;
+  const r = box.inner * 0.42;
+  const next = painter(x * 7919 + y * 104729 + 17);
+  ctx.save();
+  // Its shadow on the forest floor.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(cx + r * 0.12, cy + r * 0.18, r, r * 0.92, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const clump = (mx: number, my: number, cr: number, light: string, mid: string): void => {
+    const g = ctx.createRadialGradient(mx - cr * 0.35, my - cr * 0.4, cr * 0.1, mx, my, cr);
+    g.addColorStop(0, light);
+    g.addColorStop(0.6, mid);
+    g.addColorStop(1, p.canopyDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(mx, my, cr, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // Six clumps round the edge, turned a little differently on each tree, then the middle.
+  const turn = next() * Math.PI * 2;
+  for (let k = 0; k < 6; k += 1) {
+    const angle = turn + (k / 6) * Math.PI * 2;
+    const colours = p.clumps[k % p.clumps.length];
+    if (colours === undefined) continue;
+    clump(
+      cx + Math.cos(angle) * r * 0.55,
+      cy + Math.sin(angle) * r * 0.55,
+      r * (0.42 + next() * 0.08),
+      colours.light,
+      colours.mid,
+    );
+  }
+  clump(cx - r * 0.05, cy - r * 0.08, r * 0.5, p.canopyLight, p.canopy);
+  // A few bright leaves.
+  ctx.fillStyle = p.leaf;
+  for (let k = 0; k < 7; k += 1) {
+    const angle = next() * Math.PI * 2;
+    const far = next() * r * 0.75;
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + Math.cos(angle) * far,
+      cy + Math.sin(angle) * far,
+      r * 0.09,
+      r * 0.05,
+      angle,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  ctx.restore();
+  return { cx, cy, r };
+}
+
+/**
  * A maple tree (owner, after the 0.17.0 build): the forest's trunk and
  * ground, a red-orange autumn crown, and a sap bucket on its trunk while it
  * holds sap (`sap` > 0), filled by how much.
@@ -342,7 +418,7 @@ export function drawMapleTree(
 ): void {
   drawForest(ctx, cell, box, x, y, joins);
   const p = SURFACE_PAINT.mapleTree;
-  const { cx, cy, r } = crown(ctx, box, p);
+  const { cx, cy, r } = mapleCrown(ctx, box, x, y);
   if (sap <= 0) return;
   // The bucket, low on the crown's right.
   const w = r * 0.5;
