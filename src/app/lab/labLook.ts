@@ -137,6 +137,22 @@ export const BLOCK_PAINT: Record<BlockId, BlockPaint> = {
     accent: '#e0b83a',
     accentLight: '#fff1b0',
   },
+  // The buried old hold (owner, on build 297): grey-brown worked stone with
+  // dark mortar lines; and its hoard, a dark chest with gold bands and coins.
+  holdStone: {
+    base: '#8b8478',
+    dark: '#4f4a42',
+    light: '#a59d8f',
+    accent: '#6d665b',
+    accentLight: '#bdb5a6',
+  },
+  hoard: {
+    base: '#5a3d22',
+    dark: '#33210f',
+    light: '#7a5632',
+    accent: '#e8b923',
+    accentLight: '#fff0a0',
+  },
   keystone: {
     base: '#e6dcc4',
     dark: '#b8ab8a',

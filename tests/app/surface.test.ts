@@ -5,7 +5,8 @@ import { BLOCKS } from '../../src/data';
 import type { ItemStack } from '../../src/data';
 import { FRONTIER_MARKET, FRONTIER_ORES, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { LAB_CAMP_LEVELS, LAB_NEW_CAMP_COST, LAB_SURFACE } from '../../src/data/labCamps';
-import { blockAt, depthAt, hashState } from '../../src/engine';
+import { blockAt, depthAt, hashState, holdBox } from '../../src/engine';
+import type { HoldBox } from '../../src/engine';
 import { newLabWorld } from '../../src/app/lab/labWorld';
 import {
   bareSurface,
@@ -61,6 +62,11 @@ function holding(w: CampWorld, counts: Record<string, number>): CampWorld {
 }
 
 const AT = { x: MID + 2, y: MID }; // a lit square just outside the camp's 3 x 3
+
+/** True if cell (x, y, z) is in the old hold's box. */
+function inBox(box: HoldBox, x: number, y: number, z: number): boolean {
+  return x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && z >= box.z0 && z <= box.z1;
+}
 
 describe('the surface', () => {
   it('a tap cuts grass for 1 grass; the next tap mines the block under it', () => {
@@ -162,11 +168,16 @@ describe('clay', () => {
     const w = newCampWorld(110);
     const state = w.lab.state;
     const layer = state.size.x * state.size.y;
+    // The buried old hold's rooms are silted with dirt and clay (hold.ts): not counted here.
+    const hold = holdBox(110, state.size);
     let count = 0;
     state.blocks.forEach((code, index) => {
       if (code !== BLOCKS.clay.code) return;
-      count += 1;
       const z = Math.floor(index / layer);
+      const x = index % state.size.x;
+      const y = Math.floor((index % layer) / state.size.x);
+      if (inBox(hold, x, y, z)) return;
+      count += 1;
       expect(z).toBeGreaterThanOrEqual(LAB_SURFACE.clayFirstLayer);
       expect(z).toBeLessThanOrEqual(LAB_SURFACE.clayLastLayer);
     });
@@ -495,7 +506,7 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     }
   });
 
-  it('Lab 2 has no coal at the surface; its cube is the game’s, apart from timber-root (dirt), clay, relics, keystones, extra coal and soil under forests and paths', () => {
+  it('Lab 2 has no coal at the surface; its cube is the game’s, apart from timber-root (dirt), clay, relics, keystones, extra coal, soil under forests and paths, and the buried old hold', () => {
     // No coal at the surface is now the game's own rule (question 140), so
     // Lab 2 no longer swaps it; it only turns timber-root into dirt.
     const coal = BLOCKS.coalSeam.code;
@@ -507,9 +518,21 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     for (let seed = 1; seed <= 50; seed += 1) {
       const game = newLabWorld(seed).state;
       const lab = newCampWorld(seed).lab.state;
+      // The buried old hold replaces everything in its box (hold.ts; its own test checks it).
+      const hold = holdBox(seed, lab.size);
+      const layerCells = lab.size.x * lab.size.y;
       for (let i = 0; i < game.blocks.length; i += 1) {
         const before = game.blocks[i];
         const after = lab.blocks[i];
+        if (
+          inBox(
+            hold,
+            i % lab.size.x,
+            Math.floor((i % layerCells) / lab.size.x),
+            Math.floor(i / layerCells),
+          )
+        )
+          continue;
         if (before === root) {
           // Timber-root becomes dirt, and that dirt may then become clay, or
           // coal, a relic or a keystone placed in plain rock.

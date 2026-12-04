@@ -27,7 +27,10 @@ export type BlockId =
   | 'goldOre'
   | 'ruby'
   | 'sapphire'
-  | 'emerald';
+  | 'emerald'
+  // The buried old hold (owner, on build 297).
+  | 'holdStone'
+  | 'hoard';
 
 // Design doc 3.5. Every block in that table is defined here, including the
 // ones M1 does not generate yet (unstable ore, relic, keystone).
@@ -253,5 +256,27 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
     mineCostWithDrill: null,
     yields: [{ item: 'emerald', count: 1 }],
     slumpLimit: 3,
+  },
+  // The old hold's masonry (owner, on build 297: "A stone ruin with treasure
+  // inside"; asked, old masonry that needs a drill): worked stone, which
+  // gives stone. Only a drill breaks it (FRONTIER_DRILL).
+  holdStone: {
+    code: 22,
+    name: 'Hold stone',
+    solid: true,
+    mineCost: 3,
+    mineCostWithDrill: null,
+    yields: [{ item: 'stone', count: 3 }],
+    slumpLimit: 3,
+  },
+  // A hoard of the old hold: a chest of the family's coins ([Default] 150).
+  hoard: {
+    code: 23,
+    name: 'Hoard',
+    solid: true,
+    mineCost: 2,
+    mineCostWithDrill: null,
+    yields: [{ item: 'coin', count: 150 }],
+    slumpLimit: 2,
   },
 };

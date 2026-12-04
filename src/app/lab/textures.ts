@@ -323,6 +323,40 @@ function paintTile(ctx: CanvasRenderingContext2D, id: BlockId, random: Random): 
         shard(ctx, random, paint);
       }
       break;
+    case 'holdStone':
+      // Old masonry: courses of big worked blocks with dark mortar, worn and mottled.
+      blotches(ctx, random, paint.light, 5, 0.35);
+      blotches(ctx, random, paint.accent, 4, 0.4);
+      ctx.strokeStyle = paint.dark;
+      ctx.lineWidth = 3;
+      for (let row = 0; row < 3; row += 1) {
+        const y = Math.round((row * s) / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(s, y);
+        ctx.stroke();
+        const offset = row % 2 === 0 ? 0 : s / 4;
+        for (let x = offset; x < s; x += s / 2) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + s / 3);
+          ctx.stroke();
+        }
+      }
+      grain(ctx, random, paint.accentLight, 30, 2);
+      break;
+    case 'hoard':
+      // A chest seen from above: dark wood, two gold bands, and coins spilling.
+      grain(ctx, random, paint.dark, 60, 2);
+      grain(ctx, random, paint.light, 40, 2);
+      ctx.fillStyle = paint.accent;
+      ctx.fillRect(0, Math.round(s * 0.22), s, Math.round(s * 0.09));
+      ctx.fillRect(0, Math.round(s * 0.68), s, Math.round(s * 0.09));
+      ctx.strokeStyle = paint.dark;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, s - 3, s - 3);
+      nuggets(ctx, random, 7, 6, paint.accent, paint.accentLight);
+      break;
     case 'keystone':
       // Ivory with carved brick lines.
       ctx.strokeStyle = paint.dark;

@@ -244,17 +244,25 @@ test('a prospector’s hut points at the nearest find out of sight, on the map a
     ...fresh,
     buildings: [{ kind: 'prospector', ...hut, workers: 0, horses: 0 }],
   };
-  const found = prospects(state)[0];
+  // The hut's find, and then the buried old hold (owner, on build 297: found
+  // with a prospector's hut only).
+  const [found, hold] = prospects(state);
   if (found === undefined) throw new Error('something for the prospector to find');
+  if (hold === undefined) throw new Error('the old hold to point at');
+  expect(hold.block).toBe('holdStone');
   const canvas = await openGame(page, state);
   await expect(canvas).toHaveAttribute(
     'data-prospects',
-    `${found.block}@${found.x},${found.y},${found.z}`,
+    `${found.block}@${found.x},${found.y},${found.z} holdStone@${hold.x},${hold.y},${hold.z}`,
   );
   const at = await pointOf(canvas, hut.x, hut.y);
   await page.touchscreen.tap(at.x, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('The prospector 🧭 points at');
   await expect(page.getByTestId('lab-hint')).toContainText(`at depth ${found.z}`);
+  // The hint says both; the hut's panel says the hold.
+  await expect(page.getByTestId('lab-hint')).toContainText('senses old masonry, the old hold');
+  await expect(page.getByTestId('lab2-building-line')).toContainText(`the old hold: `);
+  await expect(page.getByTestId('lab2-building-line')).toContainText(`at depth ${hold.z}`);
 });
 
 test('the # button prints each dug square’s depth on it, and hides them again', async ({

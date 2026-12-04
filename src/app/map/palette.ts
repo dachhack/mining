@@ -129,6 +129,9 @@ export const BLOCK_LOOKS: Record<BlockId, BlockLook> = {
   ruby: { colour: '#c9304a', ink: '#ffffff', pattern: 'plus' },
   sapphire: { colour: '#2f5fd0', ink: '#ffffff', pattern: 'plus' },
   emerald: { colour: '#2fa860', ink: '#ffffff', pattern: 'plus' },
+  // The new game's buried old hold: its masonry and its hoard.
+  holdStone: { colour: '#8b8478', ink: '#4f4a42', pattern: 'grid' },
+  hoard: { colour: '#e0b83a', ink: '#5a3d22', pattern: 'ring' },
 };
 
 /** The kinds of surface cell (issue #70), as the tiles name them. */

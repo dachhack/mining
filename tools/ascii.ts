@@ -55,6 +55,8 @@ const BLOCK_CHARS: Partial<Record<BlockId, string>> = {
   ruby: 'R',
   sapphire: 'S',
   emerald: 'E',
+  holdStone: 'M',
+  hoard: '$',
 };
 
 const CHAR_BY_CODE = new Map<number, string>();

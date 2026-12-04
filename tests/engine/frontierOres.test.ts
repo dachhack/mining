@@ -21,6 +21,7 @@ import {
 } from '../../src/data/frontier';
 import {
   createFrontier,
+  holdBox,
   earnFeats,
   frontierAct,
   miningGain,
@@ -49,13 +50,26 @@ describe('where the new ores and gems lie', () => {
     for (let seed = 1; seed <= 12; seed += 1) {
       const cube = createFrontier(seed).cube;
       const layer = cube.size.x * cube.size.y;
+      const hold = holdBox(seed, cube.size);
       for (const ore of FRONTIER_ORES) {
         const code = BLOCKS[ore.block].code;
         let count = 0;
         for (let i = 0; i < cube.blocks.length; i += 1) {
           if (cube.blocks[i] !== code) continue;
-          count += 1;
           const z = Math.floor(i / layer);
+          // The buried old hold has a gem of each kind of its own (hold.ts): not a vein.
+          const x = i % cube.size.x;
+          const y = Math.floor((i % layer) / cube.size.x);
+          if (
+            x >= hold.x0 &&
+            x <= hold.x1 &&
+            y >= hold.y0 &&
+            y <= hold.y1 &&
+            z >= hold.z0 &&
+            z <= hold.z1
+          )
+            continue;
+          count += 1;
           expect(z, `${ore.block}, seed ${seed}`).toBeGreaterThanOrEqual(ore.fromDepth);
           expect(z, `${ore.block}, seed ${seed}`).toBeLessThanOrEqual(ore.toDepth);
         }
@@ -276,7 +290,7 @@ describe('heirlooms and keystones are the family’s: goals, not goods', () => {
 
   it('bringing up both keystones is an accomplishment of its own', () => {
     expect(FRONTIER_FEATS.some((f) => f.id === 'both-keystones')).toBe(true);
-    const news = { dragonDriven: false, raidTurnedAway: false, dug: [] };
+    const news = { dragonDriven: false, raidTurnedAway: false, dug: [], hoardOpened: false };
     const one = earnFeats(world({ inventory: { keystone: 1 } }), news);
     expect(one.earned).toContain('keystone');
     expect(one.earned).not.toContain('both-keystones');

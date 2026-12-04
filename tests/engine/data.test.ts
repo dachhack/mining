@@ -444,6 +444,9 @@ describe('M2 data (decision note 0014)', () => {
       ruby: 3,
       sapphire: 3,
       emerald: 3,
+      // The buried old hold: its masonry (as hard rock) and its hoard.
+      holdStone: 3,
+      hoard: 2,
     });
   });
 

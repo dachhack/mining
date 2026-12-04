@@ -43,6 +43,7 @@ import {
 } from '../../data/frontier';
 import { nextFloat } from '../rng';
 import type { RngState } from '../rng';
+import { depthAt } from '../heightmap';
 import { blockAt } from '../state';
 import { campAt, demolishFrontierCamp, placeFrontierCamp, upgradeFrontierCamp } from './camps';
 import { walkable } from './generation';
@@ -648,6 +649,17 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
     dragonDriven: outcome.tap?.kind === 'dragon',
     raidTurnedAway: outcome.report?.raid?.turnedAway === true,
     dug,
+    // A hoard was the top block of a square the action dug, and is gone.
+    hoardOpened: dug.some((sq) => {
+      if (sq.x < 0 || sq.y < 0 || sq.x >= state.cube.size.x || sq.y >= state.cube.size.y) {
+        return false;
+      }
+      const before = depthAt(state.cube, sq.x, sq.y);
+      return (
+        blockAt(state.cube, { x: sq.x, y: sq.y, z: before }) === BLOCKS.hoard.code &&
+        depthAt(outcome.state.cube, sq.x, sq.y) > before
+      );
+    }),
   });
   if (feats.earned.length === 0) return outcome;
   return { ...outcome, state: feats.state, feats: feats.earned };

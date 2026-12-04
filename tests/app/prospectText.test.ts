@@ -26,6 +26,12 @@ describe('the prospector’s line', () => {
     );
   });
 
+  it('says the old hold by name when it points at its masonry (owner, on build 297)', () => {
+    expect(prospectText({ hut, block: 'holdStone', x: 14, y: 12, z: 22, under: 22 })).toBe(
+      'The prospector 🧭 senses old masonry, the old hold: 4 east and 2 south of the hut, at depth 22 (22 blocks to dig).',
+    );
+  });
+
   it('is a line a hut, and nothing with no hut', () => {
     expect(prospectsText([])).toBe('');
     expect(

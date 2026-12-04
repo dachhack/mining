@@ -608,7 +608,8 @@ export const FRONTIER_PICKAXE = {
   item: 'ironPickaxe' as ItemId,
   yieldTimes: 2,
   /** Never doubled: there is one of each heirloom and keystone (owner, after the 0.28.0 build). */
-  single: ['relic', 'keystone'] as ItemId[],
+  // Nor are a hoard's coins (owner, on build 297).
+  single: ['relic', 'keystone', 'coin'] as ItemId[],
 };
 
 /**
@@ -700,6 +701,8 @@ export const FRONTIER_PROSPECTOR = {
     'silverOre',
     'unstableOre',
     'crystal',
+    // A hoard of the old hold (owner, on build 297).
+    'hoard',
   ] as BlockId[],
 };
 
@@ -809,7 +812,8 @@ export interface FrontierTool {
 export const FRONTIER_DRILL: FrontierTool = {
   item: 'drill',
   // Tin too: it lies with iron and copper (owner, after the 0.28.0 build; asked, split by depth).
-  mines: ['ironOre', 'copperOre', 'tinOre'],
+  // And the old hold's masonry and its hoards (owner, on build 297; asked, "needs a drill").
+  mines: ['ironOre', 'copperOre', 'tinOre', 'holdStone', 'hoard'],
 };
 
 /**
@@ -832,6 +836,9 @@ export const FRONTIER_STEEL_DRILL: FrontierTool = {
     'ruby',
     'sapphire',
     'emerald',
+    // The old hold's masonry and its hoards, as the iron drill.
+    'holdStone',
+    'hoard',
   ],
 };
 
@@ -1902,6 +1909,36 @@ export const FRONTIER_TREASURE = {
 };
 
 /**
+ * The old hold (owner, on build 297: "Let's bury the old hold in each run. A
+ * stone ruin with treasure inside."; decision note 0103; hold.ts). Every
+ * world has one: a box of old masonry `size` squares across, its roof at a
+ * depth drawn from `roofDepth` (asked: "very deep, about 22-28"), with
+ * `roomLayers` layers of rooms between roof and floor, at least `edge`
+ * squares from the map's edge. Each cell of its roof and walls has fallen
+ * to rubble with chance `breachChance`. Its rooms are full of silt: dirt,
+ * and clay with chance `siltClayChance`. In it (asked: "keystones + some
+ * heirlooms + a hoard"): `keystones` of FRONTIER_TREASURE's keystones, in
+ * its end walls; `heirlooms` of the heirlooms; `hoards` hoards (the block
+ * `hoard`, whose coins are in src/data/blocks.ts); and one of each of
+ * `gems`. The heirlooms and keystones not in the hold are scattered as
+ * before. Its masonry needs a drill (FRONTIER_DRILL). Nothing on the
+ * surface shows where it is: a prospector's hut points at it (asked).
+ * Every number is a [Default].
+ */
+export const FRONTIER_HOLD = {
+  size: { x: 9, y: 7 },
+  roofDepth: [22, 23] as [number, number],
+  roomLayers: 4,
+  edge: 3,
+  breachChance: 0.12,
+  siltClayChance: 0.3,
+  keystones: 2,
+  heirlooms: 4,
+  hoards: 2,
+  gems: ['ruby', 'sapphire', 'emerald'] as BlockId[],
+};
+
+/**
  * The family's heirlooms (owner, after the 0.28.0 build; asked, the relics
  * renamed): the names of the FRONTIER_TREASURE.relics heirlooms, in the
  * order they are brought up. The item is still 'relic'.
@@ -2011,6 +2048,12 @@ export const FRONTIER_FEATS: FrontierFeat[] = [
     name: 'The hall’s two keystones',
     how: `Bring up both keystones of the old hall.`,
     glory: 40,
+  },
+  {
+    id: 'hoard',
+    name: 'The hold’s hoard',
+    how: 'Open a hoard in the old hold.',
+    glory: 30,
   },
   {
     id: 'all-relics',
