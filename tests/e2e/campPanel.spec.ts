@@ -1,0 +1,124 @@
+// A camp's panel (owner, on build 294, question 180: "One row of buttons"):
+// the camp, its smelter, pen, defenses and lantern each have a button in one
+// row, and only the open part is shown, so the panel is never taller than
+// the tray and the map never shrinks while it is open. Until then a level-3
+// camp with everything built made the tray 400 px tall on a 360 x 740 phone,
+// and the map 184 px.
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { createFrontier, saveFrontier } from '../../src/engine';
+import type { FrontierState } from '../../src/engine';
+
+test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
+
+/** Where the game keeps its run (`RUN_KEY` in src/app/lab/campScreen.ts). */
+const RUN_KEY = 'mining-game.run';
+
+async function openGame(page: Page, state: FrontierState): Promise<Locator> {
+  await page.goto('/');
+  await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
+    RUN_KEY,
+    saveFrontier(state),
+  ] as const);
+  await page.reload();
+  const canvas = page.getByTestId('lab-map');
+  await expect(canvas).toHaveAttribute('data-camps', '1');
+  return canvas;
+}
+
+/** Tap square (x, y) of the map as it is on screen now. */
+async function tapSquare(page: Page, canvas: Locator, x: number, y: number): Promise<void> {
+  const data = await canvas.evaluate((el) => ({ ...(el as HTMLElement).dataset }));
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error('the map is not on screen');
+  const c = Number(data['cellPx']);
+  await page.touchscreen.tap(
+    box.x + (x - Number(data['camX']) + 0.5) * c,
+    box.y + (y - Number(data['camY']) + 0.5) * c,
+  );
+}
+
+const heightOf = async (locator: Locator): Promise<number> =>
+  Math.round((await locator.boundingBox())?.height ?? 0);
+
+test('a camp with everything built has one row of buttons, and its panel never shrinks the map', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const state: FrontierState = {
+    ...start,
+    // Plenty to build with, and tin, so the smelter has three load buttons.
+    inventory: new Map(
+      Object.entries({
+        stone: 500,
+        clay: 500,
+        wood: 500,
+        lumber: 100,
+        ironIngot: 50,
+        rawTinOre: 4,
+      }),
+    ),
+    camps: start.camps.map((c) => ({
+      ...c,
+      level: 3,
+      smelter: true,
+      smelterLevel: 1,
+      pen: true,
+      penned: 2,
+      lantern: true,
+    })),
+  };
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  const tray = page.locator('.lab2-tray');
+  const trayBefore = await heightOf(tray);
+  const mapBefore = await heightOf(canvas);
+
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await expect(page.getByTestId('lab2-camp-title')).toHaveText('⛺ Camp 1 · Level 3');
+  // It opens on the camp itself: its ring, and its upgrade.
+  const tabs = page.getByTestId('lab2-camp-tabs');
+  await expect(tabs).toHaveAttribute('data-open', 'camp');
+  await expect(page.getByTestId('lab2-camp-line')).toContainText('Ring ');
+  await expect(page.getByTestId('lab2-upgrade')).toBeVisible();
+  await expect(page.getByTestId('lab2-camp-smelter')).toHaveCount(0);
+
+  // Each part's button shows that part alone, in the same space; every
+  // button is on screen at 360 px (none is scrolled out of the row).
+  const parts: [string, string][] = [
+    ['smelter', 'lab2-camp-smelter'],
+    ['pen', 'lab2-camp-pen'],
+    ['defense', 'lab2-camp-defense'],
+    ['lantern', 'lab2-camp-lantern'],
+    ['camp', 'lab2-camp-next'],
+  ];
+  for (const [part, testid] of parts) {
+    const chip = page.getByTestId(`lab2-camp-tab-${part}`);
+    await expect(chip).toBeInViewport({ ratio: 1 });
+    await chip.click();
+    await expect(tabs).toHaveAttribute('data-open', part);
+    await expect(page.getByTestId(`lab2-camp-tab-${part}`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId(testid)).toBeVisible();
+    await expect(page.getByTestId('lab2-camp-line')).toBeVisible();
+    expect(await heightOf(tray), `${part}: the tray`).toBe(trayBefore);
+    expect(await heightOf(canvas), `${part}: the map`).toBe(mapBefore);
+  }
+
+  // The open part is kept while the panel is drawn again: load the smelter, and it is still open.
+  await page.getByTestId('lab2-camp-tab-smelter').click();
+  await page.getByTestId('lab2-smelter-load-rawTinOre').click();
+  await expect(tabs).toHaveAttribute('data-open', 'smelter');
+  await expect(page.getByTestId('lab2-camp-smelter')).toHaveAttribute('data-tin', '4');
+});
+
+test('a level-1 camp, with nothing to build at it, has no row of buttons', async ({ page }) => {
+  const state = createFrontier(110);
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  const trayBefore = await heightOf(page.locator('.lab2-tray'));
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await expect(page.getByTestId('lab2-camp-title')).toHaveText('⛺ Camp 1 · Level 1');
+  await expect(page.getByTestId('lab2-camp-tabs')).toBeHidden();
+  await expect(page.getByTestId('lab2-upgrade')).toBeVisible();
+  expect(await heightOf(page.locator('.lab2-tray'))).toBe(trayBefore);
+});

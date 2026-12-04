@@ -194,6 +194,8 @@ interface SurfaceDraw {
   clay: number[];
   /** Squares (index x + X * y) whose top block becomes dirt: stone under a forest or a path. */
   soil: number[];
+  /** True on the squares of the paths, row by row. */
+  paths: boolean[];
   animals: FrontierAnimal[];
   rng: RngState;
 }
@@ -394,7 +396,9 @@ function drawSurface(
       nextId += 1;
     }
   }
-  return { features, apples, clay: [...clay], soil: [...soil], animals, rng };
+  // A path square is one still bare at the end (an apple tree may have taken one).
+  const paths = features.map((f, i) => onPath.has(i) && f === NO_FEATURE);
+  return { features, apples, clay: [...clay], soil: [...soil], paths, animals, rng };
 }
 
 /**
@@ -550,6 +554,7 @@ export function createFrontier(seed: number): FrontierState {
     stumps: new Array<Feature>(cube.size.x * cube.size.y).fill(NO_FEATURE),
     grassIn: new Array<number>(cube.size.x * cube.size.y).fill(-1),
     planted: new Array<boolean>(cube.size.x * cube.size.y).fill(false),
+    paths: surface.paths,
     treesFelled: 0,
     contracts: [],
     contractsDone: [0, 0, 0],

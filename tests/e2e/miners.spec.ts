@@ -358,6 +358,7 @@ test('the map marks a smelter that has smelted all its ore and a pen that is ful
   const camp = start.camps[0] ?? { x: 0, y: 0 };
   const at = await pointOf(canvas, camp.x, camp.y);
   await page.mouse.click(at.x, at.y);
+  await page.getByTestId('lab2-camp-tab-pen').click();
   await expect(page.getByTestId('lab2-camp-pen')).toContainText('full: take some out');
   // Taking one out clears the pen's mark.
   await page.getByTestId('lab2-pen-out').click();

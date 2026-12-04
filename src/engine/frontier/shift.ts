@@ -560,6 +560,8 @@ function regrow(state: FrontierState, rng: RngState): Regrowth {
   // FRONTIER_SURFACE.grassSpreadChance a night, rolled row by row.
   for (let i = 0; i < features.length; i += 1) {
     if ((grassIn[i] ?? -1) >= 0 || !open(i)) continue;
+    // A path stays bare (question 208). No roll for it.
+    if (!FRONTIER_SURFACE.grassOnPaths && state.paths[i] === true) continue;
     if (nextFloat(rng) >= FRONTIER_SURFACE.grassSpreadChance) continue;
     features[i] = GRASS; // new grass: not counted as regrown
   }

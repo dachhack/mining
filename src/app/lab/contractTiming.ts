@@ -3,7 +3,7 @@
 // the rules are the engine's (contracts.ts).
 import { FRONTIER_CONTRACT_TIMING } from '../../data/frontier';
 import type { FrontierContractDef } from '../../data/frontier';
-import { contractDue, contractPayPercent } from '../../engine';
+import { contractDue, contractPayPercent, marketCanFill } from '../../engine';
 import type { FrontierState } from '../../engine';
 
 /** "1 shift", "3 shifts". */
@@ -28,10 +28,15 @@ export function contractTiming(
   contract: FrontierContractDef,
 ): ContractTiming {
   const held = state.contracts.find((c) => c.id === contract.id);
+  // A contract the market sells everything for pays no early tip (question 207).
+  const noTip =
+    !FRONTIER_CONTRACT_TIMING.tipWhenMarketFills && marketCanFill(contract)
+      ? ' · no early tip'
+      : '';
   if (held === undefined) {
     const all = FRONTIER_CONTRACT_TIMING.dueShifts;
     const due = all[contract.tier - 1] ?? all[all.length - 1] ?? 0;
-    return { text: `Due ${shifts(due)} after you take it`, kind: 'plain' };
+    return { text: `Due ${shifts(due)} after you take it${noTip}`, kind: 'plain' };
   }
   const left = contractDue(held) - state.shift;
   const percent = contractPayPercent(state, contract.id);
@@ -42,5 +47,5 @@ export function contractTiming(
   if (percent > 0) {
     return { text: `${when} · +${percent}% tip if delivered now`, kind: 'early' };
   }
-  return { text: when, kind: 'plain' };
+  return { text: left > 0 ? `${when}${noTip}` : when, kind: 'plain' };
 }

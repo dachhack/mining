@@ -195,6 +195,12 @@ export const FRONTIER_SURFACE = {
    * whole and a path is unbroken. Ore and other rock stay as they are.
    */
   soilFrom: ['stone'] as BlockId[],
+  /**
+   * Grass never spreads onto a square of a path (owner, on build 294,
+   * question 208: "Stay bare for good"), so the paths the world begins with
+   * stay bare dirt all run. A sapling or a crop may still be planted on one.
+   */
+  grassOnPaths: false,
   /** Apple trees, scattered one by one: every world has this many (owner, after the 0.23.0 build: "a floor of 10"). */
   appleTrees: 10,
   /**
@@ -1056,6 +1062,14 @@ export const FRONTIER_CONTRACT_TIMING = {
   lateMostPercent: 50,
   tipPercentPerShift: 2,
   tipMostPercent: 25,
+  /**
+   * A contract the market can fill outright (it sells every item asked for:
+   * wood, hay, apples, animals, clay) pays no tip when early (owner, on
+   * build 294, question 207: "No tip on those"): bought on a market day and
+   * handed over, the tip paid a little more than the goods cost. Late, it
+   * pays less as any contract does.
+   */
+  tipWhenMarketFills: false,
 };
 
 /**
@@ -1587,6 +1601,16 @@ export const FRONTIER_BOARD = {
    * many levels below the deepest square counts, with the store and smelting.
    */
   reachBelowDeepest: 4,
+  /**
+   * Once the board has reached the first stage with a contract bigger than
+   * tier 1, it offers at most this many tier-1 contracts a day (owner, on
+   * build 294, question 179: "Fewer once tier 2 opens"; in the simulator 4
+   * contracts in 5 delivered were small tier-1 ones). The stage's own draw
+   * is then not held to `perStage`, so the board still fills. Clay and
+   * stone (`alwaysOffer`) come first: if only a tier-1 contract can ask for
+   * one of them, it is offered over this limit.
+   */
+  tier1Most: 1,
   /**
    * At every stage (owner, after the 0.31.0 build: "Let's make sure there are
    * stone and clay contracts always"; it was through stage 4), every board
