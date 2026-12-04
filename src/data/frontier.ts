@@ -345,7 +345,8 @@ export const FRONTIER_FOODS: ItemStack[] = [
  */
 export const FRONTIER_MINERS = {
   item: 'miner' as ItemId,
-  most: 4,
+  // 6 (owner, on build 294: "Let's add two more levels of available miner hires"; it was 4).
+  most: 6,
   foodEach: 1,
   levels: [
     // The first miner caps the dig too ([Default] 5; owner, after the 0.30.0
@@ -355,6 +356,10 @@ export const FRONTIER_MINERS = {
     { taps: 135, areaCost: 4 },
     { taps: 150, areaCost: 3 },
     { taps: 165, areaCost: 2 },
+    // The fifth and sixth (owner, on build 294; the numbers are [Default]): the
+    // fifth adds taps only, the sixth digs a whole 3 x 3 for 1 tap.
+    { taps: 180, areaCost: 2 },
+    { taps: 200, areaCost: 1 },
   ] as { taps: number; areaCost: number | null }[],
 };
 
@@ -1983,7 +1988,7 @@ export const FRONTIER_FEATS: FrontierFeat[] = [
   { id: 'depth-20', name: 'The deep hall', how: 'Dig a square 20 deep.', glory: 25 },
   { id: 'deep-camp', name: 'A camp below', how: 'Place a deep camp.', glory: 15 },
   { id: 'worker', name: 'Hands for hire', how: 'Hire a worker at a work camp.', glory: 10 },
-  { id: 'full-crew', name: 'A full crew', how: 'Have 4 miners.', glory: 15 },
+  { id: 'full-crew', name: 'A full crew', how: 'Have 6 miners.', glory: 15 },
   {
     id: 'dragon-slayer',
     name: 'Dragon-driver',
