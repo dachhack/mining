@@ -377,7 +377,15 @@ const FRONTIER_RUNS: {
     policy: 'random',
     maxShifts: 25,
     description:
-      'The random policy on seed 23 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9, 7 and 23 as the rules changed; it saws lumber, and builds a cider house and presses cider too)',
+      'The random policy on seed 23 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9, 7 and 23 as the rules changed;)',
+  },
+  {
+    name: 'random-seed-34-cider',
+    seed: 34,
+    policy: 'random',
+    maxShifts: 25,
+    description:
+      'The random policy on seed 34 for 25 shifts: it saws lumber, and builds a cider house and presses cider (forests and paths, engine 0.34.0: seed 23 no longer does)',
   },
   {
     name: 'careful-seed-1-defended',
@@ -388,12 +396,12 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 1 for 30 shifts: it builds defenses, and a camp turns marauders away (the full run no longer does)',
   },
   {
-    name: 'careful-seed-9-finished',
-    seed: 9,
+    name: 'careful-seed-10-finished',
+    seed: 10,
     policy: 'careful',
     maxShifts: 100,
     description:
-      "The careful policy for a whole run of 100 shifts (docs/plans/progression-phases.md): it opens and closes the market after each market day's night, buys an iron and a steel drill, saplings, wood and a camp kit, smelts and makes a pickaxe and lanterns, brings three camps to level 4, flattens a patch 3 deep and places a deep camp, plants saplings, keeps a pen and makes hay, holds several contracts at once, fills some at the market at once and delivers others, meets every hazard, builds defenses, sells its surplus, and the run ends finished, scored in coins (the seed is chosen so the run reaches every step the coverage check asks for; it has moved between seeds 4, 5, 8 and 9 as the rules changed; it also hires a worker at a work camp)",
+      "The careful policy for a whole run of 100 shifts (docs/plans/progression-phases.md): it opens and closes the market after each market day's night, buys an iron and a steel drill, saplings, wood and a camp kit, smelts and makes a pickaxe and lanterns, brings three camps to level 4, flattens a patch 3 deep and places a deep camp, plants saplings, keeps a pen and makes hay, holds several contracts at once, fills some at the market at once and delivers others, meets every hazard, builds defenses, sells its surplus, and the run ends finished, scored in coins (the seed is chosen so the run reaches every step the coverage check asks for; it has moved between seeds 4, 5, 8, 9 and 10 as the rules and the surface changed; it also hires a worker at a work camp)",
   },
   {
     name: 'gatherer-seed-16-syrup',

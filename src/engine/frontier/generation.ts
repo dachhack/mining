@@ -192,6 +192,8 @@ interface SurfaceDraw {
   apples: number[];
   /** Cube cells (index x + X * (y + Y * z)) that are clay. */
   clay: number[];
+  /** Squares (index x + X * y) whose top block becomes dirt: stone under a forest or a path. */
+  soil: number[];
   animals: FrontierAnimal[];
   rng: RngState;
 }
@@ -237,22 +239,84 @@ function drawSurface(
   const apples = new Array<number>(width * height).fill(0);
   // Plants grow only on some top blocks (dirt): never on stone, coal or other rock.
   const growOn = new Set<number>(s.plantsGrowOn.map((id) => BLOCKS[id].code));
-  const fertile = (x: number, y: number): boolean => growOn.has(blockAt(cube, { x, y, z: 0 }));
+  // Squares a forest or a path may turn to soil (dirt on top): see `soilFrom`.
+  const soilFrom = new Set<number>(s.soilFrom.map((id) => BLOCKS[id].code));
+  const soil = new Set<number>();
+  /** True if a forest or a path can have square (x, y): it is dirt, or becomes it. */
+  const claim = (x: number, y: number): boolean => {
+    const top = blockAt(cube, { x, y, z: 0 });
+    if (growOn.has(top)) return true;
+    if (!soilFrom.has(top)) return false;
+    soil.add(x + width * y);
+    return true;
+  };
+  const fertile = (x: number, y: number): boolean =>
+    soil.has(x + width * y) || growOn.has(blockAt(cube, { x, y, z: 0 }));
 
-  // Trees, in clumps. The chance is drawn on every square, fertile or not.
-  for (let i = 0; i < s.treeClumps; i += 1) {
-    const cx = between(rng, 0, width - 1);
-    const cy = between(rng, 0, height - 1);
-    const r = s.treeClumpRadius;
-    for (let y = Math.max(0, cy - r); y <= Math.min(height - 1, cy + r); y += 1) {
-      for (let x = Math.max(0, cx - r); x <= Math.min(width - 1, cx + r); x += 1) {
-        const inside = (x - cx) ** 2 + (y - cy) ** 2 <= r * r + r;
-        if (inside && nextFloat(rng) < s.treeChance && fertile(x, y)) {
-          features[x + width * y] = TREE;
-        }
+  // Forests. Each grows from a random square: again and again a random
+  // square of the forest is taken and one of its four neighbours joins, which
+  // gives a ragged, solid shape. Then most of its squares get a tree.
+  const steps = [
+    { dx: 1, dy: 0 },
+    { dx: -1, dy: 0 },
+    { dx: 0, dy: 1 },
+    { dx: 0, dy: -1 },
+  ];
+  for (let i = 0; i < s.forests; i += 1) {
+    const size = between(rng, s.forestMinSquares, s.forestMaxSquares);
+    const forest = [between(rng, 0, width - 1) + width * between(rng, 0, height - 1)];
+    const inForest = new Set<number>(forest);
+    // The bound on tries only guards a forest hemmed in by the map's edge.
+    for (let tries = 0; forest.length < size && tries < size * 20; tries += 1) {
+      const from = forest[between(rng, 0, forest.length - 1)] ?? 0;
+      const step = steps[between(rng, 0, steps.length - 1)] ?? { dx: 0, dy: 0 };
+      const x = (from % width) + step.dx;
+      const y = Math.floor(from / width) + step.dy;
+      if (x < 0 || y < 0 || x >= width || y >= height || inForest.has(x + width * y)) continue;
+      inForest.add(x + width * y);
+      forest.push(x + width * y);
+    }
+    for (const square of forest) {
+      const x = square % width;
+      const y = Math.floor(square / width);
+      if (nextFloat(rng) < s.forestTreeChance && claim(x, y)) {
+        features[square] = TREE;
       }
     }
   }
+  // A few trees alone.
+  for (let i = 0; i < s.loneTrees; i += 1) {
+    const x = between(rng, 0, width - 1);
+    const y = between(rng, 0, height - 1);
+    if (fertile(x, y)) features[x + width * y] = TREE;
+  }
+  // Paths of bare dirt, from one edge to the opposite one: the even ones
+  // left to right, the odd ones top to bottom. Each step goes a square
+  // sideways (towards where the path will end, 2 times in 3) or a square on.
+  const onPath = new Set<number>();
+  for (let i = 0; i < s.paths; i += 1) {
+    const across = i % 2 === 0; // left to right
+    const long = across ? width : height; // squares along the way
+    const wide = across ? height : width; // squares from side to side
+    let side = between(rng, 2, wide - 3);
+    const endSide = between(rng, 2, wide - 3);
+    let along = 0;
+    // The bound on steps only guards against a walk that never ends.
+    for (let moves = 0; along < long && moves < long * 10; moves += 1) {
+      const x = across ? along : side;
+      const y = across ? side : along;
+      if (claim(x, y)) onPath.add(x + width * y);
+      if (nextFloat(rng) < s.pathTurnChance) {
+        const towards = side === endSide ? 0 : side < endSide ? 1 : -1;
+        const turn =
+          towards !== 0 && nextFloat(rng) < 2 / 3 ? towards : nextFloat(rng) < 0.5 ? 1 : -1;
+        side = Math.max(0, Math.min(wide - 1, side + turn));
+      } else {
+        along += 1;
+      }
+    }
+  }
+  for (const square of onPath) features[square] = NO_FEATURE;
   // Apple trees, one by one, on fertile squares with nothing yet and off the
   // first camp's 3 x 3, drawn until there are `appleTrees` of them (owner,
   // after the 0.23.0 build: "Let's do a floor of 10"; until engine 0.24.0
@@ -264,7 +328,7 @@ function drawSurface(
     const x = between(rng, 0, width - 1);
     const y = between(rng, 0, height - 1);
     const i = x + width * y;
-    if (features[i] === NO_FEATURE && fertile(x, y) && !cleared.has(i)) {
+    if (features[i] === NO_FEATURE && fertile(x, y) && !cleared.has(i) && !onPath.has(i)) {
       features[i] = APPLE_TREE;
       apples[i] = s.applesPerTree;
       appleTrees += 1;
@@ -274,6 +338,7 @@ function drawSurface(
   for (let i = 0; i < features.length; i += 1) {
     if (
       features[i] === NO_FEATURE &&
+      !onPath.has(i) &&
       nextFloat(rng) < s.grassChance &&
       fertile(i % width, Math.floor(i / width))
     ) {
@@ -329,7 +394,7 @@ function drawSurface(
       nextId += 1;
     }
   }
-  return { features, apples, clay: [...clay], animals, rng };
+  return { features, apples, clay: [...clay], soil: [...soil], animals, rng };
 }
 
 /**
@@ -416,8 +481,14 @@ export function startSquare(cube: GameState, features: Feature[]): { x: number; 
  */
 export function createFrontier(seed: number): FrontierState {
   const cube = frontierCube(seed);
-  // First a plain surface, to choose where the first camp goes...
-  const start = startSquare(cube, drawSurface(cube, seed).features);
+  // First a plain surface, to choose where the first camp goes. Its forests
+  // and paths make their ground soil (the same squares on the second draw:
+  // what they claim does not depend on the camp).
+  const plain = drawSurface(cube, seed);
+  for (const square of plain.soil) {
+    cube.blocks[square] = BLOCKS.dirt.code; // layer 0: the cell's index is the square's
+  }
+  const start = startSquare(cube, plain.features);
   // ...then again, keeping the camp's 3 x 3 clear and starting the first
   // animal inside its ring.
   const ring: { x: number; y: number }[] = [];

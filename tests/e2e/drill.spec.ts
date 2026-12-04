@@ -90,8 +90,15 @@ test('make an iron drill in the book, then upgrade a level-3 camp to level 4', a
 test('with a drill in the store, a level-1 camp mines iron ore', async ({ page }) => {
   // Seed 110, with the top block of a bare square near the first camp
   // made iron ore (a first camp's ring has none on top: it lies deeper).
-  const start = createFrontier(110);
-  const camp0 = start.camps[0] ?? { x: 0, y: 0 };
+  // Nothing grows east of the camp here (grass covers most of the dirt since
+  // engine 0.34.0), so a tap there mines.
+  const fresh = createFrontier(110);
+  const camp0 = fresh.camps[0] ?? { x: 0, y: 0 };
+  const start: FrontierState = {
+    ...fresh,
+    animals: [],
+    features: fresh.features.map((f, i) => (Math.floor(i / fresh.cube.size.x) === camp0.y ? 0 : f)),
+  };
   let square: { x: number; y: number } | null = null;
   for (let dx = 2; dx < campRadius(1) && square === null; dx += 1) {
     if (previewTap(start, camp0.x + dx, camp0.y).kind === 'mined') {

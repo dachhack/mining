@@ -713,9 +713,11 @@ test('holding a lit square digs the 3 x 3 round it, a tap a square without miner
   let square: Square | null = null;
   let most = 0;
   for (let dy = -6; dy <= 6; dy += 1) {
-    for (let dx = -6; dx <= 6; dx += 1) {
+    // (Not the map's right-hand side: the ⛶, # and ⛏ buttons float over it.)
+    for (let dx = -6; dx <= 3; dx += 1) {
       const n = digAreaPlan(state, camp.x + dx, camp.y + dy).dug.length;
-      if (n > most) {
+      // Only a square on the screen: the ring reaches past the map's edge.
+      if (n > most && (await inView(canvas, { x: camp.x + dx, y: camp.y + dy }))) {
         most = n;
         square = { x: camp.x + dx, y: camp.y + dy };
       }
@@ -1573,7 +1575,10 @@ test('the recipe book: pin two recipes, watch them fill as you gather, unpin one
       );
     }
   }
-  expect(world.lab.counts.get('wood') ?? 0).toBeGreaterThan(0);
+  // Something was gathered (wood or grass, whichever the plan's first taps took).
+  expect(
+    (world.lab.counts.get('wood') ?? 0) + (world.lab.counts.get('grass') ?? 0),
+  ).toBeGreaterThan(0);
 
   // Unpin level 3: its card goes; the others stay.
   await page.getByTestId('lab2-pins').evaluate((el) => {

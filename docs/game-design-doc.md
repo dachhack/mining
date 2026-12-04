@@ -87,7 +87,9 @@ The level rule, the cube, determinism and meta-progression rows are unchanged fr
 ### 3.2 The surface [Default]
 
 - **Plants grow only on dirt** at the surface: never on stone, coal or other rock (owner, after the PR #126 playtest).
-  - **Trees** grow in clumps: 22 clumps of radius 2, a tree on each square of a clump with chance 0.55.
+  - **Trees stand in forests** (owner, on build 293: "make trees more clumped together like forests"; note 0100; engine 0.34.0; every number [Default], `FRONTIER_SURFACE`): 7 forests, each grown a square at a time from a random square to between 20 and 38 squares, a ragged solid shape; each of its squares holds a tree with chance 0.92. 6 more trees stand alone. About 165 trees a world, as before. (Until engine 0.34.0: 22 clumps of radius 2, a tree on each square with chance 0.55.)
+  - **Bare dirt is paths** (owner: "Plain dirt should be like paths across the landscape"): 3 paths cross the map from one edge to the opposite one (left to right, top to bottom, left to right), each step a square on or, 1 time in 4, a square sideways. Nothing grows on a path at the start, and a path cuts through a forest. Every other square of dirt is grass with chance 0.98 (it was 0.65, bare dirt speckled everywhere). Grass still spreads onto open dirt (section 4.3), so a path left alone greens over.
+  - **Forests and paths make their ground soil:** stone on top under a forest or a path becomes dirt, so a forest is whole and a path unbroken (about 85 of a world's 310 squares of surface stone). Ore and other rock stay.
   - **Apple trees:** [Default] 10 are scattered, each with 3 apples: every world has all 10 (owner, after the 0.23.0 build: "Let's do a floor of 10"), drawn until each stands on a free square of dirt off the first camp. Until engine 0.24.0, 10 draws placed one only where the square was free, so a world had 2 to 9.
   - **Grass** grows on most of what is left (chance 0.65).
 - **Animals:** 8 roam the open ground at the start. They never stand on a tree, in a pit, or on another animal. They move only at End shift (section 4.2).

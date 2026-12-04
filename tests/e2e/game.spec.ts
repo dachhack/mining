@@ -86,13 +86,15 @@ test('a run is saved every shift and carries on when the app opens again', async
   await expect(hud).toHaveAttribute('data-shift', '2');
   const animals = await canvas.getAttribute('data-animals');
   const dug = await page.getByTestId('lab-dug').getAttribute('data-count');
+  // The new shift's taps: all of them, less any lost to upkeep the one tap did not pay for.
+  const taps = await hud.getAttribute('data-taps');
 
   // Open the app again (no seed in the address): the same run, at shift 2.
   await page.goto('/');
   await page.reload();
   await expect(page.getByTestId('lab-seed')).toHaveText(`Seed ${SEED}`);
   await expect(hud).toHaveAttribute('data-shift', '2');
-  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps));
+  await expect(hud).toHaveAttribute('data-taps', taps ?? '');
   await expect(canvas).toHaveAttribute('data-animals', animals ?? '');
   await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', dug ?? '');
 
@@ -100,10 +102,10 @@ test('a run is saved every shift and carries on when the app opens again', async
   // what was done in a shift was lost if the app closed before End shift).
   const again = usefulSquare();
   await tapSquare(page, canvas, again.x, again.y);
-  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps - 1));
+  await expect(hud).toHaveAttribute('data-taps', String(Number(taps) - 1));
   await page.reload();
   await expect(hud).toHaveAttribute('data-shift', '2');
-  await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps - 1));
+  await expect(hud).toHaveAttribute('data-taps', String(Number(taps) - 1));
 
   // New run takes two taps, and starts again at shift 1.
   await page.getByTestId('new-run').click();

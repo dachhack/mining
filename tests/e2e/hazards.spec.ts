@@ -251,13 +251,9 @@ test('setting a pump and putting a fire out redraw the ground, so the map shows 
   // Two bare squares in the camp's ring: nothing growing and no animal, so
   // a tap meets the water or the fire first.
   const bare: { x: number; y: number }[] = [];
-  for (let d = 2; d <= 5 && bare.length < 2; d += 1) {
-    for (const [dx, dy] of [
-      [d, 0],
-      [-d, 0],
-      [0, d],
-      [0, -d],
-    ] as const) {
+  for (let dy = -5; dy <= 5 && bare.length < 2; dy += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue; // the camp itself
       const x = camp.x + dx;
       const y = camp.y + dy;
       const i = x + width * y;

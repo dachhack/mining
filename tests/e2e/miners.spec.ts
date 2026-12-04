@@ -182,13 +182,20 @@ test('a long press gathers what is on the surface as well as digging', async ({ 
 test('a blasting charge clears a 5 x 5 for one tap (owner, at shift 79: "a slog of mining stone")', async ({
   page,
 }) => {
+  // Nothing grows and nothing roams here: a charge clears ground, and grass
+  // covers most of the dirt near the camp (engine 0.34.0).
   const fresh = createFrontier(110);
-  const start: FrontierState = { ...fresh, inventory: new Map([[FRONTIER_BLAST.item, 2]]) };
+  const start: FrontierState = {
+    ...fresh,
+    features: fresh.features.map(() => 0 as const),
+    animals: [],
+    inventory: new Map([[FRONTIER_BLAST.item, 2]]),
+  };
   const camp = start.camps[0] ?? { x: 0, y: 0 };
-  // The square near the camp whose 5 x 5 has the most to clear.
+  // The square near the camp (on the screen) whose 5 x 5 has the most to clear.
   let best: { x: number; y: number; n: number } | null = null;
-  for (let dy = -6; dy <= 6; dy += 1) {
-    for (let dx = -6; dx <= 6; dx += 1) {
+  for (let dy = -4; dy <= 4; dy += 1) {
+    for (let dx = -4; dx <= 4; dx += 1) {
       const n = blastPlan(start, camp.x + dx, camp.y + dy).dug.length;
       if (best === null || n > best.n) best = { x: camp.x + dx, y: camp.y + dy, n };
     }

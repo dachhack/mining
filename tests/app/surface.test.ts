@@ -495,7 +495,7 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     }
   });
 
-  it('Lab 2 has no coal at the surface; its cube is the game’s, apart from timber-root (dirt), clay, relics, keystones and extra coal', () => {
+  it('Lab 2 has no coal at the surface; its cube is the game’s, apart from timber-root (dirt), clay, relics, keystones, extra coal and soil under forests and paths', () => {
     // No coal at the surface is now the game's own rule (question 140), so
     // Lab 2 no longer swaps it; it only turns timber-root into dirt.
     const coal = BLOCKS.coalSeam.code;
@@ -539,6 +539,12 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
             before === BLOCKS.stone.code ||
             before === BLOCKS.hardRock.code;
           if (!plain) expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
+        } else if (
+          i < lab.size.x * lab.size.y &&
+          before === BLOCKS.stone.code &&
+          after === BLOCKS.dirt.code
+        ) {
+          // Stone on top under a forest or a path becomes soil (note 0100).
         } else if (after !== before) {
           expect.fail(`seed ${seed}, cell ${i}: ${before} became ${after}`);
         }
