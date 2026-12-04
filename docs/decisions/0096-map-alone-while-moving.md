@@ -1,5 +1,7 @@
 # 0096: The map is alone while it is being moved
 
+**Dropped** (note 0098): the owner tried it and found it distracting.
+
 The owner, on the build whose ⛶ button slides the bars off: "Let's try this,
 when you move the map it goes full screen..when you stop it goes back."
 

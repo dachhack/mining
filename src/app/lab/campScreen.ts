@@ -890,40 +890,17 @@ export function mountCampLab(
   wideButton.dataset['testid'] = 'lab2-wide';
   wideButton.setAttribute('aria-label', 'Show the map alone');
   wideButton.title = 'Show the map alone';
-  // The map is also alone while it is being moved (owner: "when you move the
-  // map it goes full screen..when you stop it goes back"): from the start of
-  // a drag or pinch until a moment after the fingers lift.
-  let wideChosen = false;
-  let mapMoving = false;
-  let movingTimer = 0;
-  const showWide = (): void => {
-    page.classList.toggle('lab2-wide', wideChosen || mapMoving);
-    page.dataset['moving'] = String(mapMoving);
-  };
   const setWide = (wide: boolean): void => {
-    wideChosen = wide;
     wideButton.setAttribute('aria-pressed', String(wide));
     wideButton.classList.toggle('lab2-show-dig-on', wide);
-    showWide();
-  };
-  const setMapMoving = (moving: boolean): void => {
-    window.clearTimeout(movingTimer);
-    if (moving) {
-      mapMoving = true;
-      showWide();
-      return;
-    }
-    // A moment's wait, so a second drag straight after the first does not bring the bars back between them.
-    movingTimer = window.setTimeout(() => {
-      mapMoving = false;
-      showWide();
-    }, CAMP_LOOK.movingBackMs);
+    page.classList.toggle('lab2-wide', wide);
   };
   setWide(loadJson(WIDE_KEY) === true);
   wideButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    setWide(!wideChosen);
-    saveJson(WIDE_KEY, wideChosen);
+    const wide = !page.classList.contains('lab2-wide');
+    setWide(wide);
+    saveJson(WIDE_KEY, wide);
   });
   page.dataset['mode'] = 'idle';
   frame.append(
@@ -5618,8 +5595,6 @@ export function mountCampLab(
   }
 
   gestures = attachLabGestures(canvas, {
-    onMoveStart: () => setMapMoving(true),
-    onMoveEnd: () => setMapMoving(false),
     camera: () => camera,
     setCamera: (next) => {
       camera = next;

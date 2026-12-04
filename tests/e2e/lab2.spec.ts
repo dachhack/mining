@@ -33,7 +33,6 @@ import type { CampStep, CampWorld } from '../../src/app/lab/campWorld';
 import { FRONTIER_RUN, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { MOON_PHASES, moonPhase } from '../../src/app/lab/night';
 import { GRASS, TREE } from '../../src/app/lab/surface';
-import { CAMP_LOOK } from '../../src/app/lab/campLook';
 import { planLevel2, tapsUntil, usefulTaps } from './campPlan';
 import { emptyHistory, noteAction, undoCount, undoLast } from '../../src/app/lab/undoHistory';
 import { labRecipes } from '../../src/app/lab/recipes';
@@ -135,16 +134,6 @@ async function showSquare(page: Page, canvas: Locator, square: Square): Promise<
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await client.detach();
-    // While the map moves it is shown alone; the bars come back a moment after
-    // the finger lifts. These tests pause the clock, so step it past that moment.
-    if ((await page.getByTestId('lab2').getAttribute('data-moving')) === 'true') {
-      await page.clock.runFor(CAMP_LOOK.movingBackMs + 50);
-      await expect(page.getByTestId('lab2')).toHaveAttribute('data-moving', 'false');
-      // Let the bars finish sliding back (a CSS transition, which the paused clock does not hold).
-      await page
-        .locator('.lab-top')
-        .evaluate((bar) => Promise.all(bar.getAnimations().map((slide) => slide.finished)));
-    }
   }
   expect(await inView(canvas, square), `square ${square.x},${square.y} in view`).toBe(true);
 }
