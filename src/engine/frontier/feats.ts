@@ -36,6 +36,8 @@ export interface FeatNews {
   raidTurnedAway: boolean;
   /** The squares the action may have dug: the one tapped, or the 3 x 3 of a dig. */
   dug: { x: number; y: number }[];
+  /** True if the action mined a hoard of the old hold. */
+  hoardOpened: boolean;
 }
 
 /** True if accomplishment `id` holds for `after`, given what the action reported. */
@@ -95,6 +97,8 @@ function holds(id: string, after: FrontierState, news: FeatNews): boolean {
       return held('keystone') >= 1;
     case 'both-keystones':
       return held('keystone') >= FRONTIER_TREASURE.keystones;
+    case 'hoard':
+      return news.hoardOpened;
     case 'all-relics':
       return held('relic') >= FRONTIER_TREASURE.relics;
     case 'finished':

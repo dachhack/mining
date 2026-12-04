@@ -656,6 +656,8 @@ const BLOCK_SYMBOLS: Partial<Record<BlockId, string>> = {
   ruby: 'y',
   sapphire: 'p',
   emerald: 'e',
+  holdStone: 'M',
+  hoard: '$',
   rubble: 'R',
   sealed: 'S',
   bedrock: 'B',

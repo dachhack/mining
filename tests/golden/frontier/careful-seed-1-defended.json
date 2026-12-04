@@ -1,10 +1,10 @@
 {
   "description": "The careful policy on seed 1 for 30 shifts: it builds defenses, and a camp turns marauders away (the full run no longer does)",
   "recordedWith": "careful",
-  "engineVersion": "0.35.0",
+  "engineVersion": "0.36.0",
   "seed": 1,
   "stepCount": 3077,
-  "expectedHash": "9f85f0b7abf408ad",
+  "expectedHash": "98753a97fcd87960",
   "steps": [
     "tap 15,8",
     "tap 19,10",

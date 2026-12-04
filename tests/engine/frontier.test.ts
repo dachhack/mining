@@ -7,7 +7,7 @@ import {
   FRONTIER_NEW_CAMP_COST,
   FRONTIER_SURFACE,
 } from '../../src/data/frontier';
-import { ENGINE_VERSION, blockAt, createFrontier, hashState } from '../../src/engine';
+import { ENGINE_VERSION, blockAt, createFrontier, hashState, holdBox } from '../../src/engine';
 import { inCircle } from '../../src/engine/frontier/camps';
 import { APPLE_TREE, GRASS, NO_FEATURE, TREE } from '../../src/engine/frontier/state';
 import type { FrontierState } from '../../src/engine/frontier/state';
@@ -21,7 +21,7 @@ function code(world: FrontierState, x: number, y: number, z: number): number {
 
 describe('the frontier world (plan A1)', () => {
   it('is version 0.22.0 of the engine: a long press digs the 3 x 3 for anyone', () => {
-    expect(ENGINE_VERSION).toBe('0.35.0');
+    expect(ENGINE_VERSION).toBe('0.36.0');
   });
 
   it('is the same world every time for the same seed', () => {
@@ -67,11 +67,20 @@ describe('the frontier world (plan A1)', () => {
     for (const seed of SEEDS.slice(0, 20)) {
       const world = createFrontier(seed);
       const { x: X, y: Y, z: Z } = world.cube.size;
+      // The buried old hold's rooms are silted with dirt and clay (hold.ts): not counted here.
+      const hold = holdBox(seed, world.cube.size);
+      const inHold = (x: number, y: number, z: number): boolean =>
+        x >= hold.x0 &&
+        x <= hold.x1 &&
+        y >= hold.y0 &&
+        y <= hold.y1 &&
+        z >= hold.z0 &&
+        z <= hold.z1;
       let count = 0;
       for (let z = 0; z < Z; z += 1) {
         for (let y = 0; y < Y; y += 1) {
           for (let x = 0; x < X; x += 1) {
-            if (code(world, x, y, z) === BLOCKS.clay.code) {
+            if (code(world, x, y, z) === BLOCKS.clay.code && !inHold(x, y, z)) {
               count += 1;
               expect(z).toBeGreaterThanOrEqual(FRONTIER_SURFACE.clayFirstLayer);
               expect(z).toBeLessThanOrEqual(FRONTIER_SURFACE.clayLastLayer);

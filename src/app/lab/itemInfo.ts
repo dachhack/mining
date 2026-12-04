@@ -112,9 +112,9 @@ export function itemInfo(item: string): string | null {
     case FRONTIER_DRAGON.sword:
       return 'Tap a dragon with it to drive it off. You keep the sword.';
     case FRONTIER_DRILL.item:
-      return 'Mines iron, copper and tin ore on any camp’s ground, while you have one.';
+      return 'Mines iron, copper and tin ore on any camp’s ground, and the old hold’s masonry and hoards, while you have one.';
     case FRONTIER_STEEL_DRILL.item:
-      return 'Mines every ore, crystal, gems, heirlooms and keystones, while you have one.';
+      return 'Mines every ore, crystal, gems, heirlooms and keystones, and the old hold’s masonry and hoards, while you have one.';
     case FRONTIER_AXE.item:
       return `A felled tree gives ${FRONTIER_AXE.woodPerTree} wood, not ${FRONTIER_SURFACE.woodPerTree}, while you have one.`;
     case FRONTIER_PICKAXE.item:

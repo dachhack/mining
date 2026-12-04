@@ -71,6 +71,9 @@ export const BLOCK_CHARS: Record<string, BlockId> = {
   y: 'ruby',
   p: 'sapphire',
   e: 'emerald',
+  // The buried old hold (the new game).
+  M: 'holdStone',
+  $: 'hoard',
 };
 
 /** The character that stands for each kind of surface cell in `surface` rows. */

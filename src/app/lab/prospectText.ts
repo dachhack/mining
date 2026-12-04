@@ -23,6 +23,10 @@ export function prospectText(p: Prospect): string {
     p.under === 0
       ? 'nothing lies over it'
       : `${p.under} ${p.under === 1 ? 'block' : 'blocks'} to dig`;
+  // The buried old hold (owner, on build 297): its masonry is not "a find" but the hold itself.
+  if (p.block === 'holdStone') {
+    return `The prospector 🧭 senses old masonry, the old hold: ${whereText(p)}, at depth ${p.z} (${dig}).`;
+  }
   return `The prospector 🧭 points at ${article} ${name}: ${whereText(p)}, at depth ${p.z} (${dig}).`;
 }
 

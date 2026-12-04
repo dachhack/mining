@@ -10,6 +10,7 @@ import {
   FRONTIER_SHIFT,
   FRONTIER_SURFACE,
   FRONTIER_COAL,
+  FRONTIER_HOLD,
   FRONTIER_ORES,
   FRONTIER_START_REACH,
   FRONTIER_TREASURE,
@@ -29,6 +30,8 @@ import {
   isTree,
   noHazards,
 } from './state';
+import { holdBox, inHoldBox, placeHold } from './hold';
+import type { HoldBox } from './hold';
 import type { Feature, FrontierAnimal, FrontierCamp, FrontierState } from './state';
 
 /**
@@ -67,9 +70,13 @@ function frontierCube(seed: number): GameState {
       cube.blocks[i] = becomes;
     }
   }
-  placeTreasure(cube, seed);
-  placeCoal(cube, seed);
-  placeOres(cube, seed);
+  // The old hold's box is kept clear of scattered treasure, coal and ore;
+  // then the hold is built in it (hold.ts).
+  const hold = holdBox(seed, cube.size);
+  placeTreasure(cube, seed, hold);
+  placeCoal(cube, seed, hold);
+  placeOres(cube, seed, hold);
+  placeHold(cube, seed);
   return cube;
 }
 
@@ -89,6 +96,7 @@ function growVeins(
   rng: RngState,
   code: number,
   veins: { veins: number; minSize: number; maxSize: number; fromDepth: number; toDepth: number },
+  hold: HoldBox,
 ): void {
   const plain = new Set((['stone', 'hardRock', 'dirt'] as BlockId[]).map((id) => BLOCKS[id].code));
   const { minSize, maxSize, fromDepth, toDepth } = veins;
@@ -100,6 +108,7 @@ function growVeins(
     pos.z >= fromDepth &&
     pos.z <= toDepth &&
     pos.z < cube.size.z &&
+    !inHoldBox(hold, pos) &&
     plain.has(blockAt(cube, pos)) &&
     waterAt(cube, pos) === 0 &&
     gasAt(cube, pos) === 0 &&
@@ -138,9 +147,9 @@ function growVeins(
 }
 
 /** Put FRONTIER_ORES' ores and gems into `cube` (owner, after the 0.28.0 build), drawn from the seed. */
-function placeOres(cube: GameState, seed: number): void {
+function placeOres(cube: GameState, seed: number, hold: HoldBox): void {
   const rng = createRng((seed ^ ORES_SEED_MIX) >>> 0);
-  for (const ore of FRONTIER_ORES) growVeins(cube, rng, BLOCKS[ore.block].code, ore);
+  for (const ore of FRONTIER_ORES) growVeins(cube, rng, BLOCKS[ore.block].code, ore, hold);
 }
 
 /**
@@ -149,9 +158,15 @@ function placeOres(cube: GameState, seed: number): void {
  * lava or gas, spreading through face neighbours of the same kind until it
  * has its size (or can spread no further). Drawn from the seed.
  */
-function placeCoal(cube: GameState, seed: number): void {
+function placeCoal(cube: GameState, seed: number, hold: HoldBox): void {
   const rng = createRng((seed ^ COAL_SEED_MIX) >>> 0);
-  growVeins(cube, rng, BLOCKS.coalSeam.code, { ...FRONTIER_COAL, veins: FRONTIER_COAL.extraSeams });
+  growVeins(
+    cube,
+    rng,
+    BLOCKS.coalSeam.code,
+    { ...FRONTIER_COAL, veins: FRONTIER_COAL.extraSeams },
+    hold,
+  );
 }
 
 /**
@@ -166,7 +181,7 @@ const TREASURE_SEED_MIX = 0x7e1c5a3d;
  * holding no water, lava or gas, drawn from the seed. A cell drawn that does
  * not qualify is drawn again (up to a bound, so a strange cube cannot loop).
  */
-function placeTreasure(cube: GameState, seed: number): void {
+function placeTreasure(cube: GameState, seed: number, hold: HoldBox): void {
   const rng = createRng((seed ^ TREASURE_SEED_MIX) >>> 0);
   const plain = new Set((['stone', 'hardRock', 'dirt'] as BlockId[]).map((id) => BLOCKS[id].code));
   const place = (code: number, count: number, fromDepth: number): void => {
@@ -176,14 +191,23 @@ function placeTreasure(cube: GameState, seed: number): void {
       const y = Math.floor(nextFloat(rng) * cube.size.y);
       const z = fromDepth + Math.floor(nextFloat(rng) * (cube.size.z - fromDepth));
       const pos = { x, y, z };
-      if (!plain.has(blockAt(cube, pos))) continue;
+      if (!plain.has(blockAt(cube, pos)) || inHoldBox(hold, pos)) continue;
       if (waterAt(cube, pos) > 0 || gasAt(cube, pos) > 0 || lavaAt(cube, pos) > 0) continue;
       setBlock(cube, pos, code);
       placed += 1;
     }
   };
-  place(BLOCKS.relic.code, FRONTIER_TREASURE.relics, FRONTIER_TREASURE.relicFromDepth);
-  place(BLOCKS.keystone.code, FRONTIER_TREASURE.keystones, FRONTIER_TREASURE.keystoneFromDepth);
+  // The hold has some of them (FRONTIER_HOLD); the rest are scattered.
+  place(
+    BLOCKS.relic.code,
+    Math.max(0, FRONTIER_TREASURE.relics - FRONTIER_HOLD.heirlooms),
+    FRONTIER_TREASURE.relicFromDepth,
+  );
+  place(
+    BLOCKS.keystone.code,
+    Math.max(0, FRONTIER_TREASURE.keystones - FRONTIER_HOLD.keystones),
+    FRONTIER_TREASURE.keystoneFromDepth,
+  );
 }
 
 /** What the surface generator gives: the plants, apples, clay cells, animals and the generator after them. */

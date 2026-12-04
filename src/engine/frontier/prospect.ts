@@ -9,6 +9,10 @@
 // by the straight distance from the hut, counting depth; ties go to the
 // shallower, then row by row. Nothing is rolled and nothing in the state
 // changes: `prospects` is worked out from the state whenever it is asked.
+//
+// The first hut also points at the buried old hold (hold.ts) until some of
+// its masonry is the top block of a lit square: one more entry, last, whose
+// block is 'holdStone'.
 
 import { BLOCKS } from '../../data';
 import type { BlockId } from '../../data';
@@ -41,12 +45,22 @@ export function prospects(state: FrontierState): Prospect[] {
   );
   // Every find still in the ground that cannot be seen yet.
   const found: { block: BlockId; x: number; y: number; z: number; under: number }[] = [];
+  // The old hold's masonry out of sight, and whether any of it has been seen.
+  const holdStone = BLOCKS.holdStone.code;
+  const masonry: { x: number; y: number; z: number; under: number }[] = [];
+  let holdSeen = false;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const top = depthAt(cube, x, y);
       const lit = sightAt(state, x, y) === 'shown';
       for (let z = top; z < deep; z += 1) {
-        const block = byCode.get(cube.blocks[x + width * (y + height * z)] ?? -1);
+        const code = cube.blocks[x + width * (y + height * z)] ?? -1;
+        if (code === holdStone) {
+          if (z === top && lit) holdSeen = true;
+          else masonry.push({ x, y, z, under: z - top });
+          continue;
+        }
+        const block = byCode.get(code);
         if (block === undefined) continue;
         if (z === top && lit) continue; // in plain sight already
         found.push({ block, x, y, z, under: z - top });
@@ -65,6 +79,24 @@ export function prospects(state: FrontierState): Prospect[] {
       }
     }
     if (best !== null) out.push({ hut: { x: hut.x, y: hut.y }, ...best });
+  }
+  // The old hold (owner, on build 297; asked, found with a prospector's hut
+  // only): until some of its masonry is in plain sight, the first hut also
+  // points at the nearest of it.
+  const first = huts[0];
+  if (first !== undefined && !holdSeen && masonry.length > 0) {
+    let best = masonry[0];
+    let bestD = Infinity;
+    for (const f of masonry) {
+      const d = (f.x - first.x) ** 2 + (f.y - first.y) ** 2 + f.z ** 2;
+      if (d < bestD) {
+        best = f;
+        bestD = d;
+      }
+    }
+    if (best !== undefined) {
+      out.push({ hut: { x: first.x, y: first.y }, block: 'holdStone', ...best });
+    }
   }
   return out;
 }

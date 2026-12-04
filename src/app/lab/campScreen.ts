@@ -3690,7 +3690,11 @@ export function mountCampLab(
     const body = element('p', 'lab2-panel-line lab2-place-line', info.does);
     body.dataset['testid'] = 'lab2-building-line';
     if (b.kind === 'prospector') {
-      const found = campProspects(world).find((p) => p.hut.x === b.x && p.hut.y === b.y);
+      // The panel has room for one sentence: the old hold, for the hut that
+      // points at it (the first), or else the hut's find. A tap on the hut
+      // says both in the hint.
+      const all = campProspects(world).filter((p) => p.hut.x === b.x && p.hut.y === b.y);
+      const found = all.find((p) => p.block === 'holdStone') ?? all[0];
       body.textContent =
         found === undefined
           ? 'The prospector 🧭 finds nothing more out of sight.'
@@ -5154,13 +5158,13 @@ export function mountCampLab(
         setMode({ kind: 'workCamp', x: here.x, y: here.y });
         if (!isWorkCamp(here.kind)) {
           if (here.kind === 'prospector') {
-            const found = campProspects(world).find(
+            const found = campProspects(world).filter(
               (p) => p.hut.x === here.x && p.hut.y === here.y,
             );
             setHint(
-              found === undefined
+              found.length === 0
                 ? 'The prospector 🧭 finds nothing more out of sight.'
-                : prospectText(found),
+                : found.map(prospectText).join(' '),
               false,
             );
           } else {

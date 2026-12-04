@@ -98,7 +98,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.35.0';
+export const ENGINE_VERSION = '0.36.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -598,6 +598,9 @@ export type { Hire, HireRefusal, WorkCampKind } from './frontier/workers';
 export { besideSawHouse, buildingFootprint, isWorkCamp } from './frontier/buildings';
 export type { FillSquareRefusal } from './frontier/fill';
 export { mushroomAt, mushroomChance, nightOfMushrooms } from './frontier/mushrooms';
+// The buried old hold (owner, on build 297).
+export { holdBox } from './frontier/hold';
+export type { HoldBox } from './frontier/hold';
 export type { BuildRefusal } from './frontier/buildings';
 // Contracts and the phases of a run (PR 5).
 export {
