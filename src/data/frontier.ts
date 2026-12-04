@@ -165,15 +165,44 @@ export const FRONTIER_START_REACH = 4;
  * value for the owner to try.
  */
 export const FRONTIER_SURFACE = {
-  /** Clumps of trees across the 32 x 32 map: each has a random middle... */
-  treeClumps: 22,
-  /** ...and puts a tree on each square within this many squares of it, with this chance. */
-  treeClumpRadius: 2,
-  treeChance: 0.55,
+  /**
+   * Forests (owner, on build 293: "make trees more clumped together like
+   * forests"; every number a [Default]). Each of `forests` starts on a random
+   * square and grows, a square at a time from a random square of its edge,
+   * to between `forestMinSquares` and `forestMaxSquares` squares; each of
+   * its squares then holds a tree with chance `forestTreeChance`. (Until
+   * engine 0.34.0: 22 clumps of radius 2, a tree on each square with chance
+   * 0.55.)
+   */
+  forests: 7,
+  forestMinSquares: 20,
+  forestMaxSquares: 38,
+  forestTreeChance: 0.92,
+  /** A few trees stand alone, outside the forests. */
+  loneTrees: 6,
+  /**
+   * Paths of bare dirt (owner: "Plain dirt should be like paths across the
+   * landscape"). Each of `paths` crosses the map from one edge to the
+   * opposite one, by turns left-to-right and top-to-bottom; at each step it
+   * goes a square sideways with chance `pathTurnChance`, else a square on.
+   * Nothing grows on a path at the start: it cuts through forests too.
+   */
+  paths: 3,
+  pathTurnChance: 0.25,
+  /**
+   * Forests and paths make their ground soil: a square of one of these
+   * blocks on top becomes dirt under a forest or a path, so a forest is
+   * whole and a path is unbroken. Ore and other rock stay as they are.
+   */
+  soilFrom: ['stone'] as BlockId[],
   /** Apple trees, scattered one by one: every world has this many (owner, after the 0.23.0 build: "a floor of 10"). */
   appleTrees: 10,
-  /** Each square left over is grass with this chance; the rest is bare ground. */
-  grassChance: 0.65,
+  /**
+   * Each square of dirt left over is grass with this chance; the rest is
+   * bare. Nearly all of it, so that bare dirt is the paths (until engine
+   * 0.34.0: 0.65, bare dirt speckled everywhere).
+   */
+  grassChance: 0.98,
   /**
    * The chance a night that an open square of dirt (never dug, nothing on it)
    * comes up in grass (owner, after the 0.20.0 build: "Grass should grow on

@@ -191,9 +191,13 @@ describe('planting in the play interface (progression PR 3)', () => {
     const camp = state.camps[0] ?? { x: 0, y: 0 };
     expect(act(session, `plant ${camp.x},${camp.y} sapling`).refused).toBe('A camp stands there.');
     let done: ReturnType<typeof act> | null = null;
-    for (let d = 2; d < 8 && done === null; d += 1) {
-      const tried = act(session, `plant ${camp.x + d},${camp.y} sapling`);
-      if (tried.refused === null) done = tried;
+    // Any open square near the camp will do (grass covers most of the dirt
+    // now, so the first free one may be on any side).
+    for (let dy = -4; dy <= 4 && done === null; dy += 1) {
+      for (let dx = -4; dx <= 4 && done === null; dx += 1) {
+        const tried = act(session, `plant ${camp.x + dx},${camp.y + dy} sapling`);
+        if (tried.refused === null) done = tried;
+      }
     }
     expect(done).not.toBeNull();
     expect(done?.session.state.tapsLeft).toBe(FRONTIER_SHIFT.taps - 1);
