@@ -2694,6 +2694,10 @@ export function mountCampLab(
 
   function showTray(): void {
     tray.dataset['mode'] = mode.kind;
+    // The page says so too, for the map-alone view (the idle tray slides off).
+    // It is said here and not only in setMode: several actions set the mode
+    // back to idle themselves and then show the tray.
+    page.dataset['mode'] = mode.kind;
     bookCard.hidden = mode.kind !== 'book' && mode.kind !== 'market' && mode.kind !== 'goals';
     bookCard.setAttribute(
       'aria-label',
@@ -2726,6 +2730,8 @@ export function mountCampLab(
       const camp = world.camps.find((c) => c.id === id);
       if (camp === undefined) {
         mode = { kind: 'idle' };
+        tray.dataset['mode'] = mode.kind;
+        page.dataset['mode'] = mode.kind;
         showIdleTray();
       } else {
         showCampTray(camp);

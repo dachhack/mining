@@ -396,3 +396,28 @@ test('moving the map shows it alone; the bars come back when the finger lifts, a
   // The ⛶ button's own choice is as it was: off.
   await expect(page.getByTestId('lab2-wide')).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('after a camp’s panel is closed by a tap elsewhere, moving the map still slides the tray off', async ({
+  page,
+}) => {
+  // Owner, on build 289: "For some reason now just the top goes back." The
+  // page still said a camp was selected, so the tray stayed.
+  const start = createFrontier(110);
+  const canvas = await openGame(page, start);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const game = page.getByTestId('lab2');
+  const onCamp = await pointOf(canvas, camp.x, camp.y);
+  await page.mouse.click(onCamp.x, onCamp.y);
+  await expect(game).toHaveAttribute('data-mode', 'camp');
+  const away = await pointOf(canvas, camp.x + 3, camp.y + 3);
+  await page.mouse.click(away.x, away.y);
+  await expect(game).toHaveAttribute('data-mode', 'idle');
+  await page.mouse.move(away.x, away.y);
+  await page.mouse.down();
+  await page.mouse.move(away.x + 30, away.y + 40, { steps: 4 });
+  await expect(game).toHaveAttribute('data-moving', 'true');
+  await expect(page.getByTestId('lab-counter')).toBeHidden();
+  await expect(page.getByTestId('lab2-tray')).toBeHidden();
+  await page.mouse.up();
+  await expect(page.getByTestId('lab2-tray')).toBeVisible();
+});
