@@ -67,6 +67,7 @@ import {
   contractBoard,
   anyDeliverable,
   contractLimit,
+  contractPay,
   contractStage,
   contractsDelivered,
   gloryOf,
@@ -245,6 +246,7 @@ import {
 import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
 import { GAME_TITLE, GAME_VERSION } from '../version';
+import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
@@ -890,40 +892,17 @@ export function mountCampLab(
   wideButton.dataset['testid'] = 'lab2-wide';
   wideButton.setAttribute('aria-label', 'Show the map alone');
   wideButton.title = 'Show the map alone';
-  // The map is also alone while it is being moved (owner: "when you move the
-  // map it goes full screen..when you stop it goes back"): from the start of
-  // a drag or pinch until a moment after the fingers lift.
-  let wideChosen = false;
-  let mapMoving = false;
-  let movingTimer = 0;
-  const showWide = (): void => {
-    page.classList.toggle('lab2-wide', wideChosen || mapMoving);
-    page.dataset['moving'] = String(mapMoving);
-  };
   const setWide = (wide: boolean): void => {
-    wideChosen = wide;
     wideButton.setAttribute('aria-pressed', String(wide));
     wideButton.classList.toggle('lab2-show-dig-on', wide);
-    showWide();
-  };
-  const setMapMoving = (moving: boolean): void => {
-    window.clearTimeout(movingTimer);
-    if (moving) {
-      mapMoving = true;
-      showWide();
-      return;
-    }
-    // A moment's wait, so a second drag straight after the first does not bring the bars back between them.
-    movingTimer = window.setTimeout(() => {
-      mapMoving = false;
-      showWide();
-    }, CAMP_LOOK.movingBackMs);
+    page.classList.toggle('lab2-wide', wide);
   };
   setWide(loadJson(WIDE_KEY) === true);
   wideButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    setWide(!wideChosen);
-    saveJson(WIDE_KEY, wideChosen);
+    const wide = !page.classList.contains('lab2-wide');
+    setWide(wide);
+    saveJson(WIDE_KEY, wide);
   });
   page.dataset['mode'] = 'idle';
   frame.append(
@@ -2694,6 +2673,10 @@ export function mountCampLab(
 
   function showTray(): void {
     tray.dataset['mode'] = mode.kind;
+    // The page says so too, for the map-alone view (the idle tray slides off).
+    // It is said here and not only in setMode: several actions set the mode
+    // back to idle themselves and then show the tray.
+    page.dataset['mode'] = mode.kind;
     bookCard.hidden = mode.kind !== 'book' && mode.kind !== 'market' && mode.kind !== 'goals';
     bookCard.setAttribute(
       'aria-label',
@@ -2726,6 +2709,8 @@ export function mountCampLab(
       const camp = world.camps.find((c) => c.id === id);
       if (camp === undefined) {
         mode = { kind: 'idle' };
+        tray.dataset['mode'] = mode.kind;
+        page.dataset['mode'] = mode.kind;
         showIdleTray();
       } else {
         showCampTray(camp);
@@ -3293,12 +3278,19 @@ export function mountCampLab(
     const row = element('div', 'lab2-recipe');
     row.dataset['testid'] = `lab2-contract-${as}-${contract.id}`;
     const text = element('div', 'lab2-recipe-text');
+    // What it pays if delivered now: a held contract's tip or cut is in it
+    // (contract timing, note 0099); one on the board shows its plain pay.
+    const state = toFrontier(world);
+    const timing = contractTiming(state, contract);
+    const due = element('span', `lab2-contract-due lab2-contract-due-${timing.kind}`, timing.text);
+    due.dataset['testid'] = `lab2-contract-due-${contract.id}`;
     text.append(
       element(
         'span',
         'lab2-recipe-name',
-        `T${contract.tier} · ${contract.name} → ${contract.pays} 🪙`,
+        `T${contract.tier} · ${contract.name} → ${contractPay(state, contract.id)} 🪙`,
       ),
+      due,
       costRow(contract.asks, `lab2-contract-${contract.id}`),
     );
     const buttons = element('div', 'lab2-recipe-buttons lab2-market-buttons');
@@ -3327,13 +3319,14 @@ export function mountCampLab(
 
   /** Take, deliver or drop a contract from the market's card, for 1 tap. */
   function contractInMarket(action: ContractStep, contract: FrontierContractDef): void {
+    const paid = contractPay(toFrontier(world), contract.id); // with today's tip or cut, if it is held
     const next = contractCamp(world, action);
     if (next === world) return; // the button is off whenever this would happen
     remember(action);
     const notes = {
-      takeContract: `Taken: ${contract.name}. Deliver it from 🎯 on any shift once you hold everything.`,
-      fillContract: `Filled: ${contract.name}, for ${contract.pays} coins.`,
-      deliver: `Delivered: ${contract.name}, for ${contract.pays} coins.`,
+      takeContract: `Taken: ${contract.name}. Deliver it from 🎯 once you hold everything: early pays a tip, late pays less.`,
+      fillContract: `Filled: ${contract.name}, for ${paid} coins.`,
+      deliver: `Delivered: ${contract.name}, for ${paid} coins.`,
       dropContract: `Dropped: ${contract.name}.`,
     };
     bookNote.textContent = notes[action.kind];
@@ -5612,8 +5605,6 @@ export function mountCampLab(
   }
 
   gestures = attachLabGestures(canvas, {
-    onMoveStart: () => setMapMoving(true),
-    onMoveEnd: () => setMapMoving(false),
     camera: () => camera,
     setCamera: (next) => {
       camera = next;

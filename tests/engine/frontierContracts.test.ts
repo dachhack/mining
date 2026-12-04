@@ -14,6 +14,7 @@ import { blockAt } from '../../src/engine/state';
 import {
   contractBoard,
   contractLimit,
+  contractPay,
   createFrontier,
   groundStock,
   worldCanFill,
@@ -168,7 +169,8 @@ describe('taking, delivering and dropping contracts', () => {
     const out = frontierAct(later, { kind: 'deliver', id: offer.id });
     expect(out.done).toBe(true);
     expect(out.state.contracts).toEqual([]);
-    expect(out.state.inventory.get('coin')).toBe(offer.pays);
+    // Its pay, with the tip for being early (frontierContractTiming.test.ts).
+    expect(out.state.inventory.get('coin')).toBe(contractPay(later, offer.id));
     for (const a of offer.asks) expect(out.state.inventory.get(a.item)).toBe(1);
     expect(out.state.contractsDone).toEqual([1, 0, 0]);
     expect(out.state.status).toBe('active'); // a contract never ends the run

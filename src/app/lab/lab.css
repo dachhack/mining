@@ -1291,6 +1291,22 @@ body[data-screen='lab2'] {
   font-size: 0.85rem;
 }
 
+/* A contract's timing line: when it is due; green while a tip would be paid, red once it is late. */
+.lab2-contract-due {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #a89f92;
+}
+
+.lab2-contract-due-early {
+  color: #9fd08a;
+}
+
+.lab2-contract-due-late {
+  color: #e58a7a;
+}
+
 /* The card has the room: every cost chip shows, wrapping to a second line
    rather than scrolling sideways. */
 .lab2-book-card .lab2-cost {

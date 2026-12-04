@@ -28,6 +28,11 @@
 //   whose asks the store holds is delivered at once, without being held, so
 //   it needs no free place. No tap: the market comes before the day. Held
 //   contracts can be delivered while the market is open too, also for no tap.
+// - Timing (owner, on build 289; FRONTIER_CONTRACT_TIMING): a contract is due
+//   so many shifts after it is taken, by its tier. Delivered before, it pays
+//   a tip for each shift left; after, less for each shift late, down to a
+//   floor. It never fails by itself. Delivered on the shift it was taken (as
+//   every filled contract is) it pays its plain pay.
 // - Taking one (while the market is open, holding fewer than the limit; no tap), delivering it (any shift,
 //   holding everything it asks for: the items leave the store and its
 //   coins arrive), and dropping it (any shift, nothing back) cost no tap,
@@ -43,6 +48,7 @@
 import {
   FRONTIER_BOARD,
   FRONTIER_CONTRACTS,
+  FRONTIER_CONTRACT_TIMING,
   FRONTIER_MARKET,
   FRONTIER_STAGES,
 } from '../../data/frontier';
@@ -53,7 +59,7 @@ import { bestCampLevel, marketIsOpen } from './market';
 import { worldCanFill, worldStock } from './stock';
 import { gained } from './surface';
 import { deepestDug } from './raids';
-import type { FrontierState } from './state';
+import type { FrontierHeldContract, FrontierState } from './state';
 
 /** True if `state` has reached the milestone `needs` names (FRONTIER_STAGES). */
 function milestoneReached(
@@ -264,6 +270,42 @@ function takeAnyway(state: FrontierState, id: string): FrontierState {
   return { ...state, contracts: [...state.contracts, { id, takenOn: state.shift }] };
 }
 
+/**
+ * The shift a held contract is due on: so many shifts after it was taken,
+ * by its tier (FRONTIER_CONTRACT_TIMING). 0 for a contract that is not known.
+ */
+export function contractDue(held: FrontierHeldContract): number {
+  const def = contractById(held.id);
+  if (def === null) return 0;
+  const shifts = FRONTIER_CONTRACT_TIMING.dueShifts;
+  return held.takenOn + (shifts[def.tier - 1] ?? shifts[shifts.length - 1] ?? 0);
+}
+
+/**
+ * How many percent more (a tip, for early) or less (for late) held contract
+ * `id` would pay if delivered on this shift; 0 on its due shift, on the shift
+ * it was taken, and for a contract not held.
+ */
+export function contractPayPercent(state: FrontierState, id: string): number {
+  const held = state.contracts.find((c) => c.id === id);
+  if (held === undefined || state.shift === held.takenOn) return 0;
+  const timing = FRONTIER_CONTRACT_TIMING;
+  const left = contractDue(held) - state.shift; // shifts to spare; negative when late
+  if (left >= 0) return Math.min(timing.tipMostPercent, left * timing.tipPercentPerShift);
+  return -Math.min(timing.lateMostPercent, -left * timing.latePercentPerShift);
+}
+
+/**
+ * The coins contract `id` would pay if delivered on this shift: its pay,
+ * with the tip or the cut of `contractPayPercent`, to the nearest coin. A
+ * contract not held (one on the board) pays its plain pay.
+ */
+export function contractPay(state: FrontierState, id: string): number {
+  const def = contractById(id);
+  if (def === null) return 0;
+  return Math.round((def.pays * (100 + contractPayPercent(state, id))) / 100);
+}
+
 /** Deliver held contract `id`: its items go, its coins come, and it counts as done for its tier. */
 export function deliverContract(state: FrontierState, id: string): FrontierState {
   const held = contractById(id);
@@ -271,7 +313,7 @@ export function deliverContract(state: FrontierState, id: string): FrontierState
   const contractsDone = state.contractsDone.map((n, i) => (i === held.tier - 1 ? n + 1 : n));
   const inventory = gained(pay(state.inventory, held.asks), {
     item: FRONTIER_MARKET.coin,
-    count: held.pays,
+    count: contractPay(state, id),
   });
   const contracts = state.contracts.filter((c) => c.id !== id);
   return { ...state, inventory, contracts, contractsDone };

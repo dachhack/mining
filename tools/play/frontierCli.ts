@@ -52,6 +52,7 @@ import {
   marketEvery,
   contractBoard,
   contractLimit,
+  contractPay,
   deliverRefusal,
   heldContracts,
   runPhase,
@@ -80,6 +81,7 @@ import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE } from '../../src/engin
 import { actionOf, replayFrontier } from '../frontierRun';
 import type { FrontierStep } from '../frontierRun';
 import { frontierHelpText } from './frontierHelp';
+import { contractTiming } from '../../src/app/lab/contractTiming';
 
 /** A play log, as saved to a file. */
 export interface FrontierLog {
@@ -813,7 +815,7 @@ function goalLines(state: FrontierState): string[] {
   for (const c of held) {
     const ready = deliverRefusal(state, c.id) === null ? ` READY: "deliver ${c.id}".` : '';
     lines.push(
-      `  Contract ${c.id}: ${c.name} (tier ${c.tier}): ${stacksText(c.asks)} for ${c.pays} coins.${ready} "drop ${c.id}" gives it up.`,
+      `  Contract ${c.id}: ${c.name} (tier ${c.tier}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins today (${contractTiming(state, c).text}).${ready} "drop ${c.id}" gives it up.`,
     );
   }
   const done = state.contractsDone;
