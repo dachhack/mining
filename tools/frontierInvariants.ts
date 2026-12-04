@@ -104,6 +104,7 @@ import {
   SQUARE_STEPS,
   campAt,
   contractBoard,
+  contractPay,
   coverLevelAt,
   coverLevels,
   depthAt,
@@ -671,7 +672,9 @@ export function checkStep(
       say('delivered with no contract held');
     } else {
       const expected = new Map<string, number>(held.asks.map((a) => [a.item, -a.count]));
-      expected.set('coin', (expected.get('coin') ?? 0) + held.pays);
+      // A held contract pays its tip or its cut for the shift (contract timing);
+      // a filled one was never held before, so it pays its plain pay.
+      expected.set('coin', (expected.get('coin') ?? 0) + contractPay(before, id));
       const items = new Set([...before.inventory.keys(), ...after.inventory.keys()]);
       for (const key of items) {
         const change = (after.inventory.get(key) ?? 0) - (before.inventory.get(key) ?? 0);

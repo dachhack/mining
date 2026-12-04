@@ -4,7 +4,7 @@
 // the goals card (🎯) during the day, which shows the phase and its goal. The run is saved and opened as the game opens any saved run.
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { FRONTIER_PHASES, FRONTIER_SHIFT } from '../../src/data/frontier';
+import { FRONTIER_CONTRACT_TIMING, FRONTIER_PHASES, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { contractBoard, createFrontier, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
@@ -43,10 +43,19 @@ test('take a contract at the market when the store is short of what it asks for'
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
   // Nothing to fill it with: Take, not Fill.
   await expect(page.getByTestId(`lab2-contract-fill-${offer.id}`)).toHaveCount(0);
+  // On the board it says how long it would have (contract timing, note 0099).
+  const due = FRONTIER_CONTRACT_TIMING.dueShifts[offer.tier - 1] ?? 0;
+  await expect(page.getByTestId(`lab2-contract-due-${offer.id}`)).toHaveText(
+    `Due ${due} shifts after you take it`,
+  );
   await page.getByTestId(`lab2-contract-take-${offer.id}`).click();
   await expect(page.getByTestId('lab2-book-note')).toContainText(`Taken: ${offer.name}`);
   // It is held now, and listed at the market as one of yours.
   await expect(page.getByTestId(`lab2-contract-marketHeld-${offer.id}`)).toBeVisible();
+  // Taken today: the whole time is left, and today there is no tip.
+  await expect(page.getByTestId(`lab2-contract-due-${offer.id}`)).toHaveText(
+    `Due in ${due} shifts`,
+  );
 });
 
 test('fill a contract at the market at once when the store holds what it asks for', async ({

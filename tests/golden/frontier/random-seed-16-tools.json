@@ -1,7 +1,7 @@
 {
   "description": "The random policy on another seed, for 42 shifts: it upgrades its camp to level 2, builds a smelter and a pen, moves animals in and out, makes hay, and buys hay at the market",
   "recordedWith": "random",
-  "engineVersion": "0.32.0",
+  "engineVersion": "0.33.0",
   "seed": 16,
   "stepCount": 682,
   "expectedHash": "182d722c171e2e92",

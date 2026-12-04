@@ -1011,6 +1011,25 @@ export interface FrontierContractDef {
 }
 
 /**
+ * Contract timing (owner, on build 289: "Let's add timing to contracts. With
+ * penalties for late delivery and tips for early."; asked, each [Default]):
+ * - a contract is due `dueShifts[tier - 1]` shifts after it is taken;
+ * - delivered before then, it pays `tipPercentPerShift` percent more for each
+ *   shift left, `tipMostPercent` at the most. On the shift it is taken, and
+ *   when filled straight from the board, there is no tip;
+ * - delivered after, it pays `latePercentPerShift` percent less for each
+ *   shift late, `lateMostPercent` less at the most. It can always still be
+ *   delivered.
+ */
+export const FRONTIER_CONTRACT_TIMING = {
+  dueShifts: [10, 20, 30],
+  latePercentPerShift: 5,
+  lateMostPercent: 50,
+  tipPercentPerShift: 2,
+  tipMostPercent: 25,
+};
+
+/**
  * Every contract the board can offer. Each pays well over what its items
  * fetch at the market (FRONTIER_MARKET.sellPrices), and each tier pays
  * more than the one below. Every number is a [Default] (plan section 5:

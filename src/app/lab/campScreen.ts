@@ -67,6 +67,7 @@ import {
   contractBoard,
   anyDeliverable,
   contractLimit,
+  contractPay,
   contractStage,
   contractsDelivered,
   gloryOf,
@@ -245,6 +246,7 @@ import {
 import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
 import { GAME_TITLE, GAME_VERSION } from '../version';
+import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
@@ -3276,12 +3278,19 @@ export function mountCampLab(
     const row = element('div', 'lab2-recipe');
     row.dataset['testid'] = `lab2-contract-${as}-${contract.id}`;
     const text = element('div', 'lab2-recipe-text');
+    // What it pays if delivered now: a held contract's tip or cut is in it
+    // (contract timing, note 0099); one on the board shows its plain pay.
+    const state = toFrontier(world);
+    const timing = contractTiming(state, contract);
+    const due = element('span', `lab2-contract-due lab2-contract-due-${timing.kind}`, timing.text);
+    due.dataset['testid'] = `lab2-contract-due-${contract.id}`;
     text.append(
       element(
         'span',
         'lab2-recipe-name',
-        `T${contract.tier} · ${contract.name} → ${contract.pays} 🪙`,
+        `T${contract.tier} · ${contract.name} → ${contractPay(state, contract.id)} 🪙`,
       ),
+      due,
       costRow(contract.asks, `lab2-contract-${contract.id}`),
     );
     const buttons = element('div', 'lab2-recipe-buttons lab2-market-buttons');
@@ -3310,13 +3319,14 @@ export function mountCampLab(
 
   /** Take, deliver or drop a contract from the market's card, for 1 tap. */
   function contractInMarket(action: ContractStep, contract: FrontierContractDef): void {
+    const paid = contractPay(toFrontier(world), contract.id); // with today's tip or cut, if it is held
     const next = contractCamp(world, action);
     if (next === world) return; // the button is off whenever this would happen
     remember(action);
     const notes = {
-      takeContract: `Taken: ${contract.name}. Deliver it from 🎯 on any shift once you hold everything.`,
-      fillContract: `Filled: ${contract.name}, for ${contract.pays} coins.`,
-      deliver: `Delivered: ${contract.name}, for ${contract.pays} coins.`,
+      takeContract: `Taken: ${contract.name}. Deliver it from 🎯 once you hold everything: early pays a tip, late pays less.`,
+      fillContract: `Filled: ${contract.name}, for ${paid} coins.`,
+      deliver: `Delivered: ${contract.name}, for ${paid} coins.`,
       dropContract: `Dropped: ${contract.name}.`,
     };
     bookNote.textContent = notes[action.kind];
