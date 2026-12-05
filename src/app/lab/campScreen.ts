@@ -236,6 +236,8 @@ import {
   SHEEP_LOOKS,
   artUrl,
   drawIcon,
+  DRAGON_LOOKS,
+  MARAUDER_LOOKS,
   drawSprite,
   iconsSettled,
   loadIcons,
@@ -1555,7 +1557,12 @@ export function mountCampLab(
         ctx.save();
         ctx.translate(mx, my);
         ctx.rotate(Math.atan2(dragon.dy, dragon.dx) - Math.PI / 2);
-        const hasPicture = drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
+        // Its look (art.ts, `dragons`), by its number; its wings beat while it flies.
+        const flying = flight !== undefined && now - flight.at < flight.ms;
+        const beat = flying ? Math.floor(now / CAMP_LOOK.dragonFrameMs) : 0;
+        const hasPicture =
+          drawSprite(ctx, 'dragons', dragon.id % DRAGON_LOOKS, beat, 0, 0, c * 2.2, false) ||
+          drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
         ctx.restore();
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
@@ -1606,9 +1613,11 @@ export function mountCampLab(
         : (camp?.x ?? marauder.x) - marauder.x;
       const dx = walking && march !== undefined ? marauder.x - march.x : aimX;
       const dy = walking && march !== undefined ? marauder.y - march.y : 0;
-      const row = marauder.leaving ? 2 : dy < 0 && Math.abs(dy) > Math.abs(dx) ? 1 : 0;
+      const upDown = Math.abs(dy) > Math.abs(dx);
+      const row = marauder.leaving ? 2 : upDown ? (dy < 0 ? 1 : 3) : 0;
+      const look = MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1';
       const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 1;
-      if (!drawSprite(ctx, 'marauder', row, frame, mx, my, c, dx < 0)) {
+      if (!drawSprite(ctx, look, row, frame, mx, my, c, dx < 0)) {
         if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
       }
     }

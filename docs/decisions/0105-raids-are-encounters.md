@@ -46,6 +46,11 @@ encounter itself, with marauders and no troops yet.
   4-frame walks, 128 px a frame: walking (side), walking away (back), and
   walking with a loot sack and a torch. It was made with the owner's image
   tool from the marauder icon as the reference, on flat magenta, and cut out.
+  The owner then asked for "a few versions of the marauders sprites so there
+  are different looking marauders. Same for dragons": there are four marauder
+  sheets (`marauder-1` to `-4`; each marauder keeps a look, by its number,
+  and each fits its square) and `dragons.webp`, four dragons from above with
+  a 4-frame wing beat that plays while one flies.
   `art.ts` (`SPRITES`, `drawSprite`) draws a frame, mirrored to walk left; the
   frames turn while a marauder walks its round (`CAMP_LOOK.marauderStepMs`,
   `marauderFrameMs`), and one that has looted uses the loot row.

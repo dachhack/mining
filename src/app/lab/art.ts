@@ -95,9 +95,23 @@ const loaded = new Map<IconName, HTMLImageElement>();
  * character faces right in the side rows and is mirrored to walk left.
  */
 const SPRITES = {
-  // Rows: 0 walking (side), 1 walking away (back), 2 walking with loot (side).
-  marauder: { file: 'marauder', frames: 4, rows: 3 },
+  // Four marauders (owner: "a few versions of the marauders sprites so there
+  // are different looking marauders"). Rows: 0 walking (side), 1 walking away
+  // (back), 2 walking with loot (side), 3 walking towards you (front; the
+  // side walk again where a look has no front view).
+  marauder1: { file: 'marauder-1', frames: 4, rows: 4 },
+  marauder2: { file: 'marauder-2', frames: 4, rows: 4 },
+  marauder3: { file: 'marauder-3', frames: 4, rows: 4 },
+  marauder4: { file: 'marauder-4', frames: 4, rows: 4 },
+  // Four dragons ("Same for dragons"), a row each, seen from above with the
+  // head down the picture: 4 frames of a wing flap.
+  dragons: { file: 'dragons', frames: 4, rows: 4 },
 } as const;
+
+/** The marauders' looks: each marauder keeps one, by its number. */
+export const MARAUDER_LOOKS: SpriteName[] = ['marauder1', 'marauder2', 'marauder3', 'marauder4'];
+/** How many dragon looks the `dragons` sheet has: each dragon keeps one, by its number. */
+export const DRAGON_LOOKS = 4;
 
 export type SpriteName = keyof typeof SPRITES;
 

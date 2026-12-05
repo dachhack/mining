@@ -34,6 +34,8 @@ export const CAMP_LOOK = {
   dragonFlightMs: 1400,
   /** How long a dragon takes to glide the square it flies on each mining tap. */
   dragonStepMs: 350,
+  /** How long each frame of a dragon's wing beat shows. */
+  dragonFrameMs: 120,
   /** How long a marauder takes to walk a round's steps (encounters). */
   marauderStepMs: 900,
   /** How long each frame of a marauder's walk shows. */
