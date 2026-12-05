@@ -1589,6 +1589,8 @@ export function mountCampLab(
         marauderPointers += 1;
         continue;
       }
+      // It fits its square (owner: "They are twice the size of an apple tree.
+      // The sprite should fit in a square").
       // Its walk (art.ts, `SPRITES.marauder`): the frames turn while it is
       // on the move; it stands on the passing frame. It faces the way it
       // walks, or its camp (or the nearer side edge, leaving) when standing.
@@ -1606,8 +1608,8 @@ export function mountCampLab(
       const dy = walking && march !== undefined ? marauder.y - march.y : 0;
       const row = marauder.leaving ? 2 : dy < 0 && Math.abs(dy) > Math.abs(dx) ? 1 : 0;
       const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 1;
-      if (!drawSprite(ctx, 'marauder', row, frame, mx, my - c * 0.25, c * 1.7, dx < 0)) {
-        if (!drawIcon(ctx, 'marauder', mx, my, c * 1.5)) drawMarauder(ctx, mx, my, c);
+      if (!drawSprite(ctx, 'marauder', row, frame, mx, my, c, dx < 0)) {
+        if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
       }
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
