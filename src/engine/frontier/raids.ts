@@ -114,23 +114,53 @@ export interface Raid {
 }
 
 /**
- * The night's marauders on `state`, rolled with `rng` (which it advances):
- * see the top of this file. `raid` is `null` if none came.
+ * The night's roll for marauders on `state`, with `rng` (which it advances):
+ * the camp they come for and their strength, or `null` if none come. From
+ * engine 0.38.0 the raid itself is an encounter on the map (encounters.ts).
  */
-export function nightOfRaids(
+export function rollRaid(
   state: FrontierState,
   rng: RngState,
-): { state: FrontierState; raid: Raid | null } {
-  if (state.shift < FRONTIER_RAID.fromShift || state.camps.length === 0) {
-    return { state, raid: null };
-  }
-  if (nextFloat(rng) >= FRONTIER_RAID.chance) {
-    return { state, raid: null };
-  }
+): { campId: number; strength: number } | null {
+  if (state.shift < FRONTIER_RAID.fromShift || state.camps.length === 0) return null;
+  if (nextFloat(rng) >= FRONTIER_RAID.chance) return null;
   const camp = state.camps[nextInt(rng, state.camps.length)];
-  if (camp === undefined) return { state, raid: null };
-  const out = raidCamp(state, camp.id, drawRaidStrength(rng));
-  return { state: out.state, raid: out.raid };
+  if (camp === undefined) return null;
+  return { campId: camp.id, strength: drawRaidStrength(rng) };
+}
+
+/**
+ * Loot camp `campId` of `state` for `points` points: FRONTIER_RAID.stealShare
+ * of each goods stack in the store for each point (never coins or tools), and
+ * FRONTIER_RAID.upgradesPerShortfall of the camp's upgrades for each point.
+ * One marauder that gets into a camp loots for 1 point (encounters.ts).
+ */
+export function plunder(
+  state: FrontierState,
+  campId: number,
+  points: number,
+): { state: FrontierState; stolen: ItemStack[]; upgradesLost: number; animalsTaken: number } {
+  const camp = state.camps.find((c) => c.id === campId);
+  if (camp === undefined) throw new Error(`no camp ${campId}`);
+  const share = Math.min(1, points * FRONTIER_RAID.stealShare);
+  const stolen: ItemStack[] = [];
+  for (const [item, count] of [...state.inventory.entries()].sort((a, b) =>
+    a[0] < b[0] ? -1 : 1,
+  )) {
+    if ((FRONTIER_RAID.neverStolen as string[]).includes(item)) continue;
+    const take = Math.floor(count * share);
+    // `as ItemStack['item']`: every key of the store is an item id.
+    if (take > 0) stolen.push({ item: item as ItemStack['item'], count: take });
+  }
+  const inventory = stolen.length > 0 ? pay(state.inventory, stolen) : state.inventory;
+  const stripped = stripCamp(camp, points * FRONTIER_RAID.upgradesPerShortfall);
+  const camps = state.camps.map((c) => (c.id === camp.id ? stripped.camp : c));
+  return {
+    state: { ...state, inventory, camps },
+    stolen,
+    upgradesLost: stripped.taken,
+    animalsTaken: stripped.animalsLost,
+  };
 }
 
 /**
@@ -157,28 +187,15 @@ export function raidCamp(
   if (shortfall <= 0) {
     return { state, raid: { ...base, turnedAway: true } };
   }
-  // What they steal: a share of each goods stack, never coins or tools.
-  const share = Math.min(1, shortfall * FRONTIER_RAID.stealShare);
-  const stolen: ItemStack[] = [];
-  for (const [item, count] of [...state.inventory.entries()].sort((a, b) =>
-    a[0] < b[0] ? -1 : 1,
-  )) {
-    if ((FRONTIER_RAID.neverStolen as string[]).includes(item)) continue;
-    const take = Math.floor(count * share);
-    // `as ItemStack['item']`: every key of the store is an item id.
-    if (take > 0) stolen.push({ item: item as ItemStack['item'], count: take });
-  }
-  const inventory = stolen.length > 0 ? pay(state.inventory, stolen) : state.inventory;
-  const stripped = stripCamp(camp, shortfall * FRONTIER_RAID.upgradesPerShortfall);
-  const camps = state.camps.map((c) => (c.id === camp.id ? stripped.camp : c));
+  const looted = plunder(state, campId, shortfall);
   return {
-    state: { ...state, inventory, camps },
+    state: looted.state,
     raid: {
       ...base,
       turnedAway: false,
-      stolen,
-      upgradesLost: stripped.taken,
-      animalsTaken: stripped.animalsLost,
+      stolen: looted.stolen,
+      upgradesLost: looted.upgradesLost,
+      animalsTaken: looted.animalsTaken,
     },
   };
 }

@@ -16,6 +16,8 @@ export const HAZARD_PAINT = {
   scorch: 'rgba(40, 20, 10, 0.35)',
   dragonBody: '#7a2fa0',
   dragonWing: '#b45bd6',
+  marauder: '#3a2a2a',
+  marauderEdge: '#e2574c',
   dragonEye: '#ffe066',
 };
 
@@ -145,6 +147,56 @@ export function drawDragonPointer(
   ctx.restore();
   // A tiny dragon inside, upright.
   drawDragon(ctx, x, y, size * 0.55);
+}
+
+/** A marauder until its picture has loaded: a dark piece with a pale edge, centred on (cx, cy). */
+export function drawMarauder(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  c: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = HAZARD_PAINT.marauder;
+  ctx.strokeStyle = HAZARD_PAINT.marauderEdge;
+  ctx.lineWidth = Math.max(1, c * 0.08);
+  ctx.beginPath();
+  ctx.arc(cx, cy, c * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The ring and arrow that point at a marauder off the screen (encounters),
+ * centred on (x, y) at the map's edge; the caller draws the marauder inside.
+ */
+export function drawMarauderPointer(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  size: number,
+): void {
+  const r = size / 2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(24, 19, 15, 0.9)';
+  ctx.strokeStyle = HAZARD_PAINT.marauderEdge;
+  ctx.lineWidth = Math.max(2, size * 0.1);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.rotate(angle);
+  ctx.fillStyle = HAZARD_PAINT.marauderEdge;
+  ctx.beginPath();
+  ctx.moveTo(r * 1.6, 0);
+  ctx.lineTo(r * 0.9, -r * 0.45);
+  ctx.lineTo(r * 0.9, r * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 /**

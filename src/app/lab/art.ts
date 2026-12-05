@@ -22,6 +22,7 @@ const ICONS = {
   watchTower: 'watch-tower',
   pen: 'pen',
   dragon: 'dragon',
+  marauder: 'marauder',
   sheep1: 'sheep-1',
   sheep2: 'sheep-2',
   sheep3: 'sheep-3',
@@ -87,6 +88,96 @@ export function artUrl(path: string): string {
 
 /** The icons that have loaded, ready to draw. */
 const loaded = new Map<IconName, HTMLImageElement>();
+/**
+ * Walk-cycle sprite sheets (owner, on the encounters build: "If we could do
+ * movement sprites that would be awesome"): the file in public/art/sprites,
+ * a grid of square frames, 4 across. Each row is one way of walking; the
+ * character faces right in the side rows and is mirrored to walk left.
+ */
+const SPRITES = {
+  // Four marauders (owner: "a few versions of the marauders sprites so there
+  // are different looking marauders"). Each sheet's rows (SPRITE_ROWS.marauder):
+  // walking (side), walking away (back), walking with loot (side), walking
+  // towards you (front; the side walk again where a look has no front view),
+  // then the battle rows (owner: "We need battle sprites for each sprite
+  // sets. Including defeat sprites"): attacking, on guard, hit, defeated.
+  marauder1: { file: 'marauder-1', frames: 4, rows: 8 },
+  marauder2: { file: 'marauder-2', frames: 4, rows: 8 },
+  marauder3: { file: 'marauder-3', frames: 4, rows: 8 },
+  marauder4: { file: 'marauder-4', frames: 4, rows: 8 },
+  // The defenders (owner: "The defenders need sprites too"), for the troops
+  // of the encounters plan. Rows (SPRITE_ROWS.defender): on guard, walking
+  // (side), walking away, walking towards you, attacking, a second attack
+  // (shield bash, kneeling shot, thrust), hit, defeated.
+  guard: { file: 'guard', frames: 4, rows: 8 },
+  archer: { file: 'archer', frames: 4, rows: 8 },
+  knight: { file: 'knight', frames: 4, rows: 8 },
+  // Four dragons ("Same for dragons"), seen from above with the head down the
+  // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: its breath; 8 to
+  // 11: its defeat (SPRITE_ROWS.dragon gives the first row of each set).
+  dragons: { file: 'dragons', frames: 4, rows: 12 },
+} as const;
+
+/** Which row of a sheet is which animation. */
+export const SPRITE_ROWS = {
+  marauder: { side: 0, back: 1, loot: 2, front: 3, attack: 4, guard: 5, hit: 6, defeat: 7 },
+  defender: { guard: 0, side: 1, back: 2, front: 3, attack: 4, attack2: 5, hit: 6, defeat: 7 },
+  dragon: { fly: 0, breath: 4, defeat: 8 },
+} as const;
+
+/** The marauders' looks: each marauder keeps one, by its number. */
+export const MARAUDER_LOOKS: SpriteName[] = ['marauder1', 'marauder2', 'marauder3', 'marauder4'];
+/** How many dragon looks the `dragons` sheet has: each dragon keeps one, by its number. */
+export const DRAGON_LOOKS = 4;
+
+export type SpriteName = keyof typeof SPRITES;
+
+const sprites = new Map<SpriteName, HTMLImageElement>();
+let spritesStarted = false;
+
+/** Start loading the sprite sheets (once); `onChange` is called as each loads. */
+export function loadSprites(onChange: () => void): void {
+  if (spritesStarted) return;
+  spritesStarted = true;
+  for (const name of Object.keys(SPRITES) as SpriteName[]) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = (): void => {
+      sprites.set(name, img);
+      onChange();
+    };
+    img.src = artUrl(`sprites/${SPRITES[name].file}.webp`);
+  }
+}
+
+/**
+ * Draw frame `frame` of row `row` of sprite sheet `name`, centred on
+ * (cx, cy), `size` pixels across, mirrored left to right if `mirror`.
+ * Returns whether it drew (false until the sheet has loaded).
+ */
+export function drawSprite(
+  ctx: CanvasRenderingContext2D,
+  name: SpriteName,
+  row: number,
+  frame: number,
+  cx: number,
+  cy: number,
+  size: number,
+  mirror: boolean,
+): boolean {
+  const img = sprites.get(name);
+  if (img === undefined) return false;
+  const sheet = SPRITES[name];
+  const cell = img.width / sheet.frames;
+  const col = ((frame % sheet.frames) + sheet.frames) % sheet.frames;
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.drawImage(img, col * cell, row * cell, cell, cell, -size / 2, -size / 2, size, size);
+  ctx.restore();
+  return true;
+}
+
 /** True once every icon has loaded or failed: nothing more will change. */
 let settled = false;
 

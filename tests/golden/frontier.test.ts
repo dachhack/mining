@@ -106,8 +106,8 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
           // Rain filled a square: the cube changed at the night (hazards PR 1).
           if (verb === 'endShift' && next.cube !== state.cube) seen.add('rain');
           const ends = verb === 'endShift';
-          // Raids (hazards PR 5): only the engine's report says one came.
-          const raid = ends ? frontierAct(state, actionOf(step)).report?.raid : null;
+          // Raids: the round that ends one says what it came to (encounters.ts).
+          const raid = verb === 'endRound' ? frontierAct(state, actionOf(step)).raid : null;
           // Upkeep not paid: the next shift has fewer taps (owner, after the 0.22.0 build).
           if (ends && next.tapsLeft < tapsPerShift(next.inventory)) seen.add('hungry');
           if (raid !== null && raid !== undefined)

@@ -85,7 +85,8 @@ import { APPLE_TREE, MAPLE_TREE, NO_FEATURE, TREE, cropOf } from '../src/engine/
  * (a contract from today's board), "deliver ID", "dropContract ID", or
  * "placeDeep X,Y" (a deep camp), "hire X,Y worker|horse" (at a work camp), "digArea X,Y" (the miners dig a 3 x 3), "fillSquare X,Y" (a block of dirt on a dug
  * square), "build KIND X,Y" (a saw house or a sugar shack), or
- * "closeMarket" (the market closes and the day starts).
+ * "closeMarket" (the market closes and the day starts),
+ * "endRound" (a round of an encounter ends: encounters.ts).
  */
 export type FrontierStep = string;
 
@@ -127,7 +128,7 @@ export function actionOf(step: FrontierStep): FrontierAction {
   if (verb === 'plant' && arg !== undefined && third !== undefined) {
     return { kind: 'plant', ...squareOf(arg), item: third };
   }
-  if (verb === 'endShift' || verb === 'close' || verb === 'closeMarket') {
+  if (verb === 'endShift' || verb === 'endRound' || verb === 'close' || verb === 'closeMarket') {
     return { kind: verb };
   }
   if (

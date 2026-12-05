@@ -1,10 +1,10 @@
 {
   "description": "The random policy on seed 23 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9, 7 and 23 as the rules changed;)",
   "recordedWith": "random",
-  "engineVersion": "0.37.0",
+  "engineVersion": "0.38.0",
   "seed": 23,
   "stepCount": 1805,
-  "expectedHash": "a1d25140f192a0fd",
+  "expectedHash": "eddc74613f756bb8",
   "steps": [
     "tap 22,20",
     "tap 21,21",
