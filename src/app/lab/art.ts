@@ -98,7 +98,7 @@ const SPRITES = {
   // Four marauders (owner: "a few versions of the marauders sprites so there
   // are different looking marauders"). Each sheet's rows (SPRITE_ROWS.marauder):
   // walking (side), walking away (back), walking with loot (side), walking
-  // towards you (front; the side walk again where a look has no front view),
+  // towards you (front),
   // then the battle rows (owner: "We need battle sprites for each sprite
   // sets. Including defeat sprites"): attacking, on guard, hit, defeated.
   marauder1: { file: 'marauder-1', frames: 4, rows: 8 },
