@@ -40,6 +40,14 @@ export const CAMP_LOOK = {
   marauderStepMs: 900,
   /** How long each frame of a marauder's walk shows. */
   marauderFrameMs: 110,
+  /** A troop's step and its strike (encounters PR 2): how long each takes on the screen. */
+  troopStepMs: 260,
+  strikeMs: 440,
+  /** The ring round the picked troop, and the pips of hits left under someone hurt. */
+  troopRing: '#ffd65a',
+  pipFull: '#e5484d',
+  pipEmpty: '#3a2a22',
+  pipEdge: '#1b1410',
   /**
    * A dragon's breath (art.ts, `breath`), drawn one square across: how long it shows, each frame, its fade at the
    * end, and where the mouth is from the dragon's middle, in squares.

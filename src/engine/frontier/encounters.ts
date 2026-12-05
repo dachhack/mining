@@ -27,13 +27,14 @@
 // same raid always plays the same way on the same ground.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_ENCOUNTER } from '../../data/frontier';
+import { FRONTIER_ENCOUNTER, FRONTIER_GUARD } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { walkable } from './generation';
 import { plunder } from './raids';
 import type { Raid } from './raids';
-import type { FrontierEncounter, FrontierMarauder, FrontierState } from './state';
+import { beside } from './troops';
+import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
 /** The face neighbours, in the order ties are broken: north, east, south, west. */
 const STEPS = [
@@ -120,7 +121,14 @@ export function startRaid(
   for (let id = 1; id <= strength && edge.length > 0; id += 1) {
     const [i] = edge.splice(nextInt(rng, edge.length), 1);
     if (i === undefined) break;
-    marauders.push({ id, x: i % width, y: Math.floor(i / width), leaving: false, loot: [] });
+    marauders.push({
+      id,
+      x: i % width,
+      y: Math.floor(i / width),
+      leaving: false,
+      loot: [],
+      hits: FRONTIER_ENCOUNTER.marauderHits,
+    });
   }
   const encounter: FrontierEncounter = {
     kind: 'raid',
@@ -133,6 +141,11 @@ export function startRaid(
     stolen: [],
     upgradesLost: 0,
     animalsTaken: 0,
+    troops: [],
+    nextTroopId: 1,
+    beaten: 0,
+    wounded: 0,
+    wonBack: [],
   };
   return { ...state, hazards: { ...state.hazards, encounter } };
 }
@@ -158,7 +171,32 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   let e: FrontierEncounter = { ...start };
   const width = state.cube.size.x;
   const left: FrontierMarauder[] = [];
+  let troops: FrontierTroop[] = start.troops;
+  let wounded = 0;
   for (const marauder of start.marauders) {
+    // A marauder coming for the camp with a troop beside it fights: it strikes
+    // that troop (the lowest number) and does not walk (troops.ts). One
+    // leaving with loot does not stop.
+    const foe = marauder.leaving ? undefined : troops.find((t) => beside(marauder, t));
+    if (foe !== undefined) {
+      if (foe.hits > 1) {
+        troops = troops.map((t) => (t.id === foe.id ? { ...t, hits: t.hits - 1 } : t));
+      } else {
+        // Wounded: off the map, and resting at its camp for some shifts.
+        troops = troops.filter((t) => t.id !== foe.id);
+        wounded += 1;
+        next = {
+          ...next,
+          camps: next.camps.map((c) =>
+            c.id === foe.campId
+              ? { ...c, guardsHealing: [...c.guardsHealing, FRONTIER_GUARD.woundedShifts] }
+              : c,
+          ),
+        };
+      }
+      left.push(marauder);
+      continue;
+    }
     // The tables are worked out for each marauder: the ground does not change
     // in a round, but a looted camp is still the same camp.
     const far = marauder.leaving
@@ -207,7 +245,9 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   }
   const over = left.length === 0 || e.round >= FRONTIER_ENCOUNTER.rounds;
   if (!over) {
-    e = { ...e, round: e.round + 1, marauders: left };
+    // A new round: every troop may step and strike again.
+    troops = troops.map((t) => ({ ...t, stepsLeft: FRONTIER_GUARD.steps, struck: false }));
+    e = { ...e, round: e.round + 1, marauders: left, troops, wounded: e.wounded + wounded };
     return { state: { ...next, hazards: { ...next.hazards, encounter: e } }, raid: null };
   }
   // Over: whoever is still on the map goes, with what they carry.
@@ -222,6 +262,9 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     stolen,
     upgradesLost: e.upgradesLost,
     animalsTaken: e.animalsTaken,
+    beaten: e.beaten,
+    wonBack: e.wonBack,
+    wounded: e.wounded + wounded,
   };
   return { state: { ...next, hazards: { ...next.hazards, encounter: null } }, raid };
 }

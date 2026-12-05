@@ -66,6 +66,19 @@ import { nightOfDragons, dragonsOnTaps } from './dragons';
 import type { DragonAttack } from './dragons';
 import { earnFeats } from './feats';
 import { endRound, startRaid } from './encounters';
+import {
+  barracksRefusal,
+  buildBarracks,
+  deployRefusal,
+  deployTroop,
+  guardRefusal,
+  hireGuard,
+  moveRefusal,
+  moveTroop,
+  restGuards,
+  strikeMarauder,
+  strikeRefusal,
+} from './troops';
 import { buildDefense, defenseRefusal, rollRaid } from './raids';
 import type { Raid } from './raids';
 import { breedPens, penAct, penRefusal } from './pens';
@@ -113,6 +126,14 @@ export type FrontierAction =
   | { kind: 'endShift' }
   // End a round of the encounter (encounters.ts): its pieces move. No tap.
   | { kind: 'endRound' }
+  // Orders in an encounter (troops.ts), for no tap: put a guard of camp `id` on
+  // (x, y); step troop `troop` to (x, y); troop `troop` strikes marauder `marauder`.
+  | { kind: 'deployTroop'; id: number; x: number; y: number }
+  | { kind: 'moveTroop'; troop: number; x: number; y: number }
+  | { kind: 'strikeMarauder'; troop: number; marauder: number }
+  // Build a barracks at camp `id`; hire a guard there (troops.ts).
+  | { kind: 'buildBarracks'; id: number }
+  | { kind: 'hireGuard'; id: number }
   // Build a smelter at camp `id`; make recipe `recipe` (smelting.ts).
   | { kind: 'buildSmelter'; id: number }
   // Load camp `id`'s smelter with raw ore `ore` and coal; upgrade it with a kit (smelting.ts).
@@ -392,11 +413,10 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   );
   // Marauders may raid a camp (raids.ts).
   // Not on the night the run ends: there is no morning to play it in.
-  const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(dragoned.state, rng);
-  const raided =
-    coming === null
-      ? dragoned.state
-      : startRaid(dragoned.state, coming.campId, coming.strength, rng);
+  // Wounded guards rest a night (troops.ts).
+  const rested = restGuards(dragoned.state);
+  const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(rested, rng);
+  const raided = coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
   const dragon = { ...dragoned, state: raided };
   const pumping = { ...pumped, hazards: dragon.state.hazards };
   // Rain, last, so the morning shows where it fell (rain.ts). It does not
@@ -692,12 +712,36 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   // the only thing to do is end the round. It comes before the market: the
   // marauders of the night are dealt with before the market day starts.
   if (state.hazards.encounter !== null) {
+    // Orders to the troops (troops.ts): no tap.
+    if (action.kind === 'deployTroop') {
+      const why = deployRefusal(state, action.id, action.x, action.y);
+      return why === null
+        ? free(deployTroop(state, action.id, action.x, action.y))
+        : refused(state, why);
+    }
+    if (action.kind === 'moveTroop') {
+      const why = moveRefusal(state, action.troop, action.x, action.y);
+      return why === null
+        ? free(moveTroop(state, action.troop, action.x, action.y))
+        : refused(state, why);
+    }
+    if (action.kind === 'strikeMarauder') {
+      const why = strikeRefusal(state, action.troop, action.marauder);
+      return why === null
+        ? free(strikeMarauder(state, action.troop, action.marauder))
+        : refused(state, why);
+    }
     if (action.kind !== 'endRound') return refused(state, 'encounter');
     const round = endRound(state);
     const out = free(round.state);
     return round.raid === null ? out : { ...out, raid: round.raid };
   }
-  if (action.kind === 'endRound') {
+  if (
+    action.kind === 'endRound' ||
+    action.kind === 'deployTroop' ||
+    action.kind === 'moveTroop' ||
+    action.kind === 'strikeMarauder'
+  ) {
     return refused(state, 'noEncounter');
   }
   // The market (market.ts): while it is open, only market actions; they cost no taps.
@@ -784,6 +828,14 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     return why === null
       ? { state: sinkCamp(state, action.id), done: true, refusal: null, tap: null, report: null }
       : refused(state, why);
+  }
+  if (action.kind === 'buildBarracks') {
+    const why = barracksRefusal(state, action.id);
+    return why === null ? spent(buildBarracks(state, action.id)) : refused(state, why);
+  }
+  if (action.kind === 'hireGuard') {
+    const why = guardRefusal(state, action.id);
+    return why === null ? spent(hireGuard(state, action.id)) : refused(state, why);
   }
   if (action.kind === 'buildTower') {
     const why = towerRefusal(state, action.id);

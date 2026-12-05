@@ -24,6 +24,7 @@
 
 import {
   FRONTIER_CROPS,
+  FRONTIER_ENCOUNTER,
   FRONTIER_FOODS,
   FRONTIER_MARKET,
   FRONTIER_RECIPES,
@@ -47,6 +48,12 @@ import {
   demolishRefusal,
   lanternRefusal,
   towerRefusal,
+  barracksRefusal,
+  guardRefusal,
+  deployRefusal,
+  moveRefusal,
+  strikeRefusal,
+  readyGuards,
   deepUpgradeRefusal,
   sinkRefusal,
   makeRefusal,
@@ -97,13 +104,61 @@ const MARKET_VERBS = ['sell', 'buy', 'takeContract', 'fillContract', 'deliver', 
  */
 function withMarket(policy: FrontierPolicy): FrontierPolicy {
   return (state) => {
-    // An encounter comes first (encounters.ts): until PR 2 brings troops,
-    // all there is to do is end the round.
-    if (state.status === 'active' && state.hazards.encounter !== null) return 'endRound';
+    // An encounter comes first (encounters.ts): the troops fight (below),
+    // and then the round is ended.
+    if (state.status === 'active' && state.hazards.encounter !== null) return fightStep(state);
     const step = policy(state);
     if (!state.marketOpen || step === null) return step;
     return MARKET_VERBS.includes(step.split(' ')[0] ?? '') ? step : 'closeMarket';
   };
+}
+
+/**
+ * A step of an encounter, the same for every policy: strike a marauder a
+ * troop is beside; else deploy a ready guard on the free square nearest a
+ * marauder; else step a troop towards the nearest marauder; else end the round.
+ */
+function fightStep(state: FrontierState): FrontierStep {
+  const e = state.hazards.encounter;
+  if (e === null) return 'endRound';
+  const far = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
+    Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  const nearest = (from: { x: number; y: number }): number =>
+    Math.min(...e.marauders.map((m) => far(from, m)));
+  for (const troop of e.troops) {
+    for (const m of e.marauders) {
+      if (strikeRefusal(state, troop.id, m.id) === null)
+        return `strikeMarauder ${troop.id} ${m.id}`;
+    }
+  }
+  if (e.marauders.length === 0) return 'endRound';
+  for (const camp of state.camps) {
+    if (readyGuards(camp, e) === 0) continue;
+    let best: { x: number; y: number } | null = null;
+    const reach = FRONTIER_ENCOUNTER.deployReach;
+    for (let y = camp.y - reach; y <= camp.y + reach; y += 1) {
+      for (let x = camp.x - reach; x <= camp.x + reach; x += 1) {
+        if (deployRefusal(state, camp.id, x, y) !== null) continue;
+        if (best === null || nearest({ x, y }) < nearest(best)) best = { x, y };
+      }
+    }
+    if (best !== null) return `deployTroop ${camp.id} ${best.x},${best.y}`;
+  }
+  for (const troop of e.troops) {
+    const now = nearest(troop);
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const) {
+      const to = { x: troop.x + dx, y: troop.y + dy };
+      if (nearest(to) < now && moveRefusal(state, troop.id, to.x, to.y) === null) {
+        return `moveTroop ${troop.id} ${to.x},${to.y}`;
+      }
+    }
+  }
+  return 'endRound';
 }
 
 /** The idle policy (see the top of this file). */
@@ -143,6 +198,8 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       }
       if (lanternRefusal(state, camp.id) === null) options.push(`hangLantern ${camp.id}`);
       if (towerRefusal(state, camp.id) === null) options.push(`buildTower ${camp.id}`);
+      if (barracksRefusal(state, camp.id) === null) options.push(`buildBarracks ${camp.id}`);
+      if (guardRefusal(state, camp.id) === null) options.push(`hireGuard ${camp.id}`);
       if (deepUpgradeRefusal(state, camp.id) === null) options.push(`upgradeDeep ${camp.id}`);
       if (sinkRefusal(state, camp.id) === null) options.push(`sinkCamp ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {

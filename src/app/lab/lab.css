@@ -2032,11 +2032,11 @@ body[data-screen='lab2'] {
   margin-bottom: -4px;
 }
 
-/* One button for each part of the camp: the camp, its smelter, pen, defenses
-   and lantern. They share the row's width; on a narrow phone it scrolls. */
+/* One button for each part of the camp: the camp, its smelter, pen, defenses,
+   guards and lantern. They share the row's width; on a narrow phone it scrolls. */
 .lab2-camp-tabs {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   overflow-x: auto;
   scrollbar-width: none;
   flex: 0 0 auto;
@@ -2052,9 +2052,10 @@ body[data-screen='lab2'] {
   flex: 1 0 auto;
   height: 32px;
   min-height: 32px;
-  padding: 0 6px;
+  /* Six buttons (with the barracks) still fit a 360 px screen. */
+  padding: 0 3px;
   border-radius: 10px;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   white-space: nowrap;
   color: #d8cbb6;
   background: #26201b;

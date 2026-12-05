@@ -41,6 +41,8 @@ import type { GameState } from './state';
  * Changes whenever the rules or the shape of the state change, so that a play
  * log can say which engine it was played on. It is bumped once for each batch
  * of such changes between two playtest rounds (CLAUDE.md).
+ * 0.39.0: after the 318 build: the barracks and guards; orders in an encounter (deploy,
+ *        step, strike); wounded guards; loot won back (encounters PR 2); state version 35.
  * 0.2.0: no fuel refill (issue #32).
  * 0.3.0: milestone M2, hazards and camps (0014 item 35; set by issue #50).
  * 0.4.0: the top-down model of design doc v0.2 (decision note 0025; set by
@@ -98,7 +100,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.38.0';
+export const ENGINE_VERSION = '0.39.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -642,6 +644,21 @@ export {
   raidCamp,
 } from './frontier/raids';
 export { startRaid } from './frontier/encounters';
+// Troops: the barracks, guards, and their orders in an encounter (encounters PR 2).
+export {
+  barracksRefusal,
+  beside,
+  buildBarracks,
+  deployRefusal,
+  deployTroop,
+  guardRefusal,
+  hireGuard,
+  moveRefusal,
+  moveTroop,
+  readyGuards,
+  strikeMarauder,
+  strikeRefusal,
+} from './frontier/troops';
 export type { DefenseRefusal, Raid } from './frontier/raids';
 export type { PenAction, PenRefusal } from './frontier/pens';
 export type { PlantRefusal } from './frontier/farming';
@@ -682,6 +699,9 @@ export type {
   FrontierAnimal,
   FrontierCamp,
   FrontierDragon,
+  FrontierEncounter,
+  FrontierMarauder,
+  FrontierTroop,
   FrontierHazards,
   FrontierBuilding,
   BuildingKind,

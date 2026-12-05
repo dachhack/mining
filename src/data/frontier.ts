@@ -1882,6 +1882,45 @@ export const FRONTIER_ENCOUNTER = {
   marauderSteps: 3,
   /** A marauder has reached a camp when it is this near its middle square (2: beside its 3 x 3). */
   reach: 2,
+  /** Strikes a marauder takes before it is beaten. [Default] */
+  marauderHits: 2,
+  /** A troop is deployed on a square this near its camp's middle square, or nearer. [Default] */
+  deployReach: 3,
+};
+
+/**
+ * The barracks (encounters plan, PR 2; owner: "You need to deploy troops or
+ * defenses", "Maybe we add new resources you build for the battles like
+ * guards and knights"). A camp part, built from the panel of a camp of level
+ * `minLevel` or more for `cost` and 1 tap. It holds up to `capacity` troops.
+ * One per camp; a fire or a raid takes it (and its troops) after the lantern.
+ * All [Default].
+ */
+export const FRONTIER_BARRACKS = {
+  minLevel: 2,
+  capacity: 3,
+  cost: [
+    { item: 'wood', count: 30 },
+    { item: 'stone', count: 30 },
+  ] as ItemStack[],
+};
+
+/**
+ * A guard (encounters plan, PR 2): hired at a barracks for `coins` and
+ * `cost` (a sword, which the guard keeps) and 1 tap. In an encounter it is
+ * deployed near its camp; each round it may step up to `steps` squares and
+ * strike once a marauder beside it (the 8 squares round it). A marauder
+ * coming for the camp that starts its turn beside a guard strikes the guard
+ * and does not walk. After `hits` strikes the guard is wounded: it is out of
+ * the fight, and rests `woundedShifts` shifts before it can be deployed
+ * again (question 210). All [Default].
+ */
+export const FRONTIER_GUARD = {
+  coins: 30,
+  cost: [{ item: 'sword', count: 1 }] as ItemStack[],
+  steps: 2,
+  hits: 2,
+  woundedShifts: 3,
 };
 
 export const FRONTIER_RAID = {

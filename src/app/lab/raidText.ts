@@ -5,7 +5,7 @@
 
 import { ITEMS } from '../../data';
 import type { ItemId } from '../../data';
-import { FRONTIER_DEFENSE } from '../../data/frontier';
+import { FRONTIER_DEFENSE, FRONTIER_GUARD } from '../../data/frontier';
 import type { Raid } from '../../engine/frontier/raids';
 
 /** An item's name in lower case, for a sentence. */
@@ -21,6 +21,28 @@ function defenseText(level: number): string {
 
 /** One sentence (with a leading space, as the night's other lines) for `raid`. */
 export function raidText(raid: Raid): string {
+  return `${raidSummary(raid)}${troopsSummary(raid)}`;
+}
+
+/** What the guards did in the raid (encounters PR 2), or '' if they did nothing. */
+function troopsSummary(raid: Raid): string {
+  const parts: string[] = [];
+  if (raid.beaten > 0) {
+    const back =
+      raid.wonBack.length > 0
+        ? ` and won back ${raid.wonBack.map((st) => `${st.count} ${nameOf(st.item)}`).join(', ')}`
+        : '';
+    parts.push(`Your guards ⚔️ beat ${raid.beaten}${back}.`);
+  }
+  if (raid.wounded > 0) {
+    parts.push(
+      `${raid.wounded === 1 ? 'A guard was' : `${raid.wounded} guards were`} wounded 🩹: resting ${FRONTIER_GUARD.woundedShifts} shifts.`,
+    );
+  }
+  return parts.length === 0 ? '' : ` ${parts.join(' ')}`;
+}
+
+function raidSummary(raid: Raid): string {
   const versus = `strength ${raid.strength} against ${
     raid.defense === 0 ? 'no defenses' : defenseText(raid.defense)
   }`;

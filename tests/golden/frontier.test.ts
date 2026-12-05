@@ -153,6 +153,12 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         'buildDefense',
         'raided',
         'turnedAway',
+        // Troops (encounters PR 2): a barracks, a guard, and its orders in a raid.
+        'buildBarracks',
+        'hireGuard',
+        'deployTroop',
+        'moveTroop',
+        'strikeMarauder',
         'born',
         'buildPen',
         'deliver',

@@ -27,6 +27,8 @@ import {
   FRONTIER_WORK_CAMPS,
   FRONTIER_SURFACE,
   FRONTIER_DEEP_CAMP,
+  FRONTIER_BARRACKS,
+  FRONTIER_GUARD,
   FRONTIER_DEFENSE,
   FRONTIER_DEFENSE_MIN_LEVEL,
   FRONTIER_DRAGON,
@@ -89,6 +91,16 @@ import { randomSeed } from '../previewSession';
 import { CAMP_LOOK, CAMP_MARKS } from './campLook';
 import {
   campWorldOf,
+  barracksRefusal,
+  buildCampBarracks,
+  guardRefusal,
+  hireCampGuard,
+  deployRefusal,
+  deployGuard,
+  moveRefusal,
+  stepTroop,
+  strikeRefusal,
+  strikeWith,
   takeDragonNews,
   toFrontier,
   endRound,
@@ -188,7 +200,8 @@ import { LAB_LOOK, LAB_MARKS } from './labLook';
 import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
 import type { Animal } from './surface';
-import type { FrontierDragon } from '../../engine';
+import { readyGuards } from '../../engine';
+import type { FrontierDragon, FrontierTroop } from '../../engine';
 import {
   clayTexture,
   drawAnimal,
@@ -814,6 +827,14 @@ export function mountCampLab(
    */
   const breaths = new Map<number, { x: number; y: number; at: number }>();
   let breathsBegun = 0;
+  /** The troop picked to give orders to in an encounter, by its number, or `null` (encounters PR 2). */
+  let pickedTroop: number | null = null;
+  /** Where each troop stood before its last step, and when it stepped: it walks from there. */
+  const lastTroopStep = new Map<number, { x: number; y: number; at: number }>();
+  /** Each troop's last strike: when, and the square it struck at. It plays its attack frames. */
+  const lastStrike = new Map<number, { x: number; y: number; at: number }>();
+  /** When each marauder was last hit: it plays its hit frames. */
+  const lastHit = new Map<number, number>();
   /** Where each marauder stood before the last round, and when it ended: it walks from there (encounters). */
   const lastMarch = new Map<number, { x: number; y: number; at: number }>();
 
@@ -1383,6 +1404,9 @@ export function mountCampLab(
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
+      [...lastTroopStep.values()].some((t) => now - t.at < CAMP_LOOK.troopStepMs) ||
+      [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
+      [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     const preview = (mode.kind === 'placing' && mode.target !== null) || held !== null;
     const stillKey: unknown[] = [
@@ -1681,24 +1705,88 @@ export function mountCampLab(
       const dy = walking && march !== undefined ? marauder.y - march.y : 0;
       const upDown = Math.abs(dy) > Math.abs(dx);
       const rows = SPRITE_ROWS.marauder;
-      const row = marauder.leaving
-        ? rows.loot
-        : !walking
-          ? rows.guard
-          : upDown
-            ? dy < 0
-              ? rows.back
-              : rows.front
-            : rows.side;
+      // Just struck by a troop: its hit frames, for a moment.
+      const hitAge = now - (lastHit.get(marauder.id) ?? -Infinity);
+      const hit = hitAge < CAMP_LOOK.strikeMs;
+      const row = hit
+        ? rows.hit
+        : marauder.leaving
+          ? rows.loot
+          : !walking
+            ? rows.guard
+            : upDown
+              ? dy < 0
+                ? rows.back
+                : rows.front
+              : rows.side;
       const look = MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1';
-      const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 0;
+      const frame = hit
+        ? Math.min(3, Math.floor((hitAge / CAMP_LOOK.strikeMs) * 4))
+        : walking
+          ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
+          : 0;
       if (!drawSprite(ctx, look, row, frame, mx, my, c, dx < 0)) {
         if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
+      }
+      // Hurt: a pip for each hit it can still take.
+      if (marauder.hits < FRONTIER_ENCOUNTER.marauderHits) {
+        drawPips(ctx, mx, my + c * 0.44, marauder.hits, FRONTIER_ENCOUNTER.marauderHits);
       }
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
     }
+    // The troops (encounters PR 2): each on its square, walking from where it
+    // stepped, striking, or on guard. The picked one stands in a ring.
+    const troops = world.hazards.encounter?.troops ?? [];
+    for (const troop of troops) {
+      const stepped = lastTroopStep.get(troop.id);
+      const struck = lastStrike.get(troop.id);
+      let fx = troop.x;
+      let fy = troop.y;
+      const walking = stepped !== undefined && now - stepped.at < CAMP_LOOK.troopStepMs;
+      if (walking) {
+        const t = (now - stepped.at) / CAMP_LOOK.troopStepMs;
+        fx = stepped.x + (troop.x - stepped.x) * t;
+        fy = stepped.y + (troop.y - stepped.y) * t;
+      }
+      const { px, py } = toPx(fx, fy);
+      const tx = px + c / 2;
+      const ty = py + c / 2;
+      if (troop.id === pickedTroop) {
+        ctx.save();
+        ctx.strokeStyle = CAMP_LOOK.troopRing;
+        ctx.lineWidth = Math.max(2, c * 0.08);
+        ctx.beginPath();
+        ctx.arc(tx, ty, c * 0.46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const rows = SPRITE_ROWS.defender;
+      let row: number = rows.guard;
+      let frame = 0;
+      let mirror = false;
+      if (struck !== undefined && now - struck.at < CAMP_LOOK.strikeMs) {
+        row = rows.attack;
+        frame = Math.min(3, Math.floor(((now - struck.at) / CAMP_LOOK.strikeMs) * 4));
+        mirror = struck.x < troop.x;
+      } else if (walking) {
+        const dx = troop.x - stepped.x;
+        const dy = troop.y - stepped.y;
+        row = dx !== 0 ? rows.side : dy < 0 ? rows.back : rows.front;
+        frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
+        mirror = dx < 0;
+      }
+      if (!drawSprite(ctx, 'guard', row, frame, tx, ty, c, mirror)) {
+        drawIcon(ctx, 'troopBadge', tx, ty, c * 0.8);
+      }
+      // Hurt: a pip for each hit it can still take.
+      if (troop.hits < FRONTIER_GUARD.hits)
+        drawPips(ctx, tx, py + c * 0.94, troop.hits, FRONTIER_GUARD.hits);
+    }
+    // For the tests: where the troops are, and which is picked.
+    const troopData = troops.map((t) => `${t.x},${t.y}`).join(' ');
+    if (canvas.dataset['troops'] !== troopData) canvas.dataset['troops'] = troopData;
     // The beaten: 4 defeat frames, the last one held and fading out.
     fallen = fallen.filter((f) => now - f.at < CAMP_LOOK.defeatMs);
     for (const f of fallen) {
@@ -2100,6 +2188,28 @@ export function mountCampLab(
       }
     }
     if (lastFlight.size > 0) cues.start();
+  }
+
+  /** A row of `of` small pips centred on (x, y), `left` of them full: the hits someone can still take. */
+  function drawPips(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    left: number,
+    of: number,
+  ): void {
+    const r = Math.max(2, cellPixels() * 0.07);
+    ctx.save();
+    for (let i = 0; i < of; i += 1) {
+      ctx.beginPath();
+      ctx.arc(x + (i - (of - 1) / 2) * r * 2.6, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = i < left ? CAMP_LOOK.pipFull : CAMP_LOOK.pipEmpty;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = CAMP_LOOK.pipEdge;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Take the dragons' news (campWorld.ts): each attack starts that dragon's breath at its square. */
@@ -2557,6 +2667,9 @@ export function mountCampLab(
         smelter: false,
         lantern: false,
         tower: false,
+        barracks: false,
+        guards: 0,
+        guardsHealing: [],
         shaft: false,
         pen: false,
         penned: 0,
@@ -2645,6 +2758,9 @@ export function mountCampLab(
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
+      [...lastTroopStep.values()].some((t) => now - t.at < CAMP_LOOK.troopStepMs) ||
+      [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
+      [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     return effects.length > 0 || sliding || (mode.kind === 'placing' && mode.target !== null);
   });
@@ -4205,7 +4321,7 @@ export function mountCampLab(
   }
 
   /** The parts of a camp's panel: the camp itself, and what can be built at it. */
-  type CampTab = 'camp' | 'smelter' | 'pen' | 'defense' | 'lantern';
+  type CampTab = 'camp' | 'smelter' | 'pen' | 'defense' | 'guards' | 'lantern';
   /** The part of the camp's panel that is open; kept while the panel is drawn again and from camp to camp. */
   let campTab: CampTab = 'camp';
 
@@ -4271,6 +4387,10 @@ export function mountCampLab(
     }
     if (camp.level >= FRONTIER_DEFENSE_MIN_LEVEL) {
       tabs.push({ tab: 'defense', label: 'Defense', built: camp.defense > 0 });
+    }
+    // The barracks and its guards (encounters PR 2).
+    if (camp.barracks || camp.level >= FRONTIER_BARRACKS.minLevel) {
+      tabs.push({ tab: 'guards', label: 'Guards', built: camp.barracks });
     }
     if (camp.tower || camp.lantern || held(FRONTIER_LANTERN.item)) {
       tabs.push({
@@ -4508,6 +4628,39 @@ export function mountCampLab(
         acts.append(build);
       } else {
         say('Every level built: it turns any raid away');
+      }
+    }
+
+    // The barracks (encounters PR 2): built here, then guards hired at it.
+    if (open === 'guards' && !camp.barracks) {
+      say('⚔️ A barracks holds guards to fight raids', 'lab2-camp-barracks');
+      words.append(costRow(FRONTIER_BARRACKS.cost, 'lab2-barracks-cost'));
+      const build = button('lab2-button', '⚔️ Barracks');
+      build.dataset['testid'] = 'lab2-build-barracks';
+      build.disabled = barracksRefusal(world, camp.id) !== null;
+      build.addEventListener('click', () => confirmBarracks(camp.id));
+      acts.append(build);
+    } else if (open === 'guards') {
+      const wounded = camp.guardsHealing.length;
+      const has = say(
+        `⚔️ Guards ${camp.guards}/${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} wounded 🩹` : ''}`,
+        'lab2-camp-guards',
+      );
+      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts.`;
+      if (camp.guards < FRONTIER_BARRACKS.capacity) {
+        words.append(
+          costRow(
+            [{ item: 'coin', count: FRONTIER_GUARD.coins }, ...FRONTIER_GUARD.cost],
+            'lab2-guard-cost',
+          ),
+        );
+        const hire = button('lab2-button', '⚔️ Hire guard');
+        hire.dataset['testid'] = 'lab2-hire-guard';
+        hire.disabled = guardRefusal(world, camp.id) !== null;
+        hire.addEventListener('click', () => confirmGuard(camp.id));
+        acts.append(hire);
+      } else {
+        say('The barracks is full');
       }
     }
 
@@ -5003,6 +5156,32 @@ export function mountCampLab(
     );
   }
 
+  /** Build a barracks at camp `id` (encounters PR 2). */
+  function confirmBarracks(id: number): void {
+    const next = buildCampBarracks(world, id);
+    if (next === world) {
+      return; // the button is off whenever this would happen
+    }
+    remember({ kind: 'buildBarracks', id });
+    setWorld(next);
+    setHint(`Camp ${id} has a barracks ⚔️: hire guards there to fight raids.`, false);
+  }
+
+  /** Hire a guard at camp `id`'s barracks (encounters PR 2). */
+  function confirmGuard(id: number): void {
+    const next = hireCampGuard(world, id);
+    if (next === world) {
+      return; // the button is off whenever this would happen
+    }
+    remember({ kind: 'hireGuard', id });
+    setWorld(next);
+    const guards = next.camps.find((c) => c.id === id)?.guards ?? 0;
+    setHint(
+      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap a square near the camp to deploy it.`,
+      false,
+    );
+  }
+
   function confirmLantern(id: number): void {
     const before = world.camps.find((c) => c.id === id);
     const next = hangCampLantern(world, id);
@@ -5257,8 +5436,136 @@ export function mountCampLab(
       coming > 0 ? `${coming} making for camp ${e.campId}` : '',
       leaving > 0 ? `${leaving} making off with loot` : '',
       e.turnedAway > 0 ? `${e.turnedAway} turned away` : '',
+      e.beaten > 0 ? `${e.beaten} beaten` : '',
     ].filter((part) => part !== '');
+    // With guards, the line is the orders: a phone's hint holds about 50 letters.
+    const ready = guardsReady();
+    const round = `🏴 Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}`;
+    if (ready > 0) {
+      return `${round}: ⚔️ ${ready} ${ready === 1 ? 'guard' : 'guards'} ready, tap near a camp`;
+    }
+    if (e.troops.length > 0) return `${round}: ⚔️ tap a guard, then beside it`;
     return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
+  }
+
+  /** How many guards can still be deployed in the encounter, over all the camps. */
+  function guardsReady(): number {
+    const e = world.hazards.encounter;
+    return world.camps.reduce((n, camp) => n + readyGuards(camp, e), 0);
+  }
+
+  /** The world after an order to a troop: orders cannot be undone, and are saved at once. */
+  function afterOrder(next: CampWorld): void {
+    history = emptyHistory(next);
+    showUndo();
+    setWorld(next);
+    cues.start();
+    if (asGame) saveRun(next);
+  }
+
+  /**
+   * A tap on (x, y) in an encounter (encounters PR 2), the first of these that fits:
+   * - a marauder: a troop beside it strikes (the picked one, if it can);
+   * - a troop: it is picked (or put down again);
+   * - a square beside the picked troop: it steps there;
+   * - a square near a camp with a guard ready: the guard is deployed there.
+   */
+  function tapInEncounter(x: number, y: number): void {
+    const e = world.hazards.encounter;
+    if (e === null) return;
+    const at = performance.now();
+    const marauder = e.marauders.find((m) => m.x === x && m.y === y);
+    if (marauder !== undefined) {
+      const picked = e.troops.find((t) => t.id === pickedTroop);
+      const order: FrontierTroop[] = picked === undefined ? e.troops : [picked, ...e.troops];
+      const striker = order.find((t) => strikeRefusal(world, t.id, marauder.id) === null);
+      if (striker === undefined) {
+        setHint(
+          e.troops.length === 0
+            ? `${encounterText()} Deploy a guard beside it to strike.`
+            : 'No guard next to it can strike this round',
+          true,
+        );
+        return;
+      }
+      afterOrder(strikeWith(world, striker.id, marauder.id));
+      lastStrike.set(striker.id, { x, y, at });
+      const left = world.hazards.encounter?.marauders.find((m) => m.id === marauder.id);
+      if (left === undefined) {
+        fallen.push({
+          sheet: MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1',
+          row: SPRITE_ROWS.marauder.defeat,
+          x,
+          y,
+          size: 1,
+          mirror: false,
+          at,
+        });
+        setHint(
+          marauder.loot.length > 0
+            ? 'Marauder beaten ⚔️: its loot is back in your store'
+            : 'Marauder beaten ⚔️.',
+          false,
+        );
+      } else {
+        lastHit.set(marauder.id, at);
+        setHint(`A hit ⚔️! ${left.hits} more will beat it.`, false);
+      }
+      return;
+    }
+    const troop = e.troops.find((t) => t.x === x && t.y === y);
+    if (troop !== undefined) {
+      pickedTroop = troop.id === pickedTroop ? null : troop.id;
+      if (pickedTroop !== null) {
+        setHint(
+          `Guard picked · ${troop.stepsLeft} ${troop.stepsLeft === 1 ? 'step' : 'steps'}: tap beside it to step or strike`,
+          false,
+        );
+      } else {
+        setHint(encounterText(), true);
+      }
+      draw();
+      return;
+    }
+    if (pickedTroop !== null) {
+      const picked = e.troops.find((t) => t.id === pickedTroop);
+      const why = moveRefusal(world, pickedTroop, x, y);
+      if (picked !== undefined && why === null) {
+        lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at });
+        afterOrder(stepTroop(world, picked.id, x, y));
+        return;
+      }
+      if (why === 'noSteps') {
+        setHint('That guard has no steps left this round', true);
+        return;
+      }
+    }
+    // Deploy: from the nearest camp that can put a guard there.
+    const camp = world.camps
+      .filter((k) => deployRefusal(world, k.id, x, y) === null)
+      .sort(
+        (a, b) =>
+          Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)) ||
+          a.id - b.id,
+      )[0];
+    if (camp !== undefined) {
+      afterOrder(deployGuard(world, camp.id, x, y));
+      const troops = world.hazards.encounter?.troops ?? [];
+      pickedTroop = troops[troops.length - 1]?.id ?? null;
+      const more = guardsReady();
+      setHint(
+        `Guard deployed ⚔️${more > 0 ? ` (${more} more)` : ''}: strikes now, steps next round`,
+        false,
+      );
+      draw();
+      return;
+    }
+    setHint(
+      guardsReady() > 0
+        ? `Guards deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
+        : encounterText(),
+      true,
+    );
   }
 
   /**
@@ -5268,6 +5575,7 @@ export function mountCampLab(
    */
   function nextRound(): void {
     const before = world.hazards.encounter?.marauders ?? [];
+    const troopsBefore = world.hazards.encounter?.troops ?? [];
     const roundBefore = world.hazards.encounter?.round ?? 0;
     const result = endRound(world);
     if (result.world === world) return;
@@ -5298,6 +5606,24 @@ export function mountCampLab(
         });
       }
     }
+    // A guard wounded this round falls where it stood (those left when the
+    // raid ends simply go home).
+    const troopsNow = world.hazards.encounter?.troops ?? [];
+    if (world.hazards.encounter !== null) {
+      for (const t of troopsBefore) {
+        if (troopsNow.some((n) => n.id === t.id)) continue;
+        fallen.push({
+          sheet: 'guard',
+          row: SPRITE_ROWS.defender.defeat,
+          x: t.x,
+          y: t.y,
+          size: 1,
+          mirror: false,
+          at,
+        });
+      }
+    }
+    if (!troopsNow.some((t) => t.id === pickedTroop)) pickedTroop = null;
     cues.start();
     if (asGame) saveRun(result.world);
     if (result.raid === null) {
@@ -5352,6 +5678,8 @@ export function mountCampLab(
     if (step.kind === 'buildPen') return `the pen at camp ${step.id}`;
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
     if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
+    if (step.kind === 'buildBarracks') return `the barracks at camp ${step.id}`;
+    if (step.kind === 'hireGuard') return `the guard hired at camp ${step.id}`;
     if (step.kind === 'removeBuilding') return `demolishing the building at ${step.x}, ${step.y}`;
     if (step.kind === 'upgradeDeep') return `the upgrade of deep camp ${step.id}`;
     if (step.kind === 'sinkCamp') return `digging camp ${step.id}'s ground`;
@@ -5394,9 +5722,9 @@ export function mountCampLab(
 
   // ----- A tap -----
   function tap(x: number, y: number): void {
-    // An encounter pauses the day (encounters): nothing to tap until it is over.
+    // An encounter pauses the day (encounters): a tap is an order to a troop.
     if (world.hazards.encounter !== null) {
-      setHint(encounterText(), true);
+      tapInEncounter(x, y);
       return;
     }
     if (mode.kind === 'placing') {

@@ -42,11 +42,15 @@ we add new resources you build for the battles like guards and knights."
 
 ## 3. Troops and defenses (PR 2 and 3)
 
-- **Barracks**: a camp part, as the smelter and pen are. It holds the camp's
-  troops.
-- **Guard**: hired at a barracks for coins and a sword; eats as a miner does.
-  In an encounter it is deployed on a lit square near its camp, steps 1
-  square an order, and strikes a marauder beside it.
+- **Barracks**: a camp part, as the smelter and pen are, built at a camp of
+  level 2 or more. It holds up to 3 troops.
+- **Guard**: hired at a barracks for coins and a sword (no upkeep: question
+  213). In an encounter it is deployed on open ground within 3 squares of
+  its camp, steps up to 2 squares a round, and strikes once a round a
+  marauder on one of the 8 squares round it. Two strikes beat a marauder.
+  A marauder coming in with a guard beside it fights the guard and does not
+  walk; one leaving with loot does not stop. (As built in PR 2: decision
+  note 0106.)
 - **Archer** (arrows from lumber and iron), **knight** (a guard, a horse and
   armour from the smelter), **barricade** (lumber: marauders must go round)
   and **trench**: PR 3.
