@@ -228,6 +228,13 @@ export const FRONTIER_SURFACE = {
   sapPerTree: 3,
   /** Roaming animals at the start, and the most there can be. */
   animals: 8,
+  /**
+   * In the day an animal rests for this many taps of any kind (a whole number
+   * from the first to the second, drawn from the run's generator), then steps
+   * to an open face neighbour and rests again (owner, on build 302: "the
+   * wandering animals should move squares every 1-4 taps"; animals.ts).
+   */
+  animalRestTaps: [1, 4] as [number, number],
   /** Clay: blobs of it replace dirt and stone in these layers (1 is just under the surface). */
   clayFirstLayer: 1,
   clayLastLayer: 3,

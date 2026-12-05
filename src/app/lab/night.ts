@@ -39,23 +39,6 @@ const DUSK_MS = 500;
 const DARK_MS = 450;
 const MOON_MS = 1200;
 
-/** The moon's seas and craters: x, y and radius, as parts of the moon's radius from its middle. */
-const MOON_SEAS: [number, number, number][] = [
-  [-0.35, -0.38, 0.3],
-  [0.05, -0.5, 0.2],
-  [0.3, -0.15, 0.26],
-  [-0.2, 0.1, 0.22],
-  [0.42, 0.3, 0.16],
-  [-0.5, 0.42, 0.12],
-];
-const MOON_CRATERS: [number, number, number][] = [
-  [0.1, 0.55, 0.1],
-  [-0.62, -0.02, 0.07],
-  [0.62, -0.42, 0.06],
-  [0.22, 0.2, 0.05],
-  [-0.15, 0.72, 0.05],
-];
-
 /** The phase (0 to 7, an index into MOON_PHASES) of the night after shift `shift`. */
 export function moonPhase(shift: number): number {
   return (((shift - 1) % MOON_PHASES.length) + MOON_PHASES.length) % MOON_PHASES.length;
@@ -104,33 +87,6 @@ export function drawMoon(ctx: CanvasRenderingContext2D, size: number, phase: num
   ctx.beginPath();
   ctx.ellipse(cx, cy, width, r, 0, 0, Math.PI * 2);
   ctx.fill();
-  // The moon's seas and a few craters (owner's art review, on build 299: the
-  // moon was a plain disc): soft grey patches over the whole disc, plain on
-  // the lit part and only just there on the dark, and the edge a little
-  // darker than the middle, so it is a ball.
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(112, 108, 104, 0.3)';
-  for (const [mx, my, mr] of MOON_SEAS) {
-    ctx.beginPath();
-    ctx.arc(cx + mx * r, cy + my * r, mr * r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(112, 108, 104, 0.35)';
-  ctx.lineWidth = Math.max(1, r * 0.025);
-  for (const [mx, my, mr] of MOON_CRATERS) {
-    ctx.beginPath();
-    ctx.arc(cx + mx * r, cy + my * r, mr * r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const limb = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
-  limb.addColorStop(0, 'rgba(20, 22, 34, 0)');
-  limb.addColorStop(1, 'rgba(20, 22, 34, 0.28)');
-  ctx.fillStyle = limb;
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  ctx.restore();
   // A faint rim, so the new moon still shows.
   ctx.strokeStyle = 'rgba(243, 236, 210, 0.35)';
   ctx.lineWidth = Math.max(1, size * 0.006);

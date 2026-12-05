@@ -146,7 +146,7 @@ describe("the deep camp's concrete foundation (owner, on the hazards build)", ()
   it('is not dug where an animal stands', () => {
     const w = uneven(2);
     const cx = MID + NEXT;
-    const withAnimal = { ...w, animals: [{ id: 1, x: cx + 1, y: MID }] };
+    const withAnimal = { ...w, animals: [{ id: 1, x: cx + 1, y: MID, restTaps: 99 }] };
     expect(placeRefusal(withAnimal, cx, MID, true)).toBe('animal');
   });
 });

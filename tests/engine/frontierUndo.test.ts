@@ -72,18 +72,19 @@ describe('undo (plan A5)', () => {
     expect(undoLastAction(log)).toBeNull();
   });
 
-  it('never undoes a catch or an apple pick, and steps past them', () => {
+  it('never undoes an apple pick, and steps past it; a catch starts a new log', () => {
     const start = world({
       top: 'C',
       features: [{ x: AT.x, y: AT.y + 1, feature: APPLE_TREE, apples: 3 }],
-      animals: [{ id: 1, x: AT.x, y: AT.y + 2 }],
+      animals: [{ id: 1, x: AT.x, y: AT.y + 2, restTaps: 99 }],
     });
     const { state, log } = play(start, [
+      { kind: 'tap', x: AT.x, y: AT.y + 2 }, // catch: nothing before it can be undone
       { kind: 'tap', x: AT.x, y: AT.y }, // dig
-      { kind: 'tap', x: AT.x, y: AT.y + 2 }, // catch
       { kind: 'tap', x: AT.x, y: AT.y + 1 }, // pick
     ]);
     expect(state.inventory.get('animal')).toBe(1);
+    expect(log.start.inventory.get('animal')).toBe(1); // the log starts after the catch
     expect(shiftUndoCount(log)).toBe(1);
     const result = undoLastAction(log);
     if (result === null || 'refused' in result) throw new Error('undo failed');

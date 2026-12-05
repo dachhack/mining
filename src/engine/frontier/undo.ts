@@ -3,13 +3,16 @@
 // Undo works within the current shift. A shift log keeps the state at the
 // start of the shift and every action since that did something. To undo,
 // the newest undoable action is left out and the shift is played again from
-// its start. The world moves on only at End shift, so the replay is exact:
+// its start. What follows the action left out is only apple picks, so the
+// replay is exact up to it (the animals and dragons, which move with every
+// tap, are where they were before it):
 // the player's own state comes back as it was before that action, and its
 // tap comes back too (an action left out costs nothing).
 //
 // Catching an animal and picking an apple are never undone (owner: "animal
-// and apple harvest cannot be undone"): they stay in the log and are played
-// again, so they stay done. Every other action that did something can be
+// and apple harvest cannot be undone"). An apple pick stays in the log and is
+// played again, so it stays done. A catch starts a new log: nothing before it
+// can be undone (see actLogged). Every other action that did something can be
 // undone: mining, cutting grass, felling a tree, and placing, upgrading or
 // demolishing a camp. End shift, rest and closing the mine start a new log.
 
@@ -61,6 +64,12 @@ export function actLogged(
   }
   // Closing the market starts the day: the market's trades cannot be undone after it.
   if (action.kind === 'endShift' || action.kind === 'close' || action.kind === 'closeMarket') {
+    return { outcome, log: startLog(outcome.state) };
+  }
+  // A catch starts a new log too (engine 0.37.0): the animals wander with
+  // every tap (animals.ts), so a shift played again with one tap fewer would
+  // find the animal on another square and the catch would miss.
+  if (outcome.tap?.harvest === 'caught') {
     return { outcome, log: startLog(outcome.state) };
   }
   const entry = { action, undoable: isUndoable(action, outcome) };

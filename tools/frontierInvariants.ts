@@ -114,6 +114,7 @@ import {
   topBlockAt,
 } from '../src/engine';
 import { areaCost, digAreaPlan, frontierAct, hashFrontier, tapsPerShift } from '../src/engine';
+import { animalsOnTaps } from '../src/engine/frontier/animals';
 import { dragonsOnTaps } from '../src/engine/frontier/dragons';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
 import { NO_FEATURE, cropOf, isTree } from '../src/engine/frontier/state';
@@ -148,8 +149,11 @@ export function checkStep(
     if (plan.cost !== Math.min(most, acted)) say(`a dig cost ${plan.cost}`);
     if (after.tapsLeft !== before.tapsLeft - plan.cost)
       say(`taps went from ${before.tapsLeft} to ${after.tapsLeft} for a dig costing ${plan.cost}`);
-    // ...and then the dragons' turn for the taps it spent (dragons.ts).
-    const dragons = dragonsOnTaps({ ...plan.state, tapsLeft: after.tapsLeft }, plan.cost);
+    // ...and then the animals' wandering and the dragons' turn for the taps it spent (dragons.ts).
+    const dragons = dragonsOnTaps(
+      animalsOnTaps({ ...plan.state, tapsLeft: after.tapsLeft }, plan.cost),
+      plan.cost,
+    );
     // (The accomplishments it may have earned are checked on their own, below.)
     if (hashFrontier({ ...dragons.state, feats: after.feats }) !== hashFrontier(after))
       say('the dig is not the taps it stands for');

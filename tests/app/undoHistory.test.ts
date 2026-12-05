@@ -41,10 +41,8 @@ function playerState(w: CampWorld): string {
 /** The living world, which undo leaves alone; squares in `skip` (plants undo puts back) are left out. */
 function living(w: CampWorld, skip: Set<number> = new Set()): string {
   return JSON.stringify({
-    animals: w.surface.animals,
     apples: w.surface.apples.filter((_, i) => !skip.has(i)),
     regrowIn: w.surface.regrowIn.filter((_, i) => !skip.has(i)),
-    rng: w.surface.rng,
     shift: w.turn.shift,
     caught: w.lab.counts.get('animal') ?? 0,
     picked: w.lab.counts.get('apple') ?? 0,
@@ -74,7 +72,10 @@ function player(start: CampWorld): {
     act: (step) => {
       const next = applyCampStep(world, step);
       if (next === world) return;
-      if (step.kind === 'endShift' || step.kind === 'close') {
+      const caught =
+        step.kind === 'tap' && campTap(world, step.x, step.y).harvest?.kind === 'caught';
+      if (step.kind === 'endShift' || step.kind === 'close' || caught) {
+        // A catch starts a new history too (engine 0.37.0: the animals wander with every tap).
         history = emptyHistory(next);
       } else {
         // Every action that did something is noted; catches and apple picks as not undoable.
@@ -139,6 +140,11 @@ describe('undo (owner: "Undo button"; question 141)', () => {
         taps.push(p.world().turn.tapsLeft);
       }
       p.act(step);
+      // A catch starts a new history (engine 0.37.0): nothing before it can be undone.
+      if (undoCount(p.history()) === 0) {
+        before.length = 0;
+        taps.length = 0;
+      }
     };
     for (const step of topUp?.steps ?? []) act(step);
     act({ kind: 'place', x: target.x, y: target.y });
@@ -178,52 +184,45 @@ describe('undo (owner: "Undo button"; question 141)', () => {
     expect(p.undo()).toBe('nothing');
   });
 
-  it('never undoes a caught animal or a picked apple, and steps past them', () => {
+  it('never undoes a caught animal or a picked apple; nothing before a catch can be undone', () => {
     const start = newCampWorld(110);
     const p = player(start);
     const dig = squareWhere(start, 'mined');
     const apple = squareWhere(start, 'apple');
-    const animal = squareWhere(start, 'caught');
     expect(dig).not.toBeNull();
     expect(apple).not.toBeNull();
-    expect(animal).not.toBeNull();
-    if (dig === null || apple === null || animal === null) return;
+    if (dig === null || apple === null) return;
 
-    // Dig A, catch the animal, pick an apple, then dig B.
+    // Dig A, catch an animal (where it has wandered to), pick an apple, then dig B.
     p.act({ kind: 'tap', ...dig });
-    const afterA = playerState(p.world());
+    const animal = squareWhere(p.world(), 'caught');
+    if (animal === null) throw new Error('no animal to catch');
+    const caughtId = p
+      .world()
+      .surface.animals.find((a) => a.x === animal.x && a.y === animal.y)?.id;
     p.act({ kind: 'tap', ...animal });
     p.act({ kind: 'tap', ...apple });
-    const caughtId = start.surface.animals.find((a) => a.x === animal.x && a.y === animal.y)?.id;
+    const afterPick = playerState(p.world());
     const applesLeft = p.world().surface.apples[apple.x + start.lab.state.size.x * apple.y];
     const digB = squareWhere(p.world(), 'mined');
     if (digB === null) throw new Error('nothing more to dig');
     p.act({ kind: 'tap', ...digB });
-    // Only the two digs are in the history.
+    // Only dig B is in the history: the catch started a new one (engine 0.37.0).
     expect(
       p
         .history()
         .log.actions.filter((a) => a.undoable)
         .map((a) => a.action),
-    ).toEqual([
-      { kind: 'tap', ...dig },
-      { kind: 'tap', ...digB },
-    ]);
+    ).toEqual([{ kind: 'tap', ...digB }]);
 
     // Undo: dig B comes back; the animal and the apple stay taken.
     expect(p.undo()).toBeNull();
-    expect(playerState(p.world())).toBe(afterA);
-    const stillTaken = (w: CampWorld): void => {
-      expect(w.lab.counts.get('animal')).toBe(1);
-      expect(w.lab.counts.get('apple')).toBe(1);
-      expect(w.surface.animals.some((a) => a.id === caughtId)).toBe(false);
-      expect(w.surface.apples[apple.x + start.lab.state.size.x * apple.y]).toBe(applesLeft);
-    };
-    stillTaken(p.world());
-    // Undo again: dig A comes back, past the catch and the pick.
-    expect(p.undo()).toBeNull();
-    expect(playerState(p.world())).toBe(playerState(start));
-    stillTaken(p.world());
+    expect(playerState(p.world())).toBe(afterPick);
+    expect(p.world().lab.counts.get('animal')).toBe(1);
+    expect(p.world().lab.counts.get('apple')).toBe(1);
+    expect(p.world().surface.animals.some((a) => a.id === caughtId)).toBe(false);
+    expect(p.world().surface.apples[apple.x + start.lab.state.size.x * apple.y]).toBe(applesLeft);
+    // Dig A was before the catch: it stays.
     expect(p.undo()).toBe('nothing');
   });
 

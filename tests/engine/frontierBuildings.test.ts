@@ -151,7 +151,7 @@ describe('the saw house', () => {
     const w = world({
       features: [grass],
       inventory: COST,
-      animals: [{ id: 1, x: SAW.x, y: SAW.y + 2 }],
+      animals: [{ id: 1, x: SAW.x, y: SAW.y + 2, restTaps: 99 }],
     });
     expect(buildRefusal(w, 'sawHouse', MID, MID)).toBe('camp');
     expect(buildRefusal(w, 'sawHouse', 0, 0)).toBe('notShown');

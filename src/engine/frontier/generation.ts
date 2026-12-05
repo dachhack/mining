@@ -410,13 +410,15 @@ function drawSurface(
   for (let tries = 0; animals.length < s.animals && tries < 1000; tries += 1) {
     const a = nextFloat(rng);
     const b = nextFloat(rng);
-    nextFloat(rng); // Lab 2 drew the animal's first step time here; drawn still, so the sequence matches
+    // The animal's first rest (Lab 2 drew its first step time here, so the sequence is as it was).
+    const [restLow, restHigh] = s.animalRestTaps;
+    const restTaps = restLow + Math.floor(nextFloat(rng) * (restHigh - restLow + 1));
     const inHome = animals.length === 0 ? homeOpen[Math.floor(a * homeOpen.length)] : undefined;
     const x = inHome?.x ?? Math.floor(a * width);
     const y = inHome?.y ?? Math.floor(b * height);
     const blocked = clear.some((sq) => sq.x === x && sq.y === y);
     if (!blocked && walkable(cube, features, animals, x, y)) {
-      animals.push({ id: nextId, x, y });
+      animals.push({ id: nextId, x, y, restTaps });
       nextId += 1;
     }
   }
