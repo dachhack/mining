@@ -653,6 +653,33 @@ export function labItemIcon(item: string, className: string): HTMLCanvasElement 
     ctx.fillStyle = '#5a3b22';
     ctx.fillRect(s * 0.3, s * 0.24, s * 0.06, s * 0.52);
     ctx.fillRect(s * 0.64, s * 0.24, s * 0.06, s * 0.52);
+  } else if (item === 'ration') {
+    // Rations: a round loaf with a wedge of cheese, on a dark cloth.
+    ctx.fillStyle = '#2f2a33';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#b9772f';
+    ctx.beginPath();
+    ctx.ellipse(s * 0.44, s * 0.56, s * 0.3, s * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e0a856';
+    ctx.beginPath();
+    ctx.ellipse(s * 0.42, s * 0.5, s * 0.24, s * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8a531c';
+    ctx.lineWidth = s * 0.04;
+    for (let k = 0; k < 3; k += 1) {
+      ctx.beginPath();
+      ctx.moveTo(s * (0.3 + k * 0.1), s * 0.42);
+      ctx.lineTo(s * (0.36 + k * 0.1), s * 0.56);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f0cf4a';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.6, s * 0.78);
+    ctx.lineTo(s * 0.9, s * 0.78);
+    ctx.lineTo(s * 0.9, s * 0.56);
+    ctx.closePath();
+    ctx.fill();
   } else if (item === 'sapling' || item === 'appleSapling') {
     // A sapling on bare earth (progression PR 3).
     ctx.fillStyle = '#5a3f26';

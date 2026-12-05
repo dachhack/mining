@@ -2918,6 +2918,7 @@ export function mountCampLab(
       'appleSapling',
       'mapleSapling',
       'hay',
+      'ration',
       'sap',
       'syrup',
       'cider',
@@ -4646,7 +4647,7 @@ export function mountCampLab(
         `⚔️ Guards ${camp.guards}/${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} wounded 🩹` : ''}`,
         'lab2-camp-guards',
       );
-      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts.`;
+      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts. Each guard eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`;
       if (camp.guards < FRONTIER_BARRACKS.capacity) {
         words.append(
           costRow(
@@ -5177,7 +5178,7 @@ export function mountCampLab(
     setWorld(next);
     const guards = next.camps.find((c) => c.id === id)?.guards ?? 0;
     setHint(
-      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap a square near the camp to deploy it.`,
+      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap near the camp to deploy it. It eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`,
       false,
     );
   }

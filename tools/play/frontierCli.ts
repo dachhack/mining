@@ -77,6 +77,8 @@ import {
   undoLastAction,
   upgradeCostFrom,
   upkeepDue,
+  guardsHired,
+  minersHeld,
 } from '../../src/engine';
 import type {
   FrontierAction,
@@ -836,7 +838,7 @@ export function frontierView(session: FrontierSession): string {
     `Held: ${held.length === 0 ? 'nothing' : held.map(([item, n]) => `${n} ${itemName(item)}`).join(', ')}`,
   );
   lines.push(
-    `Upkeep at the end of this shift: ${stacksText(upkeepDue(state.shift, state.camps.length)) || 'nothing'}`,
+    `Upkeep at the end of this shift: ${stacksText(upkeepDue(state.shift, state.camps.length, minersHeld(state.inventory), guardsHired(state))) || 'nothing'}`,
   );
   lines.push(`New camp costs ${stacksText(FRONTIER_NEW_CAMP_COST)}.`);
   lines.push(...goalLines(state));

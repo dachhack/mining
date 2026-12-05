@@ -36,6 +36,7 @@ import type { ItemStack } from '../../data';
 import {
   FRONTIER_BLAST,
   FRONTIER_FOODS,
+  FRONTIER_GUARD,
   FRONTIER_MINERS,
   FRONTIER_RUN,
   FRONTIER_SHIFT,
@@ -75,6 +76,7 @@ import {
   hireGuard,
   moveRefusal,
   moveTroop,
+  guardsHired,
   restGuards,
   strikeMarauder,
   strikeRefusal,
@@ -276,9 +278,10 @@ export interface FrontierOutcome {
 
 /**
  * The upkeep due at the end of shift `shift` with `camps` camps and `miners`
- * miners hired (crew.ts), item by item (one entry per item).
+ * miners hired (crew.ts) and `guards` guards hired (troops.ts), item by item
+ * (one entry per item).
  */
-export function upkeepDue(shift: number, camps: number, miners = 0): ItemStack[] {
+export function upkeepDue(shift: number, camps: number, miners = 0, guards = 0): ItemStack[] {
   const due: ItemStack[] = [];
   for (let i = 0; i < FRONTIER_SHIFT.woodEveryShift; i += 1) {
     due.push({ item: 'wood', count: 1 });
@@ -287,6 +290,10 @@ export function upkeepDue(shift: number, camps: number, miners = 0): ItemStack[]
     due.push({ item: 'food', count: 1 });
     // Each miner eats too (owner: "They just need food upkeep").
     for (let i = 0; i < miners * FRONTIER_MINERS.foodEach; i += 1) {
+      due.push({ item: 'food', count: 1 });
+    }
+    // And each guard, resting or not (owner, on build 320: "we should still have food upkeep").
+    for (let i = 0; i < guards * FRONTIER_GUARD.foodEach; i += 1) {
       due.push({ item: 'food', count: 1 });
     }
   }
@@ -335,7 +342,12 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   const fed = new Map(day.inventory);
   const paid: ItemStack[] = [];
   const unpaid: ItemStack[] = [];
-  for (const due of upkeepDue(day.shift, day.camps.length, minersHeld(day.inventory))) {
+  for (const due of upkeepDue(
+    day.shift,
+    day.camps.length,
+    minersHeld(day.inventory),
+    guardsHired(day),
+  )) {
     // What can pay it: wood pays wood; food is paid by the first of FRONTIER_FOODS held.
     const candidates = due.item === 'food' ? FRONTIER_FOODS : [due];
     const pay = candidates.find((c) => (fed.get(c.item) ?? 0) >= c.count);

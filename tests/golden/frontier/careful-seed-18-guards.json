@@ -1,10 +1,10 @@
 {
   "description": "The careful policy on seed 18 for 34 shifts: it builds a barracks, hires guards, and in a raid deploys one, steps it and strikes a marauder (encounters PR 2, engine 0.39.0)",
   "recordedWith": "careful",
-  "engineVersion": "0.39.0",
+  "engineVersion": "0.40.0",
   "seed": 18,
   "stepCount": 3529,
-  "expectedHash": "dedab9a3b0f2cde3",
+  "expectedHash": "e929744453bc294f",
   "steps": [
     "tap 18,19",
     "tap 17,9",

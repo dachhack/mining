@@ -119,7 +119,7 @@ export function frontierHelpText(): string {
     `  (${FRONTIER_RAID.strengthChances.map((p, k) => `${k + 1}: ${Math.round(p * 100)}%`).join(', ')}). They stand on the map's edge and the day waits: "round" ends a round (no tap),`,
     `  and each walks ${FRONTIER_ENCOUNTER.marauderSteps} squares to the camp. Its defenses turn away one for each level. Each one that gets in steals ` +
       `${Math.round(FRONTIER_RAID.stealShare * 100)}% of each stack (never coins or tools),`,
-    `  Guards: "barracks N" builds a barracks at camp N of level ${FRONTIER_BARRACKS.minLevel} or more (${cost(FRONTIER_BARRACKS.cost)}); "guard N" hires a guard there (${FRONTIER_GUARD.coins} coins and a sword; up to ${FRONTIER_BARRACKS.capacity}).`,
+    `  Guards: "barracks N" builds a barracks at camp N of level ${FRONTIER_BARRACKS.minLevel} or more (${cost(FRONTIER_BARRACKS.cost)}); "guard N" hires a guard there (${FRONTIER_GUARD.coins} coins and a sword; up to ${FRONTIER_BARRACKS.capacity}; each eats ${FRONTIER_GUARD.foodEach} food when the crew eats).`,
     `  While marauders are on the map: "deploy N X,Y" puts a ready guard of camp N on an open square within ${FRONTIER_ENCOUNTER.deployReach} of it; "move T X,Y" steps troop T to a neighbour (${FRONTIER_GUARD.steps} a round);`,
     `  "strike T M" strikes marauder M on one of the 8 squares round troop T (once a round; ${FRONTIER_ENCOUNTER.marauderHits} hits beat it, and its loot comes back). A marauder coming in with a guard beside it`,
     `  fights the guard and does not walk; after ${FRONTIER_GUARD.hits} hits the guard is wounded and rests ${FRONTIER_GUARD.woundedShifts} shifts. One leaving with loot does not stop: catch it.`,

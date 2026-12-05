@@ -1,7 +1,7 @@
 {
   "description": "The careful policy on seed 12 for 25 shifts: it builds defenses, and a camp turns marauders away (seed 1 for 30 shifts until engine 0.39.0, when the policy began to spend wood on a barracks)",
   "recordedWith": "careful",
-  "engineVersion": "0.39.0",
+  "engineVersion": "0.40.0",
   "seed": 12,
   "stepCount": 2605,
   "expectedHash": "f907df7a56d37280",

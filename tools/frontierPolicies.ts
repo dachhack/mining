@@ -61,6 +61,8 @@ import {
   smelterUpgradeRefusal,
   loadRefusal,
   upkeepDue,
+  guardsHired,
+  minersHeld,
   fillSquareRefusal,
   buildRefusal,
   hireRefusal,
@@ -297,7 +299,12 @@ function randomPolicy(rng: RngState): FrontierPolicy {
 function upkeepAhead(state: FrontierState, item: 'wood' | 'food', shifts: number): number {
   let need = 0;
   for (let s = state.shift; s < state.shift + shifts; s += 1) {
-    need += upkeepDue(s, state.camps.length).filter((d) => d.item === item).length;
+    need += upkeepDue(
+      s,
+      state.camps.length,
+      minersHeld(state.inventory),
+      guardsHired(state),
+    ).filter((d) => d.item === item).length;
   }
   return need;
 }

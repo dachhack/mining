@@ -41,6 +41,7 @@ export type ItemId =
   | 'appleSapling'
   // Made from grass; feeds penned animals and the crew (plan section 6.3).
   | 'hay'
+  | 'ration'
   // Drives a dragon off (docs/plans/hazards.md, section 4).
   | 'sword'
   // Fells a tree for more wood (owner, after the 0.17.0 build).
@@ -123,6 +124,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   steelDrill: { name: 'Steel drill' },
   sapling: { name: 'Saplings' },
   hay: { name: 'Hay' },
+  ration: { name: 'Rations' },
   sword: { name: 'Sword' },
   axe: { name: 'Axe' },
   mapleSapling: { name: 'Maple saplings' },

@@ -39,6 +39,8 @@ export function itemInfo(item: string): string | null {
       return 'Food (the last kept), needed for upgrades, and breeds in a pen.';
     case 'hay':
       return `Food for the crew; ${FRONTIER_PEN.hayPerBirth} feed each animal born in a pen.`;
+    case 'ration':
+      return 'Food for the crew and its guards, bought at the market. Eaten after what you grow, before an animal.';
     case 'clay':
       return 'Pays for camp upgrades, and the clay contracts ask for it.';
     case 'stone':

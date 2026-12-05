@@ -334,6 +334,9 @@ export const FRONTIER_FOODS: ItemStack[] = [
   { item: 'corn', count: 1 },
   { item: 'carrot', count: 1 },
   { item: 'potato', count: 1 },
+  // Rations, bought at the market (owner, on build 320: "apples, crops, bought
+  // rations, sheep"): after what the land gives, before an animal.
+  { item: 'ration', count: 1 },
   { item: 'animal', count: 1 },
 ];
 
@@ -1010,6 +1013,8 @@ export const FRONTIER_MARKET = {
     // Like 200."; they were 80).
     { item: 'miner', count: 1, coins: 200 },
     { item: 'hay', count: 1, coins: 1 },
+    // Rations: food and nothing else (owner, on build 320). [Default] price.
+    { item: 'ration', count: 1, coins: 1 },
     // The pump drains a flood (hazards plan, section 2): from the start.
     { item: 'pump', count: 1, coins: 30 },
     { item: 'drill', count: 1, coins: 80, fromLevel: 3 },
@@ -1913,7 +1918,9 @@ export const FRONTIER_BARRACKS = {
  * coming for the camp that starts its turn beside a guard strikes the guard
  * and does not walk. After `hits` strikes the guard is wounded: it is out of
  * the fight, and rests `woundedShifts` shifts before it can be deployed
- * again (question 210). All [Default].
+ * again (question 210). Each guard hired, resting ones too, eats `foodEach`
+ * food whenever the crew eats (owner, on build 320: "I think we should still
+ * have food upkeep"). All [Default].
  */
 export const FRONTIER_GUARD = {
   coins: 30,
@@ -1921,6 +1928,7 @@ export const FRONTIER_GUARD = {
   steps: 2,
   hits: 2,
   woundedShifts: 3,
+  foodEach: 1,
 };
 
 export const FRONTIER_RAID = {

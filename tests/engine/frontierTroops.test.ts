@@ -8,7 +8,7 @@ import {
   FRONTIER_GUARD,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
-import { frontierAct, startRaid } from '../../src/engine';
+import { frontierAct, startRaid, upkeepDue } from '../../src/engine';
 import type { FrontierMarauder, FrontierState, Raid } from '../../src/engine';
 import { stripCamp } from '../../src/engine/frontier/fire';
 import { MID, world } from './frontierHelpers';
@@ -248,5 +248,32 @@ describe('orders in an encounter', () => {
     expect(w.camps[0]?.guards).toBe(1);
     const again = startRaid(w, 1, 1, { s: 3 });
     expect(frontierAct(again, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID }).done).toBe(true);
+  });
+
+  // Owner, on build 320: "I think we should still have food upkeep, apples,
+  // crops, bought rations, sheep."
+  it('each guard eats when the crew eats, and rations are food', () => {
+    const food = (d: { item: string }[]): number => d.filter((x) => x.item === 'food').length;
+    expect(food(upkeepDue(2, 1, 0, 0))).toBe(1);
+    expect(food(upkeepDue(2, 1, 1, 2))).toBe(1 + 1 + 2 * FRONTIER_GUARD.foodEach);
+    expect(food(upkeepDue(1, 1, 0, 2))).toBe(0); // only on the shifts food is due
+    // A camp with 2 guards, one of them wounded and resting: both eat. Rations pay.
+    const w = campWith(world({ inventory: { wood: 9, ration: 9 } }), {
+      level: 2,
+      barracks: true,
+      guards: 2,
+      guardsHealing: [2],
+    });
+    const fed = frontierAct({ ...w, shift: 2 }, { kind: 'endShift' }).state;
+    expect(fed.inventory.get('ration')).toBe(9 - 3);
+    // Unfed, each costs taps of the next shift, as the crew does.
+    const hungry = frontierAct(
+      {
+        ...campWith(world({ inventory: { wood: 9 } }), { level: 2, barracks: true, guards: 2 }),
+        shift: 2,
+      },
+      { kind: 'endShift' },
+    ).state;
+    expect(hungry.tapsLeft).toBe(FRONTIER_SHIFT.taps - 3 * FRONTIER_SHIFT.tapsLostPerUnpaid);
   });
 });
