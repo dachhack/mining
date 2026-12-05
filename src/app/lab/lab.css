@@ -2123,3 +2123,12 @@ body[data-screen='lab2'] {
 .lab2-camp-acts .lab2-button {
   flex: 0 0 auto;
 }
+
+/* A picture in a line of the night's news, in place of an emoji (night.ts). */
+.lab2-night-icon {
+  width: 1.5em;
+  height: 1.5em;
+  margin: -0.35em 0.1em -0.35em;
+  vertical-align: middle;
+  object-fit: contain;
+}

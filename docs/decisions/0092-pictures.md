@@ -36,6 +36,16 @@ prompts written for each scene, building and animal, and sent in.
   the snow; and on a night a dragon flies in, the night's picture is the
   dragon's.
 
+- **Fourth batch** (owner's art review on build 299; these were made here
+  with the owner's Gemini key from the prompts written for the review, the
+  icons as one 4 x 4 sheet on a flat magenta background, cut out and sliced):
+  a small lantern in place of the lantern's tag at a camp; eleven small
+  mushrooms, one kept by each square; story page 3; a night's picture for a
+  raid and for rain (the dragon's first, then the raid's, then the rain's);
+  and two "moments", shown like a page of the story, when the hold's first
+  hoard is opened and when the first keystone is dug up. `title.webp` is kept
+  in `public/art/scenes` but not shown yet: the game has no title screen.
+
 Screen only: no rule, no state and no golden run changed.
 
 Checked by `tests/app/art.test.ts` (every picture named is a file that is

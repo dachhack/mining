@@ -2,7 +2,7 @@
 // code names is a file that is there, and the story has one slot a page.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
+import { MOMENTS, STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
 
 describe('the pictures', () => {
   it('the story has a slot for a picture on each page, and each picture named is in public/art', () => {
@@ -20,6 +20,8 @@ describe('the pictures', () => {
       'scenes/market.webp',
       'scenes/end-hold.webp',
       'scenes/end-winter.webp',
+      'scenes/raid.webp',
+      'scenes/rain.webp',
     ]) {
       expect(existsSync(`public/art/${path}`), path).toBe(true);
     }
@@ -34,6 +36,12 @@ describe('the pictures', () => {
     expect(files.length).toBeGreaterThanOrEqual(19);
     for (const file of files) {
       expect(existsSync(`public/art/icons/${file}.webp`), file).toBe(true);
+    }
+  });
+
+  it('each moment (the hold found, the first keystone) has its picture', () => {
+    for (const moment of Object.values(MOMENTS)) {
+      expect(existsSync(`public/art/${moment.picture}`), moment.picture).toBe(true);
     }
   });
 });

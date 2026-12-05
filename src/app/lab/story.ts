@@ -42,7 +42,7 @@ export const STORY_PAGES: string[][] = [
 export const STORY_ART: (string | null)[] = [
   'scenes/story-1.webp',
   'scenes/story-2.webp',
-  null,
+  'scenes/story-3.webp',
   'scenes/story-4.webp',
 ];
 
@@ -123,4 +123,55 @@ export function showStory(
   });
   show();
   return { skip: finish };
+}
+
+/**
+ * A moment of the run with its own picture (owner, on build 299: scenes for
+ * breaking into the old hold and for the first keystone), by name.
+ */
+export const MOMENTS = {
+  holdFound: {
+    title: 'The Old Hold',
+    picture: 'scenes/hold-found.webp',
+    lines: ['The wall gives way, and the lantern finds gold.', 'The hold’s hoard is yours again.'],
+  },
+  keystoneFound: {
+    title: 'A Keystone',
+    picture: 'scenes/keystone-found.webp',
+    lines: ['Under the soil, a carved stone: a keystone of the old hall.'],
+  },
+} as const;
+
+export type MomentName = keyof typeof MOMENTS;
+
+/**
+ * Show moment `name` over `host`, the way a page of the story is shown: its
+ * picture, its words, and "Tap to continue". `page` takes no input until the
+ * tap; nothing in the game changes.
+ */
+export function showMoment(host: HTMLElement, name: MomentName, page: HTMLElement): void {
+  const moment = MOMENTS[name];
+  const overlay = element('div', 'lab2-story');
+  overlay.dataset['testid'] = 'lab2-moment';
+  overlay.dataset['moment'] = name;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', moment.title);
+  const art = element('img', 'lab2-story-art');
+  art.alt = '';
+  art.addEventListener('error', () => {
+    art.hidden = true;
+  });
+  art.src = artUrl(moment.picture);
+  const text = element('div', 'lab2-story-text');
+  text.append(...moment.lines.map((line) => element('p', 'lab2-story-line', line)));
+  const foot = element('div', 'lab2-story-foot');
+  foot.append(element('span', 'lab2-story-continue', 'Tap to continue'));
+  overlay.append(element('p', 'lab2-story-title', moment.title), art, text, foot);
+  host.append(overlay);
+  page.inert = true;
+  overlay.addEventListener('click', (event) => {
+    event.preventDefault();
+    overlay.remove();
+    page.inert = false;
+  });
 }
