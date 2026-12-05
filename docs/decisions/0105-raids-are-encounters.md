@@ -51,6 +51,16 @@ encounter itself, with marauders and no troops yet.
   sheets (`marauder-1` to `-4`; each marauder keeps a look, by its number,
   and each fits its square) and `dragons.webp`, four dragons from above with
   a 4-frame wing beat that plays while one flies.
+  Then: "The defenders need sprites too. We need battle sprites for each
+  sprite sets. Including defeat sprites." Each marauder sheet now has 8 rows
+  (the 4 walks, then attacking, on guard, hit, defeated); `guard.webp`,
+  `archer.webp` and `knight.webp` have 8 rows each (on guard, 3 walks, two
+  attacks, hit, defeated), ready for the troops of PRs 2 and 3; and the
+  dragons' sheet has 12 rows (wing beat, breath, defeat for each of the 4).
+  `SPRITE_ROWS` in `art.ts` names the rows. Used so far: a marauder standing
+  between rounds is on guard; one the camp's defenses turn away plays its
+  defeat where it stood; a dragon driven off with the sword plays its
+  defeat. The attack, hit and breath rows wait for the fights of PR 2 to 4.
   `art.ts` (`SPRITES`, `drawSprite`) draws a frame, mirrored to walk left; the
   frames turn while a marauder walks its round (`CAMP_LOOK.marauderStepMs`,
   `marauderFrameMs`), and one that has looted uses the loot row.

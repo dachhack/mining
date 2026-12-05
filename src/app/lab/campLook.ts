@@ -40,6 +40,10 @@ export const CAMP_LOOK = {
   marauderStepMs: 900,
   /** How long each frame of a marauder's walk shows. */
   marauderFrameMs: 110,
+  /** A defeat (a marauder turned away, a dragon driven off): how long it shows, each frame, and its fade at the end. */
+  defeatMs: 1800,
+  defeatFrameMs: 220,
+  defeatFadeMs: 500,
   /** How long the pulse on the square a new camp would go on takes, once round, in milliseconds. */
   targetPulseMs: 1200,
 };

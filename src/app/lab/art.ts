@@ -96,16 +96,33 @@ const loaded = new Map<IconName, HTMLImageElement>();
  */
 const SPRITES = {
   // Four marauders (owner: "a few versions of the marauders sprites so there
-  // are different looking marauders"). Rows: 0 walking (side), 1 walking away
-  // (back), 2 walking with loot (side), 3 walking towards you (front; the
-  // side walk again where a look has no front view).
-  marauder1: { file: 'marauder-1', frames: 4, rows: 4 },
-  marauder2: { file: 'marauder-2', frames: 4, rows: 4 },
-  marauder3: { file: 'marauder-3', frames: 4, rows: 4 },
-  marauder4: { file: 'marauder-4', frames: 4, rows: 4 },
-  // Four dragons ("Same for dragons"), a row each, seen from above with the
-  // head down the picture: 4 frames of a wing flap.
-  dragons: { file: 'dragons', frames: 4, rows: 4 },
+  // are different looking marauders"). Each sheet's rows (SPRITE_ROWS.marauder):
+  // walking (side), walking away (back), walking with loot (side), walking
+  // towards you (front; the side walk again where a look has no front view),
+  // then the battle rows (owner: "We need battle sprites for each sprite
+  // sets. Including defeat sprites"): attacking, on guard, hit, defeated.
+  marauder1: { file: 'marauder-1', frames: 4, rows: 8 },
+  marauder2: { file: 'marauder-2', frames: 4, rows: 8 },
+  marauder3: { file: 'marauder-3', frames: 4, rows: 8 },
+  marauder4: { file: 'marauder-4', frames: 4, rows: 8 },
+  // The defenders (owner: "The defenders need sprites too"), for the troops
+  // of the encounters plan. Rows (SPRITE_ROWS.defender): on guard, walking
+  // (side), walking away, walking towards you, attacking, a second attack
+  // (shield bash, kneeling shot, thrust), hit, defeated.
+  guard: { file: 'guard', frames: 4, rows: 8 },
+  archer: { file: 'archer', frames: 4, rows: 8 },
+  knight: { file: 'knight', frames: 4, rows: 8 },
+  // Four dragons ("Same for dragons"), seen from above with the head down the
+  // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: its breath; 8 to
+  // 11: its defeat (SPRITE_ROWS.dragon gives the first row of each set).
+  dragons: { file: 'dragons', frames: 4, rows: 12 },
+} as const;
+
+/** Which row of a sheet is which animation. */
+export const SPRITE_ROWS = {
+  marauder: { side: 0, back: 1, loot: 2, front: 3, attack: 4, guard: 5, hit: 6, defeat: 7 },
+  defender: { guard: 0, side: 1, back: 2, front: 3, attack: 4, attack2: 5, hit: 6, defeat: 7 },
+  dragon: { fly: 0, breath: 4, defeat: 8 },
 } as const;
 
 /** The marauders' looks: each marauder keeps one, by its number. */

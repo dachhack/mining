@@ -232,12 +232,14 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
+import type { SpriteName } from './art';
 import {
   SHEEP_LOOKS,
   artUrl,
   drawIcon,
   DRAGON_LOOKS,
   MARAUDER_LOOKS,
+  SPRITE_ROWS,
   drawSprite,
   iconsSettled,
   loadIcons,
@@ -790,6 +792,20 @@ export function mountCampLab(
   /** The market rows whose info chip is open, by "side:item" (kept while the card is drawn again). */
   const openInfo = new Set<string>();
   const lastFlight = new Map<number, { x: number; y: number; at: number; ms: number }>();
+  /**
+   * Those just beaten (a marauder turned away, a dragon driven off): each
+   * plays its defeat frames where it was, then fades (owner: "Including
+   * defeat sprites"). `at` is screen time, in milliseconds.
+   */
+  let fallen: {
+    sheet: SpriteName;
+    row: number;
+    x: number;
+    y: number;
+    size: number;
+    mirror: boolean;
+    at: number;
+  }[] = [];
   /** Where each marauder stood before the last round, and when it ended: it walks from there (encounters). */
   const lastMarch = new Map<number, { x: number; y: number; at: number }>();
 
@@ -1357,7 +1373,8 @@ export function mountCampLab(
     const moving =
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
-      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs);
+      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
+      fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     const preview = (mode.kind === 'placing' && mode.target !== null) || held !== null;
     const stillKey: unknown[] = [
       world,
@@ -1561,8 +1578,16 @@ export function mountCampLab(
         const flying = flight !== undefined && now - flight.at < flight.ms;
         const beat = flying ? Math.floor(now / CAMP_LOOK.dragonFrameMs) : 0;
         const hasPicture =
-          drawSprite(ctx, 'dragons', dragon.id % DRAGON_LOOKS, beat, 0, 0, c * 2.2, false) ||
-          drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
+          drawSprite(
+            ctx,
+            'dragons',
+            SPRITE_ROWS.dragon.fly + (dragon.id % DRAGON_LOOKS),
+            beat,
+            0,
+            0,
+            c * 2.2,
+            false,
+          ) || drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
         ctx.restore();
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
@@ -1614,15 +1639,35 @@ export function mountCampLab(
       const dx = walking && march !== undefined ? marauder.x - march.x : aimX;
       const dy = walking && march !== undefined ? marauder.y - march.y : 0;
       const upDown = Math.abs(dy) > Math.abs(dx);
-      const row = marauder.leaving ? 2 : upDown ? (dy < 0 ? 1 : 3) : 0;
+      const rows = SPRITE_ROWS.marauder;
+      const row = marauder.leaving
+        ? rows.loot
+        : !walking
+          ? rows.guard
+          : upDown
+            ? dy < 0
+              ? rows.back
+              : rows.front
+            : rows.side;
       const look = MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1';
-      const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 1;
+      const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 0;
       if (!drawSprite(ctx, look, row, frame, mx, my, c, dx < 0)) {
         if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
       }
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    // The beaten: 4 defeat frames, the last one held and fading out.
+    fallen = fallen.filter((f) => now - f.at < CAMP_LOOK.defeatMs);
+    for (const f of fallen) {
+      const age = now - f.at;
+      const { px, py } = toPx(f.x, f.y);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (CAMP_LOOK.defeatMs - age) / CAMP_LOOK.defeatFadeMs);
+      const frame = Math.min(3, Math.floor(age / CAMP_LOOK.defeatFrameMs));
+      drawSprite(ctx, f.sheet, f.row, frame, px + c / 2, py + c / 2, c * f.size, f.mirror);
+      ctx.restore();
     }
     // For the tests: where the marauders are.
     const marauderData = marauders.map((m) => `${m.x},${m.y}`).join(' ');
@@ -2542,7 +2587,8 @@ export function mountCampLab(
     const sliding =
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
-      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs);
+      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
+      fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     return effects.length > 0 || sliding || (mode.kind === 'placing' && mode.target !== null);
   });
 
@@ -5165,6 +5211,7 @@ export function mountCampLab(
    */
   function nextRound(): void {
     const before = world.hazards.encounter?.marauders ?? [];
+    const roundBefore = world.hazards.encounter?.round ?? 0;
     const result = endRound(world);
     if (result.world === world) return;
     history = emptyHistory(result.world);
@@ -5175,6 +5222,24 @@ export function mountCampLab(
     for (const marauder of world.hazards.encounter?.marauders ?? []) {
       const was = before.find((m) => m.id === marauder.id);
       if (was !== undefined) lastMarch.set(marauder.id, { x: was.x, y: was.y, at });
+    }
+    // Those the camp's defenses turned away this round fall where they
+    // stood: a marauder still coming that is gone, unless the raid ran out
+    // of rounds (then those left simply go).
+    const stillHere = new Set((world.hazards.encounter?.marauders ?? []).map((m) => m.id));
+    const gone = before.filter((m) => !m.leaving && !stillHere.has(m.id));
+    if (roundBefore < FRONTIER_ENCOUNTER.rounds) {
+      for (const m of gone) {
+        fallen.push({
+          sheet: MARAUDER_LOOKS[m.id % MARAUDER_LOOKS.length] ?? 'marauder1',
+          row: SPRITE_ROWS.marauder.defeat,
+          x: m.x,
+          y: m.y,
+          size: 1,
+          mirror: false,
+          at,
+        });
+      }
     }
     cues.start();
     if (asGame) saveRun(result.world);
@@ -5408,6 +5473,20 @@ export function mountCampLab(
     }
     if (result.kind === 'dragon') {
       remember({ kind: 'tap', x, y });
+      // The dragon driven off falls where it was (its defeat frames), then is gone.
+      const driven = world.hazards.dragons.find((d) => d.x === x && d.y === y);
+      if (driven !== undefined) {
+        fallen.push({
+          sheet: 'dragons',
+          row: SPRITE_ROWS.dragon.defeat + (driven.id % DRAGON_LOOKS),
+          x,
+          y,
+          size: 2.2,
+          mirror: false,
+          at: performance.now(),
+        });
+        cues.start();
+      }
       setWorld(result.world);
       setHint('You drove the dragon off with your sword ⚔.', false);
       return;
