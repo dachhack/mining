@@ -57,6 +57,11 @@ encounter itself, with marauders and no troops yet.
   `archer.webp` and `knight.webp` have 8 rows each (on guard, 3 walks, two
   attacks, hit, defeated), ready for the troops of PRs 2 and 3; and the
   dragons' sheet has 12 rows (wing beat, breath, defeat for each of the 4).
+  Asked what was still missing ("knights, dogs, guards, archers? Others?"),
+  the owner said to do the batch: a guard dog sheet (`dog.webp`), a wounded
+  row (resting with a bandage) on each defender's sheet, and icons for a
+  barracks, a barricade, a trench, an arrow, a bandage and a troop badge.
+  The dog is drawn as the player's (question 212).
   `SPRITE_ROWS` in `art.ts` names the rows. Used so far: a marauder standing
   between rounds is on guard; one the camp's defenses turn away plays its
   defeat where it stood; a dragon driven off with the sword plays its

@@ -23,6 +23,13 @@ const ICONS = {
   pen: 'pen',
   dragon: 'dragon',
   marauder: 'marauder',
+  // For the troops and built defenses of the encounters plan (not on the map yet).
+  barracks: 'barracks',
+  barricade: 'barricade',
+  trench: 'trench',
+  arrow: 'arrow',
+  bandage: 'bandage',
+  troopBadge: 'troop-badge',
   sheep1: 'sheep-1',
   sheep2: 'sheep-2',
   sheep3: 'sheep-3',
@@ -106,12 +113,15 @@ const SPRITES = {
   marauder3: { file: 'marauder-3', frames: 4, rows: 8 },
   marauder4: { file: 'marauder-4', frames: 4, rows: 8 },
   // The defenders (owner: "The defenders need sprites too"), for the troops
-  // of the encounters plan. Rows (SPRITE_ROWS.defender): on guard, walking
-  // (side), walking away, walking towards you, attacking, a second attack
-  // (shield bash, kneeling shot, thrust), hit, defeated.
-  guard: { file: 'guard', frames: 4, rows: 8 },
-  archer: { file: 'archer', frames: 4, rows: 8 },
-  knight: { file: 'knight', frames: 4, rows: 8 },
+  // of the encounters plan: a guard, an archer, a knight and a guard dog
+  // (owner: "knights, dogs, guards, archers"). Rows (SPRITE_ROWS.defender):
+  // on guard, walking (side), walking away, walking towards you, attacking,
+  // a second attack (shield bash, kneeling shot, thrust; the dog's bark),
+  // hit, defeated, and wounded (resting with a bandage).
+  guard: { file: 'guard', frames: 4, rows: 9 },
+  archer: { file: 'archer', frames: 4, rows: 9 },
+  knight: { file: 'knight', frames: 4, rows: 9 },
+  dog: { file: 'dog', frames: 4, rows: 9 },
   // Four dragons ("Same for dragons"), seen from above with the head down the
   // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: its breath; 8 to
   // 11: its defeat (SPRITE_ROWS.dragon gives the first row of each set).
@@ -121,7 +131,17 @@ const SPRITES = {
 /** Which row of a sheet is which animation. */
 export const SPRITE_ROWS = {
   marauder: { side: 0, back: 1, loot: 2, front: 3, attack: 4, guard: 5, hit: 6, defeat: 7 },
-  defender: { guard: 0, side: 1, back: 2, front: 3, attack: 4, attack2: 5, hit: 6, defeat: 7 },
+  defender: {
+    guard: 0,
+    side: 1,
+    back: 2,
+    front: 3,
+    attack: 4,
+    attack2: 5,
+    hit: 6,
+    defeat: 7,
+    wounded: 8,
+  },
   dragon: { fly: 0, breath: 4, defeat: 8 },
 } as const;
 
