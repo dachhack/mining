@@ -380,12 +380,12 @@ const FRONTIER_RUNS: {
       'The random policy on seed 23 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9, 7 and 23 as the rules changed;)',
   },
   {
-    name: 'random-seed-34-cider',
-    seed: 34,
+    name: 'random-seed-15-cider',
+    seed: 15,
     policy: 'random',
     maxShifts: 25,
     description:
-      'The random policy on seed 34 for 25 shifts: it saws lumber, and builds a cider house and presses cider (forests and paths, engine 0.34.0: seed 23 no longer does)',
+      'The random policy on seed 15 for 25 shifts: it saws lumber, and builds a cider house and presses cider (seed 34 until engine 0.37.0, when the animals began to wander)',
   },
   {
     name: 'careful-seed-1-defended',

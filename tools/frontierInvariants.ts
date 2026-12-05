@@ -707,7 +707,9 @@ export function checkStep(
     const id = Number(step.split(' ')[1]);
     const pennedOf = (s: FrontierState): number => s.camps.find((c) => c.id === id)?.penned ?? 0;
     const sign = verb === 'penIn' ? 1 : -1;
-    if (pennedOf(after) - pennedOf(before) !== sign)
+    // A dragon whose rest ran out on this tap may have torn the pen down (dragons.ts): its animals go with it.
+    const tornDown = (outcome.attacks ?? []).some((a) => a.kind === 'camp' && a.campId === id);
+    if (!tornDown && pennedOf(after) - pennedOf(before) !== sign)
       say(`the pen changed by ${pennedOf(after) - pennedOf(before)}`);
     const held = (s: FrontierState): number => s.inventory.get('animal') ?? 0;
     if (held(after) - held(before) !== -sign)
