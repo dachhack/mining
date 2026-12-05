@@ -80,3 +80,10 @@ encounter itself, with marauders and no troops yet.
   211 (keep defense levels turning marauders away once there are troops?).
   With nothing to do in a round yet, a raid from the far edge is up to 12
   presses of Next round: PR 2 gives the rounds something to decide.
+
+## The cast is mixed
+
+The owner: "Let's make sure everyone isn't Caucasian". The sheets were redrawn with the same poses and outfits and
+different people: the guard is a Black man, the archer an East Asian woman, the knight (seen only with his helmet off,
+in the wounded row) a South Asian man, and the bearded marauder is brown-skinned, as the woman marauder already was.
+The hooded and the old marauder are unchanged. New people added later should keep the cast mixed.
