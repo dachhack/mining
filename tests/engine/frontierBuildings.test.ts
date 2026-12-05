@@ -192,6 +192,8 @@ describe('maple trees', () => {
           kind: 'endShift',
         },
       );
+      // Marauders may come in the night (encounters): their rounds are played first.
+      while (w.hazards.encounter !== null) w = act(w, { kind: 'endRound' });
       w = w.marketOpen ? act(w, { kind: 'closeMarket' }) : w;
     }
     expect(w.features[at.x + SIDE * at.y]).toBe(MAPLE_TREE);

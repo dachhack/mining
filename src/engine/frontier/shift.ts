@@ -65,7 +65,8 @@ import { animalsOnTaps, drawAnimalRest } from './animals';
 import { nightOfDragons, dragonsOnTaps } from './dragons';
 import type { DragonAttack } from './dragons';
 import { earnFeats } from './feats';
-import { buildDefense, defenseRefusal, nightOfRaids } from './raids';
+import { endRound, startRaid } from './encounters';
+import { buildDefense, defenseRefusal, rollRaid } from './raids';
 import type { Raid } from './raids';
 import { breedPens, penAct, penRefusal } from './pens';
 import { isMarketDay, trade, tradeRefusal } from './market';
@@ -110,6 +111,8 @@ export type FrontierAction =
   | { kind: 'upgrade'; id: number }
   | { kind: 'demolish'; id: number }
   | { kind: 'endShift' }
+  // End a round of the encounter (encounters.ts): its pieces move. No tap.
+  | { kind: 'endRound' }
   // Build a smelter at camp `id`; make recipe `recipe` (smelting.ts).
   | { kind: 'buildSmelter'; id: number }
   // Load camp `id`'s smelter with raw ore `ore` and coal; upgrade it with a kit (smelting.ts).
@@ -214,8 +217,13 @@ export interface ShiftReport {
   dragonFires: number;
   /** True if a new dragon flew in. */
   dragonCame: boolean;
-  /** What marauders did, or `null` if none came (raids.ts). */
-  raid: Raid | null;
+  /**
+   * The marauders that came in the night, or `null` if none did (raids.ts).
+   * The raid itself is an encounter on the map, played in rounds before the
+   * day starts (encounters.ts): what it came to is on the outcome of the
+   * `endRound` that ends it.
+   */
+  raidComing: { campId: number; strength: number } | null;
 }
 
 /**
@@ -239,6 +247,8 @@ export interface FrontierOutcome {
   attacks?: DragonAttack[];
   /** The accomplishments this action earned (feats.ts), by id; missing when none. */
   feats?: string[];
+  /** For the `endRound` that ends a raid: what the raid came to (encounters.ts). */
+  raid?: Raid;
   /** True for a long-press dig that picked an apple: Undo never takes a picked apple back (dig.ts; question 141). */
   pickedApple?: boolean;
 }
@@ -381,9 +391,14 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
     rng,
   );
   // Marauders may raid a camp (raids.ts).
-  const raided = nightOfRaids(dragoned.state, rng);
-  const dragon = { ...dragoned, state: raided.state };
-  const pumping = { ...pumped, hazards: dragon.state.hazards, inventory: raided.state.inventory };
+  // Not on the night the run ends: there is no morning to play it in.
+  const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(dragoned.state, rng);
+  const raided =
+    coming === null
+      ? dragoned.state
+      : startRaid(dragoned.state, coming.campId, coming.strength, rng);
+  const dragon = { ...dragoned, state: raided };
+  const pumping = { ...pumped, hazards: dragon.state.hazards };
   // Rain, last, so the morning shows where it fell (rain.ts). It does not
   // fill a flooded or burning square.
   const rain = rainfall(
@@ -464,7 +479,8 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       dragonApples: dragon.applesEaten,
       dragonFires: dragon.fires.length,
       dragonCame: dragon.came,
-      raid: raided.raid,
+      // `null` too when they found no way to the camp (encounters.ts).
+      raidComing: raided.hazards.encounter === null ? null : coming,
     },
   };
 }
@@ -649,7 +665,7 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
   }
   const feats = earnFeats(outcome.state, {
     dragonDriven: outcome.tap?.kind === 'dragon',
-    raidTurnedAway: outcome.report?.raid?.turnedAway === true,
+    raidTurnedAway: outcome.raid?.turnedAway === true,
     dug,
     // A hoard was the top block of a square the action dug, and is gone.
     hoardOpened: dug.some((sq) => {
@@ -671,6 +687,18 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
 function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome {
   if (state.status !== 'active') {
     return refused(state, 'over');
+  }
+  // An encounter (encounters.ts): while there is one the shift is paused, and
+  // the only thing to do is end the round. It comes before the market: the
+  // marauders of the night are dealt with before the market day starts.
+  if (state.hazards.encounter !== null) {
+    if (action.kind !== 'endRound') return refused(state, 'encounter');
+    const round = endRound(state);
+    const out = free(round.state);
+    return round.raid === null ? out : { ...out, raid: round.raid };
+  }
+  if (action.kind === 'endRound') {
+    return refused(state, 'noEncounter');
   }
   // The market (market.ts): while it is open, only market actions; they cost no taps.
   if (state.marketOpen) {

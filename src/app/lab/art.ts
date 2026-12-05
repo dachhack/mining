@@ -22,6 +22,7 @@ const ICONS = {
   watchTower: 'watch-tower',
   pen: 'pen',
   dragon: 'dragon',
+  marauder: 'marauder',
   sheep1: 'sheep-1',
   sheep2: 'sheep-2',
   sheep3: 'sheep-3',

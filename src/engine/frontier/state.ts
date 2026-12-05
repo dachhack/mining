@@ -9,6 +9,7 @@
 // apples, animals), clay, the free first camp and what it lights. The
 // actions (A2, A3) and shifts (A4) add to it.
 
+import type { ItemStack } from '../../data';
 import type { GameState } from '../state';
 import type { RngState } from '../rng';
 
@@ -17,7 +18,7 @@ import type { RngState } from '../rng';
  * not loaded into a new shape. Separate from the old game's STATE_VERSION
  * while the two rule sets live side by side.
  */
-export const FRONTIER_STATE_VERSION = 33; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`.
+export const FRONTIER_STATE_VERSION = 34; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`. 34: `hazards.encounter`.
 
 /** What grows on a square: nothing, grass, a tree, an apple tree or a maple tree. */
 export const NO_FEATURE = 0;
@@ -265,6 +266,39 @@ export type FrontierStatus = 'active' | 'closed' | 'finished';
  * The hazards' marks on the world (docs/plans/hazards.md). Rain (section 1)
  * changes only the cube, so it has none here.
  */
+/** A marauder on the map in a raid (encounters.ts). */
+export interface FrontierMarauder {
+  id: number;
+  x: number;
+  y: number;
+  /** False while it makes for the camp; true once it has looted and makes for the map's edge. */
+  leaving: boolean;
+  /** What it carries off: lost for good when it steps off the map. */
+  loot: ItemStack[];
+}
+
+/**
+ * An encounter being played (docs/plans/encounters.md): marauders on the map,
+ * making for camp `campId`. While one runs the shift is paused.
+ */
+export interface FrontierEncounter {
+  kind: 'raid';
+  /** The round being played, from 1. */
+  round: number;
+  campId: number;
+  /** How many marauders came. */
+  strength: number;
+  /** How many the camp's defenses have turned away so far. */
+  turnedAway: number;
+  /** How many got into the camp and looted it. */
+  looters: number;
+  marauders: FrontierMarauder[];
+  /** What has been carried off the map so far. */
+  stolen: ItemStack[];
+  upgradesLost: number;
+  animalsTaken: number;
+}
+
 export interface FrontierHazards {
   /** True where a square is flooded (water.ts; section 2), row by row. */
   flooded: boolean[];
@@ -276,6 +310,8 @@ export interface FrontierHazards {
   dragons: FrontierDragon[];
   /** The id the next dragon will get. */
   nextDragonId: number;
+  /** The encounter being played, or `null` (encounters.ts). */
+  encounter: FrontierEncounter | null;
 }
 
 /** A dragon, on square (x, y), flying along (dx, dy). */
@@ -305,5 +341,6 @@ export function noHazards(squares: number): FrontierHazards {
     fires: new Array<boolean>(squares).fill(false),
     dragons: [],
     nextDragonId: 1,
+    encounter: null,
   };
 }

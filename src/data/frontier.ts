@@ -1871,6 +1871,19 @@ export const FRONTIER_DEFENSE: FrontierDefenseLevel[] = [
  * `upgradesPerShortfall` of the camp's upgrades for each point, in the order
  * fire takes them (lantern, pen and its animals, smelter, then levels).
  */
+/**
+ * Encounters (docs/plans/encounters.md; owner, on build 305): a hazard that
+ * comes onto the map and is played in rounds while the shift is paused.
+ */
+export const FRONTIER_ENCOUNTER = {
+  /** After this many rounds the hazard's pieces still on the map go. [Default] */
+  rounds: 12,
+  /** A marauder steps up to this many squares a round. [Default] */
+  marauderSteps: 3,
+  /** A marauder has reached a camp when it is this near its middle square (2: beside its 3 x 3). */
+  reach: 2,
+};
+
 export const FRONTIER_RAID = {
   fromShift: 15,
   chance: 0.1,

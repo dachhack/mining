@@ -40,7 +40,12 @@ export function startLog(state: FrontierState): ShiftLog {
 /** True if Undo may take back an action with this outcome: anything that did something but a catch or an apple pick. */
 export function isUndoable(action: FrontierAction, outcome: FrontierOutcome): boolean {
   if (!outcome.done) return false;
-  if (action.kind === 'endShift' || action.kind === 'close' || action.kind === 'closeMarket')
+  if (
+    action.kind === 'endShift' ||
+    action.kind === 'endRound' ||
+    action.kind === 'close' ||
+    action.kind === 'closeMarket'
+  )
     return false;
   // A long-press dig that picked an apple stays done, as a tap that picks one does.
   if (outcome.pickedApple === true) return false;
@@ -63,7 +68,13 @@ export function actLogged(
     return { outcome, log };
   }
   // Closing the market starts the day: the market's trades cannot be undone after it.
-  if (action.kind === 'endShift' || action.kind === 'close' || action.kind === 'closeMarket') {
+  // A round of an encounter cannot be undone either (encounters.ts).
+  if (
+    action.kind === 'endShift' ||
+    action.kind === 'endRound' ||
+    action.kind === 'close' ||
+    action.kind === 'closeMarket'
+  ) {
     return { outcome, log: startLog(outcome.state) };
   }
   // A catch starts a new log too (engine 0.37.0): the animals wander with

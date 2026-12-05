@@ -32,6 +32,7 @@ import {
   FRONTIER_DRAGON,
   FRONTIER_DRILL,
   FRONTIER_LANTERN,
+  FRONTIER_ENCOUNTER,
   FRONTIER_MARKET,
   FRONTIER_PEN,
   FRONTIER_PHASES,
@@ -90,6 +91,7 @@ import {
   campWorldOf,
   takeDragonNews,
   toFrontier,
+  endRound,
   endShift,
   turnRefusal,
   campAt,
@@ -213,6 +215,8 @@ import {
   drawPump,
   drawWater,
   drawDragonPointer,
+  drawMarauder,
+  drawMarauderPointer,
 } from './hazardArt';
 import { itemInfo } from './itemInfo';
 import {
@@ -525,9 +529,12 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.dragonApples > 0 ? ` A dragon ate ${report.dragonApples} apples.` : '',
     report.dragonFires > 0 ? ' A dragon set a fire 🔥.' : '',
   ].join('');
-  const raid = report.raid;
-  // Strength against the camp's defense (raidText.ts).
-  const raided = raid === null ? '' : raidText(raid);
+  // The raid itself is played in rounds once it is morning (encounters).
+  const coming = report.raidComing;
+  const raided =
+    coming === null
+      ? ''
+      : ` Marauders 🏴 are coming for camp ${coming.campId}: ${coming.strength} of them.`;
   // Mushrooms (owner, after the 0.17.0 build) come up some nights after rain.
   const mushrooms =
     report.mushroomsCame > 0
@@ -772,6 +779,8 @@ export function mountCampLab(
   /** The market rows whose info chip is open, by "side:item" (kept while the card is drawn again). */
   const openInfo = new Set<string>();
   const lastFlight = new Map<number, { x: number; y: number; at: number; ms: number }>();
+  /** Where each marauder stood before the last round, and when it ended: it walks from there (encounters). */
+  const lastMarch = new Map<number, { x: number; y: number; at: number }>();
 
   // ----- The page -----
   const page = element('main', 'lab lab2');
@@ -811,7 +820,10 @@ export function mountCampLab(
   const shiftButtons = element('div', 'lab2-shift-buttons');
   const endShiftButton = button('lab2-end-shift', 'End shift');
   endShiftButton.dataset['testid'] = 'lab2-end-shift';
-  endShiftButton.addEventListener('click', () => finishShift());
+  // During an encounter the same button ends a round instead (encounters).
+  endShiftButton.addEventListener('click', () =>
+    world.hazards.encounter === null ? finishShift() : nextRound(),
+  );
   shiftButtons.append(endShiftButton);
   // Three small buttons over the map's top-right corner, where Close mine
   // was (owner, UI rework: "Don't need the close mine button. ... Three small
@@ -1333,7 +1345,8 @@ export function mountCampLab(
     // dig): those frames are drawn in full, as before.
     const moving =
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
-      [...lastFlight.values()].some((f) => now - f.at < f.ms);
+      [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
+      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs);
     const preview = (mode.kind === 'placing' && mode.target !== null) || held !== null;
     const stillKey: unknown[] = [
       world,
@@ -1538,6 +1551,52 @@ export function mountCampLab(
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
     }
+    // Marauders (encounters): drawn wherever they are, over the fog too, as
+    // the dragons are. Each walks from where it stood before the round.
+    const marauders = world.hazards.encounter?.marauders ?? [];
+    let marauderPointers = 0;
+    for (const marauder of marauders) {
+      const march = lastMarch.get(marauder.id);
+      let fx = marauder.x;
+      let fy = marauder.y;
+      if (march !== undefined) {
+        const t = Math.min(1, Math.max(0, (now - march.at) / CAMP_LOOK.marauderStepMs));
+        fx = march.x + (marauder.x - march.x) * t;
+        fy = march.y + (marauder.y - march.y) * t;
+      }
+      const { px, py } = toPx(fx, fy);
+      const mx = px + c / 2;
+      const my = py + c / 2;
+      const v = view();
+      if (mx < 0 || my < 0 || mx > v.width || my > v.height) {
+        // Off the screen: pointed at from the map's edge, as a dragon is.
+        const size = Math.max(26, Math.min(38, c * 1.2));
+        const edge = size * 0.9;
+        const [top, bottom] = CAMP_LOOK.pointerInsets;
+        const x = Math.min(v.width - edge, Math.max(edge, mx));
+        const y = Math.min(v.height - bottom - edge, Math.max(top + edge, my));
+        drawMarauderPointer(ctx, x, y, Math.atan2(my - y, mx - x), size);
+        if (!drawIcon(ctx, 'marauder', x, y, size * 0.8)) drawMarauder(ctx, x, y, size * 0.6);
+        marauderPointers += 1;
+        continue;
+      }
+      if (!drawIcon(ctx, 'marauder', mx, my, c * 1.5)) drawMarauder(ctx, mx, my, c);
+      if (marauder.leaving && marauder.loot.length > 0) {
+        // Carrying loot: a small sack mark.
+        ctx.save();
+        ctx.font = `${Math.round(c * 0.5)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💰', mx + c * 0.4, my - c * 0.4);
+        ctx.restore();
+      }
+    }
+    if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
+      canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    // For the tests: where the marauders are.
+    const marauderData = marauders.map((m) => `${m.x},${m.y}`).join(' ');
+    if (canvas.dataset['marauders'] !== marauderData) canvas.dataset['marauders'] = marauderData;
     // For the tests: how many dragons are pointed at from the edge.
     if (canvas.dataset['dragonPointers'] !== String(pointers)) {
       canvas.dataset['dragonPointers'] = String(pointers);
@@ -2452,7 +2511,8 @@ export function mountCampLab(
     // too while an animal is still sliding to where End shift moved it.
     const sliding =
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
-      [...lastFlight.values()].some((f) => now - f.at < f.ms);
+      [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
+      [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs);
     return effects.length > 0 || sliding || (mode.kind === 'placing' && mode.target !== null);
   });
 
@@ -4973,7 +5033,13 @@ export function mountCampLab(
     goalsButton.setAttribute('aria-label', goalsLabel);
     goalsButton.title = goalsLabel;
     // Out of taps: End shift is what to press next, so it stands out.
-    endShiftButton.classList.toggle('lab2-end-shift-now', active && turn.tapsLeft === 0);
+    const encounter = world.hazards.encounter;
+    endShiftButton.textContent = active && encounter !== null ? 'Next round' : 'End shift';
+    endShiftButton.dataset['encounter'] = encounter === null ? '' : String(encounter.round);
+    endShiftButton.classList.toggle(
+      'lab2-end-shift-now',
+      active && (turn.tapsLeft === 0 || encounter !== null),
+    );
     overBanner.hidden = active;
     const score = world.lab.counts.get(FRONTIER_MARKET.coin) ?? 0;
     // The run's glory and the family's standing (accomplishments), with the coins.
@@ -5015,10 +5081,6 @@ export function mountCampLab(
       readyText(campsBefore, result.world.camps) +
       prospectsText(campProspects(result.world));
     setHint(text, result.report.unpaid.length > 0);
-    if (result.report.raid !== null) {
-      raidedLastNight = true;
-      showTutorial();
-    }
     // Night (owner, after the playtest of PR #146): the state has moved on
     // already; the night only shows it. The animals slide to where they
     // stepped once it is morning.
@@ -5028,7 +5090,7 @@ export function mountCampLab(
       summary: text,
       rain: result.report.rained,
       dragon: result.report.dragonCame,
-      raid: result.report.raid !== null,
+      raid: result.report.raidComing !== null,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {
@@ -5038,12 +5100,62 @@ export function mountCampLab(
         noteFlights(dragonsBefore);
         draw(); // the morning: the map as the night left it
         cues.start();
+        // Marauders came: the raid is played first, in rounds (encounters).
+        // A market day's market opens once they are gone (`nextRound`).
+        if (world.hazards.encounter !== null) {
+          setHint(encounterText(), true);
+          return;
+        }
         // A market day: the market opens now, after the night, before the day.
         openMarket();
         // The last night: the run's end, on the whole screen (runEnd.ts).
         showEnd();
       },
     });
+  }
+
+  /** What is going on in the encounter, for the hint. */
+  function encounterText(): string {
+    const e = world.hazards.encounter;
+    if (e === null) return '';
+    const coming = e.marauders.filter((m) => !m.leaving).length;
+    const leaving = e.marauders.length - coming;
+    const parts = [
+      coming > 0 ? `${coming} making for camp ${e.campId}` : '',
+      leaving > 0 ? `${leaving} making off with loot` : '',
+      e.turnedAway > 0 ? `${e.turnedAway} turned away` : '',
+    ].filter((part) => part !== '');
+    return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
+  }
+
+  /**
+   * End a round of the encounter (encounters): the marauders walk. Once the
+   * raid is over the hint says what it came to, and the day starts (or the
+   * market opens, on a market day).
+   */
+  function nextRound(): void {
+    const before = world.hazards.encounter?.marauders ?? [];
+    const result = endRound(world);
+    if (result.world === world) return;
+    history = emptyHistory(result.world);
+    showUndo();
+    setWorld(result.world);
+    const at = performance.now();
+    lastMarch.clear();
+    for (const marauder of world.hazards.encounter?.marauders ?? []) {
+      const was = before.find((m) => m.id === marauder.id);
+      if (was !== undefined) lastMarch.set(marauder.id, { x: was.x, y: was.y, at });
+    }
+    cues.start();
+    if (asGame) saveRun(result.world);
+    if (result.raid === null) {
+      setHint(encounterText(), true);
+      return;
+    }
+    setHint(raidText(result.raid).trim(), !result.raid.turnedAway);
+    raidedLastNight = true;
+    showTutorial();
+    openMarket();
   }
 
   /** The night being shown between two shifts, or `null`. */
@@ -5130,6 +5242,11 @@ export function mountCampLab(
 
   // ----- A tap -----
   function tap(x: number, y: number): void {
+    // An encounter pauses the day (encounters): nothing to tap until it is over.
+    if (world.hazards.encounter !== null) {
+      setHint(encounterText(), true);
+      return;
+    }
     if (mode.kind === 'placing') {
       tapWhilePlacing(x, y);
       return;
@@ -5715,8 +5832,10 @@ export function mountCampLab(
 
   showUndo();
   showWorld();
-  // A run saved while its market was open opens it again (a run is saved at End shift).
-  openMarket();
+  // A run saved in the middle of a raid goes on with it (encounters); one
+  // saved while its market was open opens it again (a run is saved at End shift).
+  if (world.hazards.encounter !== null) setHint(encounterText(), true);
+  else openMarket();
   // A brand-new run opens with the story.
   if (saved === null && seed === null) tellStory();
   // A saved run that is over opens on its last screen.

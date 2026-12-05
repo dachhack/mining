@@ -1,0 +1,72 @@
+# Encounters: hazards as turn-based battles on the map
+
+The owner, on build 305: "How can we make the hazards more turn based
+battles? Hazard vs your resources." Then: "Marauders appear on the map and
+make for a building. You need to deploy troops or defenses. Same for the
+dragon. The encounter should be on a different time scale than the daily
+taps. We don't want a day to end in the middle of an encounter." And: "Maybe
+we add new resources you build for the battles like guards and knights."
+
+## 1. The encounter clock
+
+- An encounter **pauses the shift**. While one runs, the shift's taps are
+  not spent, and nothing else in the world moves: animals do not wander,
+  nothing grows, and the shift cannot end. Every action but an encounter's
+  own is refused.
+- An encounter is played in **rounds**. In a round the player gives orders
+  (PR 2 on), then ends the round; then the hazard's pieces move.
+- Every encounter **ends**: when no piece of the hazard is left on the map,
+  or after `FRONTIER_ENCOUNTER.rounds` rounds, when the pieces left go.
+- An encounter **starts at dawn**: it is rolled at End shift, and the new
+  shift opens in it, before any tap ([Default], question 209).
+
+## 2. Marauders
+
+- The night's raid roll is as it was (from shift 15, 1 night in 10), and so
+  is the strength drawn, 1 to 4. Instead of being settled at once, the raid
+  puts `strength` marauders on walkable squares at the map's edge, each a
+  piece with a place, and the camp they make for.
+- A marauder steps up to `marauderSteps` squares a round along the shortest
+  path of face neighbours over ground it can walk (not a tree, a pit or
+  water), to a square of the camp's 3 x 3 or beside it. If no path is left it
+  goes.
+- At the camp: the camp's defenses **turn away** one marauder for each
+  defense level (the first to arrive; they are taken off the map). Each one
+  after that **loots**: it takes `stealShare` of each goods stack in the
+  store (never coins, tools or the family's own) and strips
+  `upgradesPerShortfall` of the camp's upgrades, then carries its loot back to
+  the edge the way it came. With no troops, a raid costs what it cost before:
+  the shortfall of defense against strength, a marauder for each point.
+- Loot is the marauder's until it steps off the map. From PR 2 a marauder
+  beaten on its way out drops what it carries, and the store has it back.
+
+## 3. Troops and defenses (PR 2 and 3)
+
+- **Barracks**: a camp part, as the smelter and pen are. It holds the camp's
+  troops.
+- **Guard**: hired at a barracks for coins and a sword; eats as a miner does.
+  In an encounter it is deployed on a lit square near its camp, steps 1
+  square an order, and strikes a marauder beside it.
+- **Archer** (arrows from lumber and iron), **knight** (a guard, a horse and
+  armour from the smelter), **barricade** (lumber: marauders must go round)
+  and **trench**: PR 3.
+- A troop that is beaten is **wounded** for some shifts, not lost
+  ([Default], question 210).
+
+## 4. The dragon (PR 4)
+
+It circles at the edge for a round with its target marked, flies in a
+straight line, lands and burns or eats for a round, and can be struck on the
+ground (archers: in the air too). An animal in the open is bait. This
+replaces its attack every 1 to 3 taps of the day.
+
+## 5. The pull requests
+
+1. This plan; the encounter mode in the engine and marauders on the map (no
+   troops: the player watches the raid arrive and ends each round); the
+   screen's banner, pieces and "Next round".
+2. The barracks and guards; orders; wounded troops; loot won back.
+3. Barricades and trenches; archers and knights.
+4. The dragon's encounter.
+
+Each bumps the state version, and the first of a batch `ENGINE_VERSION`.

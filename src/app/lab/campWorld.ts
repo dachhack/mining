@@ -91,6 +91,7 @@ import type {
   GameState,
   PlaceRefusal as EnginePlaceRefusal,
   PenAction,
+  Raid,
   ShiftReport,
   Sight,
   TradeSide,
@@ -320,13 +321,18 @@ export function takeDragonNews(): DragonAttack[] {
 function act(
   world: CampWorld,
   action: FrontierAction,
-): { world: CampWorld; done: boolean; report: ShiftReport | null } {
+): { world: CampWorld; done: boolean; report: ShiftReport | null; raid: Raid | null } {
   const outcome = frontierAct(toFrontier(world), action);
   if (outcome.done) dragonNews = [...dragonNews, ...(outcome.attacks ?? [])];
   if (!outcome.done) {
-    return { world, done: false, report: null };
+    return { world, done: false, report: null, raid: null };
   }
-  return { world: fromFrontier(world, outcome.state), done: true, report: outcome.report };
+  return {
+    world: fromFrontier(world, outcome.state),
+    done: true,
+    report: outcome.report,
+    raid: outcome.raid ?? null,
+  };
 }
 
 /** The best level of the camps covering square (x, y); 0 if none covers it. */
@@ -1027,6 +1033,16 @@ export function demolishCamp(world: CampWorld, id: number): CampWorld {
 export function endShift(world: CampWorld): { world: CampWorld; report: ShiftReport | null } {
   const result = act(world, { kind: 'endShift' });
   return { world: result.world, report: result.report };
+}
+
+/**
+ * End a round of the encounter (the engine's encounters.ts): its pieces move.
+ * `raid` is what the raid came to, on the round that ends it. The very same
+ * world if there is no encounter.
+ */
+export function endRound(world: CampWorld): { world: CampWorld; raid: Raid | null } {
+  const result = act(world, { kind: 'endRound' });
+  return { world: result.world, raid: result.raid };
 }
 
 /** Close the mine: the run ends, kept as it is. */
