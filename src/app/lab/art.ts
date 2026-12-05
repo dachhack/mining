@@ -30,6 +30,18 @@ const ICONS = {
   sheep6: 'sheep-6',
   sheep7: 'sheep-7',
   sheep8: 'sheep-8',
+  lantern: 'lantern',
+  mushroom1: 'mushroom-1',
+  mushroom2: 'mushroom-2',
+  mushroom3: 'mushroom-3',
+  mushroom4: 'mushroom-4',
+  mushroom5: 'mushroom-5',
+  mushroom6: 'mushroom-6',
+  mushroom7: 'mushroom-7',
+  mushroom8: 'mushroom-8',
+  mushroom9: 'mushroom-9',
+  mushroom10: 'mushroom-10',
+  mushroom11: 'mushroom-11',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -48,6 +60,24 @@ export const SHEEP_LOOKS: { icon: IconName; side: boolean }[] = [
   { icon: 'sheep6', side: true },
   { icon: 'sheep7', side: false },
   { icon: 'sheep8', side: false },
+];
+
+/**
+ * The mushrooms' pictures (owner, on build 299: "a selection of small
+ * mushrooms"): a mushroom keeps one, by its square (buildingArt.ts's mushroomLook).
+ */
+export const MUSHROOM_ICONS: IconName[] = [
+  'mushroom1',
+  'mushroom2',
+  'mushroom3',
+  'mushroom4',
+  'mushroom5',
+  'mushroom6',
+  'mushroom7',
+  'mushroom8',
+  'mushroom9',
+  'mushroom10',
+  'mushroom11',
 ];
 
 /** Where a file of public/art is served from (Vite's base path, then art/). */

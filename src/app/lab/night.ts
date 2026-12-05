@@ -139,6 +139,20 @@ export function drawMoon(ctx: CanvasRenderingContext2D, size: number, phase: num
   ctx.stroke();
 }
 
+/**
+ * Which picture a night has: the dragon's if one flew in, else the raid's if
+ * marauders came, else the rain's if it rained, else the plain night's.
+ */
+export function nightScene(night: {
+  dragon?: boolean;
+  raid?: boolean;
+  rain: boolean;
+}): 'dragon' | 'raid' | 'rain' | 'night' {
+  if (night.dragon === true) return 'dragon';
+  if (night.raid === true) return 'raid';
+  return night.rain ? 'rain' : 'night';
+}
+
 /** A night being shown: `skip` ends it at once. */
 export interface Night {
   skip: () => void;
@@ -151,6 +165,8 @@ export interface NightOptions {
   summary: string;
   /** True if a dragon flew in this night: the night's picture is the dragon's. */
   dragon?: boolean;
+  /** True if marauders came this night: the night's picture is the raid's (unless a dragon came). */
+  raid?: boolean;
   /** True if it rained this night: rain falls across the sky. */
   rain: boolean;
   /** The page behind the night: greyed, then covered; it takes no input meanwhile. */
@@ -207,8 +223,9 @@ export function showNight(host: HTMLElement, options: NightOptions): Night {
   // The night's picture (art.ts), behind the moon and the words: it fades in
   // with the dark. If it cannot load, the plain dark sky is as it was.
   const art = element('div', 'lab2-night-art');
-  art.style.backgroundImage = `url("${artUrl(options.dragon === true ? 'scenes/dragon.webp' : 'scenes/night.webp')}")`;
-  overlay.dataset['scene'] = options.dragon === true ? 'dragon' : 'night';
+  const scene = nightScene(options);
+  art.style.backgroundImage = `url("${artUrl(`scenes/${scene}.webp`)}")`;
+  overlay.dataset['scene'] = scene;
   overlay.prepend(art);
   overlay.append(sky);
   host.append(overlay);

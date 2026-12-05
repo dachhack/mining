@@ -228,13 +228,13 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
-import { SHEEP_LOOKS, artUrl, drawIcon, iconsSettled, loadIcons } from './art';
+import { SHEEP_LOOKS, artUrl, drawIcon, iconsSettled, loadIcons, MUSHROOM_ICONS } from './art';
 import { penFull, readyText, smelterState } from './campReady';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
 import type { RunEnd } from './runEnd';
 import { prospectText, prospectsText } from './prospectText';
-import { showStory } from './story';
+import { showStory, showMoment } from './story';
 import {
   ROTATING_TIPS,
   TUTORIAL_STEPS,
@@ -1701,7 +1701,22 @@ export function mountCampLab(
         if (sown !== undefined) drawCrop(ctx, box, sown.crop, world.cropIn[i] === 0);
         // A mushroom (owner, after the 0.17.0 build): one of 7 looks, at a
         // spot of its square, both fixed by the square (mushroomLook).
-        if (world.mushrooms[i] === true) drawMushroom(ctx, box, mushroomLook(i));
+        if (world.mushrooms[i] === true) {
+          // A picture where there is one (art.ts), small, standing on the look's spot.
+          const look = mushroomLook(i);
+          const size = box.inner * 0.42;
+          const icon = MUSHROOM_ICONS[i % MUSHROOM_ICONS.length];
+          const pictured =
+            icon !== undefined &&
+            drawIcon(
+              ctx,
+              icon,
+              box.left + box.inner * look.fx,
+              box.top + box.inner * look.fy - size / 2,
+              size,
+            );
+          if (!pictured) drawMushroom(ctx, box, look);
+        }
         // A fire (hazards PR 3), drawn still: the ground is drawn once and kept.
         if (world.hazards.fires[i] === true) drawFire(ctx, box, x, y, 0);
         if (sight === 'greyed') {
@@ -2151,7 +2166,12 @@ export function mountCampLab(
 
     // A lantern: a small warm light in a tag in the top left square. A watch
     // tower is its picture there instead.
-    if (camp.lantern && !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, rowY, addOn))) {
+    if (
+      camp.lantern &&
+      !(camp.tower && drawIcon(ctx, 'watchTower', cx - tagOff, rowY, addOn)) &&
+      // A plain lantern's picture, small (owner, on build 299: "a smaller lantern").
+      !(!camp.tower && drawIcon(ctx, 'lantern', cx - tagOff, rowY, addOn * 0.8))
+    ) {
       const lx = cx - tagOff;
       const ly = my - tagOff;
       ctx.fillStyle = CAMP_MARKS.levelTag;
@@ -5008,6 +5028,7 @@ export function mountCampLab(
       summary: text,
       rain: result.report.rained,
       dragon: result.report.dragonCame,
+      raid: result.report.raid !== null,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {
@@ -5315,7 +5336,14 @@ export function mountCampLab(
     effects = effects.filter((e) => !(e.x === x && e.y === y));
     remember({ kind: 'tap', x, y });
     const dragonsBeforeTap = world.hazards.dragons;
+    const hadHoard = world.turn.feats.includes('hoard');
+    const keystonesBefore = world.lab.counts.get('keystone') ?? 0;
     setWorld(result.world);
+    // The first hoard opened and the first keystone found have their pictures (story.ts).
+    if (!hadHoard && world.turn.feats.includes('hoard')) showMoment(root, 'holdFound', page);
+    else if (keystonesBefore === 0 && (world.lab.counts.get('keystone') ?? 0) > 0) {
+      showMoment(root, 'keystoneFound', page);
+    }
     // The dragons flew on a square: they glide there (hazards PR 4).
     noteFlights(dragonsBeforeTap, CAMP_LOOK.dragonStepMs);
     // An heirloom or a keystone brought up is named (owner, after the 0.28.0
