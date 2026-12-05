@@ -88,6 +88,7 @@ import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_DEFENSE,
   FRONTIER_DRAGON,
+  FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GAS,
   FRONTIER_TOOLS,
@@ -123,6 +124,9 @@ import { fullCrop } from '../src/engine/frontier/surface';
 import type { FrontierStep } from './frontierRun';
 
 /** Every broken rule in going from `before` to `outcome.state` by `step`. Empty if none. */
+/** The orders to troops in an encounter (troops.ts): no tap, and allowed only while one is on. */
+const ORDERS = ['deployTroop', 'moveTroop', 'strikeMarauder'];
+
 export function checkStep(
   before: FrontierState,
   step: FrontierStep,
@@ -206,8 +210,8 @@ export function checkStep(
     const due = Math.max(0, tapsPerShift(after.inventory) - lost);
     if (after.tapsLeft !== due && after.status === 'active')
       say(`a new shift has ${after.tapsLeft} taps, not ${due}`);
-  } else if (verb === 'endRound') {
-    // A round of an encounter costs no tap: checked with the encounters, below.
+  } else if (verb === 'endRound' || ORDERS.includes(verb)) {
+    // A round of an encounter, and an order to a troop, cost no tap: checked with the encounters, below.
   } else if (before.marketOpen) {
     // Market actions cost no taps (market.ts). A miner hired adds the taps
     // the bigger crew gives, at once (engine 0.31.0, decision note 0083).
@@ -514,8 +518,26 @@ export function checkStep(
 
   // Encounters (encounters.ts): one starts only at a night and only its
   // rounds are played while it is on; a round costs no tap and never adds goods.
-  if (before.hazards.encounter !== null && verb !== 'endRound')
+  if (before.hazards.encounter !== null && verb !== 'endRound' && !ORDERS.includes(verb))
     say(`"${verb}" was done during an encounter`);
+  if (ORDERS.includes(verb) && outcome.done) {
+    if (before.hazards.encounter === null) say(`"${verb}" was done with no encounter`);
+    if (after.tapsLeft !== before.tapsLeft) say('an order cost taps');
+  }
+  // Troops (troops.ts): a barracks holds so many guards; no more are out or
+  // resting than were hired; nobody shares a square with a troop.
+  for (const camp of after.camps) {
+    const out = (after.hazards.encounter?.troops ?? []).filter((t) => t.campId === camp.id).length;
+    if (camp.guards > FRONTIER_BARRACKS.capacity) say(`camp ${camp.id} has ${camp.guards} guards`);
+    if (camp.guards > 0 && !camp.barracks) say(`camp ${camp.id} has guards and no barracks`);
+    if (out + camp.guardsHealing.length > camp.guards)
+      say(`camp ${camp.id} has more guards out and resting than it hired`);
+  }
+  const troops = after.hazards.encounter?.troops ?? [];
+  troops.forEach((t, i) => {
+    if (troops.some((u, j) => j > i && u.x === t.x && u.y === t.y))
+      say(`two troops stand on ${t.x},${t.y}`);
+  });
   if (!endsShift && before.hazards.encounter === null && after.hazards.encounter !== null)
     say('an encounter started without a night');
   if (verb === 'endRound' && outcome.done) {
@@ -667,6 +689,7 @@ export function checkStep(
       'closeMarket',
       'close',
       'endRound',
+      ...ORDERS,
     ].includes(verb)
   )
     say(`"${verb}" was done while the market was open`);

@@ -71,7 +71,7 @@ export function putOut(state: FrontierState, x: number, y: number): FrontierStat
 
 /**
  * `camp` with its `count` best upgrades taken away, in this order: the
- * watch tower, the lantern, the pen (its animals are lost), the smelter, then camp levels, one
+ * watch tower, the lantern, the barracks (its guards go with it), the pen (its animals are lost), the smelter, then camp levels, one
  * at a time, down to level 1. A deep camp keeps its level (it is never
  * upgraded): it loses only its lantern, pen and smelter. Also says how many
  * upgrades were taken and how many penned animals were lost.
@@ -89,6 +89,9 @@ export function stripCamp(
       next = { ...next, tower: false };
     } else if (next.lantern) {
       next = { ...next, lantern: false };
+    } else if (next.barracks) {
+      // The barracks, and the guards with it (troops.ts).
+      next = { ...next, barracks: false, guards: 0, guardsHealing: [] };
     } else if (next.pen) {
       animalsLost += next.penned;
       next = { ...next, pen: false, penned: 0, breedIn: 0 };

@@ -66,6 +66,7 @@ test('a camp with everything built has one row of buttons, and its panel never s
       pen: true,
       penned: 2,
       lantern: true,
+      barracks: true,
     })),
   };
   const camp = state.camps[0] ?? { x: 0, y: 0 };
@@ -89,6 +90,7 @@ test('a camp with everything built has one row of buttons, and its panel never s
     ['smelter', 'lab2-camp-smelter'],
     ['pen', 'lab2-camp-pen'],
     ['defense', 'lab2-camp-defense'],
+    ['guards', 'lab2-camp-guards'],
     ['lantern', 'lab2-camp-lantern'],
     ['camp', 'lab2-camp-next'],
   ];

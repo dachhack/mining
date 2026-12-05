@@ -53,6 +53,8 @@ import {
   sightAt,
   defenseRefusal,
   nextDefense,
+  barracksRefusal,
+  guardRefusal,
   penRefusal,
   plantRefusal,
   sawHouseReach,
@@ -147,6 +149,8 @@ export function actionOf(step: FrontierStep): FrontierAction {
       verb === 'upgradeSmelter' ||
       verb === 'hangLantern' ||
       verb === 'buildTower' ||
+      verb === 'buildBarracks' ||
+      verb === 'hireGuard' ||
       verb === 'upgradeDeep' ||
       verb === 'sinkCamp' ||
       verb === 'buildPen' ||
@@ -156,6 +160,16 @@ export function actionOf(step: FrontierStep): FrontierAction {
     arg !== undefined
   ) {
     return { kind: verb, id: Number(arg) };
+  }
+  // Orders in an encounter: "deployTroop CAMP X,Y", "moveTroop TROOP X,Y", "strikeMarauder TROOP MARAUDER".
+  if (verb === 'deployTroop' && arg !== undefined && third !== undefined) {
+    return { kind: 'deployTroop', id: Number(arg), ...squareOf(third) };
+  }
+  if (verb === 'moveTroop' && arg !== undefined && third !== undefined) {
+    return { kind: 'moveTroop', troop: Number(arg), ...squareOf(third) };
+  }
+  if (verb === 'strikeMarauder' && arg !== undefined && third !== undefined) {
+    return { kind: 'strikeMarauder', troop: Number(arg), marauder: Number(third) };
   }
   if (verb === 'make' && arg !== undefined) {
     return { kind: 'make', recipe: arg };
@@ -511,6 +525,20 @@ function defendStep(state: FrontierState): FrontierStep | null {
     if ((state.inventory.get('wood') ?? 0) - wood < GATHERER_DEFENSE_WOOD_KEPT) continue;
     // Up to the strongest marauders (random now, 1 to 4).
     if (camp.defense < FRONTIER_RAID.strengthChances.length) return `buildDefense ${camp.id}`;
+  }
+  return troopStep(state);
+}
+
+/**
+ * Troops (encounters PR 2): build a barracks where one can go, and hire a
+ * guard while no dragon is on the map (a guard takes the sword that would
+ * drive it off); `null` if neither can be done.
+ */
+function troopStep(state: FrontierState): FrontierStep | null {
+  for (const camp of state.camps) {
+    if (barracksRefusal(state, camp.id) === null) return `buildBarracks ${camp.id}`;
+    if (state.hazards.dragons.length === 0 && guardRefusal(state, camp.id) === null)
+      return `hireGuard ${camp.id}`;
   }
   return null;
 }

@@ -31,6 +31,7 @@ import {
   FRONTIER_PEN,
   FRONTIER_SMELTER,
   FRONTIER_WATCH_TOWER,
+  FRONTIER_BARRACKS,
   FRONTIER_WORK_CAMPS,
 } from '../../data/frontier';
 import { BUILDING_COSTS, besideSawHouse, buildingAt } from './buildings';
@@ -88,6 +89,7 @@ export function campWorth(camp: FrontierCamp): ItemStack[] {
   }
   if (camp.lantern) spent.push({ item: FRONTIER_LANTERN.item, count: 1 });
   if (camp.tower) spent.push(...FRONTIER_WATCH_TOWER.cost);
+  if (camp.barracks) spent.push(...FRONTIER_BARRACKS.cost);
   return spent;
 }
 

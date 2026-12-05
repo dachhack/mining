@@ -388,12 +388,20 @@ const FRONTIER_RUNS: {
       'The random policy on seed 15 for 25 shifts: it saws lumber, and builds a cider house and presses cider (seed 34 until engine 0.37.0, when the animals began to wander)',
   },
   {
-    name: 'careful-seed-1-defended',
-    seed: 1,
+    name: 'careful-seed-12-defended',
+    seed: 12,
     policy: 'careful',
-    maxShifts: 30,
+    maxShifts: 25,
     description:
-      'The careful policy on seed 1 for 30 shifts: it builds defenses, and a camp turns marauders away (the full run no longer does)',
+      'The careful policy on seed 12 for 25 shifts: it builds defenses, and a camp turns marauders away (seed 1 for 30 shifts until engine 0.39.0, when the policy began to spend wood on a barracks)',
+  },
+  {
+    name: 'careful-seed-4-blast',
+    seed: 4,
+    policy: 'careful',
+    maxShifts: 45,
+    description:
+      'The careful policy on seed 4 for 45 shifts: a 3 x 3 dig with miners sets off a gas blast (added with engine 0.39.0: the full run on seed 10 no longer meets one)',
   },
   {
     name: 'careful-seed-18-fire-out',
@@ -402,6 +410,14 @@ const FRONTIER_RUNS: {
     maxShifts: 22,
     description:
       'The careful policy on seed 18 for 22 shifts: gas sets a fire and it puts the fire out (added with engine 0.38.0, when raids became encounters and no other run put one out any more)',
+  },
+  {
+    name: 'careful-seed-18-guards',
+    seed: 18,
+    policy: 'careful',
+    maxShifts: 34,
+    description:
+      'The careful policy on seed 18 for 34 shifts: it builds a barracks, hires guards, and in a raid deploys one, steps it and strikes a marauder (encounters PR 2, engine 0.39.0)',
   },
   {
     name: 'careful-seed-10-finished',

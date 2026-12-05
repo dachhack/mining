@@ -28,6 +28,7 @@ import {
   FRONTIER_PHASES,
   FRONTIER_RUN,
   FRONTIER_SMELTER,
+  FRONTIER_GUARD,
 } from '../../src/data/frontier';
 import {
   ENGINE_VERSION,
@@ -46,6 +47,8 @@ import {
   toolNeededFor,
   lanternRefusal,
   towerRefusal,
+  barracksRefusal,
+  guardRefusal,
   deepUpgradeRefusal,
   sinkRefusal,
   defenseRefusal,
@@ -75,7 +78,13 @@ import {
   upgradeCostFrom,
   upkeepDue,
 } from '../../src/engine';
-import type { FrontierAction, FrontierState, ShiftLog, ShiftReport } from '../../src/engine';
+import type {
+  FrontierAction,
+  FrontierEncounter,
+  FrontierState,
+  ShiftLog,
+  ShiftReport,
+} from '../../src/engine';
 import { tapsPerShift } from '../../src/engine/frontier/crew';
 import { buildingAt } from '../../src/engine/frontier/buildings';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE } from '../../src/engine/frontier/state';
@@ -186,8 +195,17 @@ function refusalText(refusal: string | null): string {
     demolish: 'That camp cannot be demolished: other camps must cover its 3 x 3 first.',
     market: 'The market is open: trade, then "leave" to start the day.',
     encounter:
-      'Marauders are on the map: "round" ends a round. Nothing else can be done until they are gone.',
-    noEncounter: 'There is no encounter to end a round of.',
+      'Marauders are on the map: "deploy N X,Y", "move T X,Y" and "strike T M" order your guards, "round" ends a round. Nothing else can be done until they are gone.',
+    noEncounter: 'There is no encounter: that is done only while marauders are on the map.',
+    hasBarracks: 'That camp has a barracks already.',
+    noBarracks: 'That camp has no barracks: "barracks N" builds one.',
+    noTroops: 'That camp has no guard ready: none hired, or all wounded or on the map.',
+    far: 'Too far from the camp to deploy there.',
+    blocked: 'Nobody can stand there: it is not open ground, or somebody is on it.',
+    noSteps: 'That troop has no steps left this round.',
+    notBeside:
+      'Not beside: a troop steps to one of its 4 neighbours, and strikes a marauder on one of the 8 squares round it.',
+    struck: 'That troop has struck this round.',
     notYet:
       'The market does not sell that yet: tools from a level-3 camp, a camp kit, wood and apples after a tier-1 contract.',
     owned: 'You already have one, and another would add nothing.',
@@ -198,7 +216,7 @@ function refusalText(refusal: string | null): string {
     hasPen: 'That camp has a pen already.',
     campLevel: "That camp's level is too low for it.",
     noPen: 'That camp has no pen: build one first ("pen N").',
-    full: 'That pen is full.',
+    full: 'That is full: a pen holds only so many animals, a barracks only so many guards.',
     empty: 'That pen holds no animals.',
     closed: 'The market is not open: it opens only after the night before a market day.',
     unknown: 'The market does not trade that item that way.',
@@ -367,18 +385,41 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
           ? `The marauders (${raid.strength}) were turned away from camp ${raid.campId}. The day can start.`
           : `The marauders (${raid.strength}) are gone from camp ${raid.campId}: they stole ${stacksText(raid.stolen) || 'nothing'}, and tore down ${raid.upgradesLost} upgrade(s). The day can start.`,
       );
+      if (raid.beaten > 0 || raid.wounded > 0)
+        lines.push(
+          `Your guards beat ${raid.beaten}${raid.wonBack.length > 0 ? ` and won back ${stacksText(raid.wonBack)}` : ''}; ${raid.wounded} guard(s) wounded (resting ${FRONTIER_GUARD.woundedShifts} shifts).`,
+        );
     } else if (e !== null) {
       const where = e.marauders
-        .map((m) => `${m.x},${m.y}${m.leaving ? ' (leaving)' : ''}`)
+        .map((m) => `${m.id}: ${m.x},${m.y}${m.leaving ? ' (leaving)' : ''}`)
         .join('; ');
-      lines.push(`Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.`);
+      lines.push(
+        `Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.${troopsText(e)}`,
+      );
     }
+  } else if (action.kind === 'deployTroop' || action.kind === 'moveTroop') {
+    const e = outcome.state.hazards.encounter;
+    lines.push(`${step}: done.${e === null ? '' : troopsText(e)}`);
+  } else if (action.kind === 'strikeMarauder') {
+    const e = outcome.state.hazards.encounter;
+    const m = e?.marauders.find((x) => x.id === action.marauder);
+    lines.push(
+      m === undefined
+        ? `${step}: marauder ${action.marauder} is beaten; what it carried is back in the store.`
+        : `${step}: a hit; marauder ${m.id} can take ${m.hits} more.`,
+    );
   } else if (action.kind === 'close') {
     lines.push('The mine is closed: the run is over.');
   } else {
     lines.push(`${step}: done.`);
   }
   return { session: next, refused: null, lines };
+}
+
+/** The troops on the map, for a line of an encounter (' Guards at 1: 12,9.'), or '' with none. */
+function troopsText(e: FrontierEncounter): string {
+  if (e.troops.length === 0) return '';
+  return ` Guards at ${e.troops.map((t) => `${t.id}: ${t.x},${t.y}`).join('; ')}.`;
 }
 
 /** Undo the newest undoable step of the shift (plan A5). */
@@ -477,6 +518,19 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (sink !== null) {
     return `sinkCamp ${sink[2] ?? ''}`;
   }
+  // "barracks 1": build a barracks at camp 1; "guard 1": hire a guard there.
+  const barracks = /^(barracks|buildbarracks) (\d+)$/.exec(text);
+  if (barracks !== null) return `buildBarracks ${barracks[2] ?? ''}`;
+  const guard = /^(guard|hireguard) (\d+)$/.exec(text);
+  if (guard !== null) return `hireGuard ${guard[2] ?? ''}`;
+  // Orders in an encounter: "deploy 1 12,9" (a guard of camp 1), "move 1 12,10" (troop 1), "strike 1 2" (troop 1, marauder 2).
+  const deploy = /^(deploy|deploytroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (deploy !== null)
+    return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}`;
+  const move = /^(move|movetroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (move !== null) return `moveTroop ${move[2] ?? ''} ${move[3] ?? ''},${move[4] ?? ''}`;
+  const strike = /^(strike|strikemarauder) (\d+) (\d+)$/.exec(text);
+  if (strike !== null) return `strikeMarauder ${strike[2] ?? ''} ${strike[3] ?? ''}`;
   // "tower 1": build a watch tower over camp 1's lantern.
   const tower = /^(tower|watchtower|buildtower) (\d+)$/.exec(text);
   if (tower !== null) {
@@ -609,6 +663,8 @@ export function listedSteps(session: FrontierSession): FrontierStep[] {
       }
       if (lanternRefusal(state, camp.id) === null) steps.push(`hangLantern ${camp.id}`);
       if (towerRefusal(state, camp.id) === null) steps.push(`buildTower ${camp.id}`);
+      if (barracksRefusal(state, camp.id) === null) steps.push(`buildBarracks ${camp.id}`);
+      if (guardRefusal(state, camp.id) === null) steps.push(`hireGuard ${camp.id}`);
       if (deepUpgradeRefusal(state, camp.id) === null) steps.push(`upgradeDeep ${camp.id}`);
       if (sinkRefusal(state, camp.id) === null) steps.push(`sinkCamp ${camp.id}`);
       if (defenseRefusal(state, camp.id) === null) steps.push(`buildDefense ${camp.id}`);
@@ -794,13 +850,16 @@ export function frontierView(session: FrontierSession): string {
         ? `; a smelter costs ${stacksText(FRONTIER_SMELTER.cost)}`
         : '';
     const lantern = camp.lantern ? '; a lantern' : '';
+    const barracks = camp.barracks
+      ? `; barracks with ${camp.guards} guard(s)${camp.guardsHealing.length > 0 ? ` (${camp.guardsHealing.length} wounded)` : ''}`
+      : '';
     const defense =
       camp.defense > 0 ? `; defenses ${camp.defense}/${FRONTIER_DEFENSE.length}` : '; no defenses';
     const pen = camp.pen
       ? `; a pen of ${camp.penned}/${FRONTIER_PEN.capacity}${camp.breedIn > 0 ? `, an animal born in ${camp.breedIn} shift(s) for ${FRONTIER_PEN.hayPerBirth} hay` : ''}`
       : '';
     lines.push(
-      `${camp.deep ? 'Deep camp' : 'Camp'} ${camp.id} at ${camp.x},${camp.y}: level ${camp.level}, ring ${campRing(camp)}; ${camp.deep ? 'never upgraded' : up}${smelter}${lantern}${pen}${defense}.`,
+      `${camp.deep ? 'Deep camp' : 'Camp'} ${camp.id} at ${camp.x},${camp.y}: level ${camp.level}, ring ${campRing(camp)}; ${camp.deep ? 'never upgraded' : up}${smelter}${lantern}${pen}${barracks}${defense}.`,
     );
   }
   lines.push('', ...mapLines(state), '');

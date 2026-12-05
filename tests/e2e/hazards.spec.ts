@@ -2,8 +2,13 @@
 // saved with the hazard in it and opened as the game opens any run.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_ENCOUNTER, FRONTIER_SHIFT } from '../../src/data/frontier';
-import { createFrontier, saveFrontier, startRaid } from '../../src/engine';
+import {
+  FRONTIER_BARRACKS,
+  FRONTIER_ENCOUNTER,
+  FRONTIER_GUARD,
+  FRONTIER_SHIFT,
+} from '../../src/data/frontier';
+import { createFrontier, deployRefusal, saveFrontier, startRaid } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -319,4 +324,90 @@ test('marauders walk the map in rounds while the day waits (encounters PR 1)', a
   await expect(button).toHaveText('End shift');
   await expect(canvas).toHaveAttribute('data-marauders', '');
   await expect(page.getByTestId('lab-hint')).toContainText('stole 19 wood');
+});
+
+test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const state: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: FRONTIER_BARRACKS.minLevel })),
+    inventory: new Map([
+      ['wood', 60],
+      ['stone', 60],
+      ['coin', 100],
+      ['sword', 1],
+    ]),
+  };
+  const camp = state.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-guards').click();
+  await page.getByTestId('lab2-build-barracks').click();
+  await expect(page.getByTestId('lab2-camp-guards')).toContainText(
+    `Guards 0/${FRONTIER_BARRACKS.capacity}`,
+  );
+  await page.getByTestId('lab2-hire-guard').click();
+  await expect(page.getByTestId('lab2-camp-guards')).toContainText(
+    `Guards 1/${FRONTIER_BARRACKS.capacity}`,
+  );
+  await expect(page.getByTestId('lab-res-coin')).toHaveAttribute(
+    'data-count',
+    String(100 - FRONTIER_GUARD.coins),
+  );
+  // The sword went with the guard: another cannot be hired.
+  await expect(page.getByTestId('lab2-hire-guard')).toBeDisabled();
+});
+
+test('in a raid a guard is deployed with a tap, and strikes the marauder beside it (encounters PR 2)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const guarded: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
+  };
+  const raid = startRaid(guarded, guarded.camps[0]?.id ?? 1, 1, { s: 7 });
+  const camp = raid.camps[0] ?? { id: 1, x: 0, y: 0 };
+  // Two open squares side by side near the camp: the guard's, and the marauder's.
+  let spot: { x: number; y: number } | null = null;
+  for (let y = camp.y - 3; y <= camp.y + 3 && spot === null; y += 1) {
+    for (let x = camp.x + 2; x <= camp.x + 2; x += 1) {
+      if (
+        deployRefusal(raid, camp.id, x, y) === null &&
+        deployRefusal(raid, camp.id, x + 1, y) === null
+      )
+        spot = { x, y };
+    }
+  }
+  if (spot === null || raid.hazards.encounter === null) throw new Error('no room near the camp');
+  const at = spot;
+  const state: FrontierState = {
+    ...raid,
+    hazards: {
+      ...raid.hazards,
+      encounter: {
+        ...raid.hazards.encounter,
+        marauders: raid.hazards.encounter.marauders.map((m) => ({ ...m, x: at.x + 1, y: at.y })),
+      },
+    },
+  };
+  const canvas = await openGame(page, state);
+  await expect(page.getByTestId('lab-hint')).toContainText('1 guard ready');
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
+  await expect(page.getByTestId('lab-hint')).toContainText('Guard deployed');
+  // A tap on the marauder: the guard strikes it; a second strike must wait for the next round.
+  await tapSquare(page, canvas, at.x + 1, at.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('A hit');
+  await tapSquare(page, canvas, at.x + 1, at.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('can strike this round');
+  await page.getByTestId('lab2-end-shift').click();
+  for (let hit = 1; hit < FRONTIER_ENCOUNTER.marauderHits; hit += 1) {
+    await tapSquare(page, canvas, at.x + 1, at.y);
+    if (hit < FRONTIER_ENCOUNTER.marauderHits - 1) await page.getByTestId('lab2-end-shift').click();
+  }
+  await expect(page.getByTestId('lab-hint')).toContainText('Marauder beaten');
+  await expect(canvas).toHaveAttribute('data-marauders', '');
 });

@@ -3,7 +3,15 @@
 import { describe, expect, it } from 'vitest';
 import { raidText } from '../../src/app/lab/raidText';
 
-const base = { campId: 2, stolen: [], upgradesLost: 0, animalsTaken: 0 };
+const base = {
+  campId: 2,
+  stolen: [],
+  upgradesLost: 0,
+  animalsTaken: 0,
+  beaten: 0,
+  wonBack: [],
+  wounded: 0,
+};
 
 describe('the raid line of the night message', () => {
   it('gives the marauders’ strength and the camp’s defense when they are turned away', () => {

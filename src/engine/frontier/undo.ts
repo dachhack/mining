@@ -43,6 +43,9 @@ export function isUndoable(action: FrontierAction, outcome: FrontierOutcome): bo
   if (
     action.kind === 'endShift' ||
     action.kind === 'endRound' ||
+    action.kind === 'deployTroop' ||
+    action.kind === 'moveTroop' ||
+    action.kind === 'strikeMarauder' ||
     action.kind === 'close' ||
     action.kind === 'closeMarket'
   )
@@ -68,10 +71,13 @@ export function actLogged(
     return { outcome, log };
   }
   // Closing the market starts the day: the market's trades cannot be undone after it.
-  // A round of an encounter cannot be undone either (encounters.ts).
+  // A round of an encounter cannot be undone either, nor an order to a troop (encounters.ts, troops.ts).
   if (
     action.kind === 'endShift' ||
     action.kind === 'endRound' ||
+    action.kind === 'deployTroop' ||
+    action.kind === 'moveTroop' ||
+    action.kind === 'strikeMarauder' ||
     action.kind === 'close' ||
     action.kind === 'closeMarket'
   ) {

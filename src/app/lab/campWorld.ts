@@ -70,6 +70,11 @@ import {
   blastPlan as engineBlastPlan,
   prospects as engineProspects,
   towerRefusal as engineTowerRefusal,
+  barracksRefusal as engineBarracksRefusal,
+  guardRefusal as engineGuardRefusal,
+  deployRefusal as engineDeployRefusal,
+  moveRefusal as engineMoveRefusal,
+  strikeRefusal as engineStrikeRefusal,
   newlyCovered as engineNewlyCovered,
   placeRefusal as enginePlaceRefusal,
   seenWith,
@@ -402,6 +407,9 @@ export function campWorldFromLab(
       smelter: false,
       lantern: false,
       tower: false,
+      barracks: false,
+      guards: 0,
+      guardsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,
@@ -1045,6 +1053,58 @@ export function endRound(world: CampWorld): { world: CampWorld; raid: Raid | nul
   return { world: result.world, raid: result.raid };
 }
 
+// ----- Troops (encounters PR 2) -----
+
+/** Why a barracks cannot be built at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if it can. */
+export function barracksRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineBarracksRefusal(toFrontier(world), id);
+}
+
+/** Build a barracks at camp `id`, for its cost and 1 tap; the very same world if it cannot. */
+export function buildCampBarracks(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'buildBarracks', id }).world;
+}
+
+/** Why a guard cannot be hired at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if one can. */
+export function guardRefusal(world: CampWorld, id: number): string | null {
+  return turnRefusal(world) ?? engineGuardRefusal(toFrontier(world), id);
+}
+
+/** Hire a guard at camp `id`, for coins, a sword and 1 tap; the very same world if it cannot. */
+export function hireCampGuard(world: CampWorld, id: number): CampWorld {
+  return act(world, { kind: 'hireGuard', id }).world;
+}
+
+/** Why a guard of camp `id` cannot be deployed on (x, y) in the encounter (the engine's reason), or `null` if it can. */
+export function deployRefusal(world: CampWorld, id: number, x: number, y: number): string | null {
+  return engineDeployRefusal(toFrontier(world), id, x, y);
+}
+
+/** Deploy a guard of camp `id` on (x, y): no tap; the very same world if it cannot. */
+export function deployGuard(world: CampWorld, id: number, x: number, y: number): CampWorld {
+  return act(world, { kind: 'deployTroop', id, x, y }).world;
+}
+
+/** Why troop `troop` cannot step to (x, y) (the engine's reason), or `null` if it can. */
+export function moveRefusal(world: CampWorld, troop: number, x: number, y: number): string | null {
+  return engineMoveRefusal(toFrontier(world), troop, x, y);
+}
+
+/** Step troop `troop` to (x, y): no tap; the very same world if it cannot. */
+export function stepTroop(world: CampWorld, troop: number, x: number, y: number): CampWorld {
+  return act(world, { kind: 'moveTroop', troop, x, y }).world;
+}
+
+/** Why troop `troop` cannot strike marauder `marauder` (the engine's reason), or `null` if it can. */
+export function strikeRefusal(world: CampWorld, troop: number, marauder: number): string | null {
+  return engineStrikeRefusal(toFrontier(world), troop, marauder);
+}
+
+/** Troop `troop` strikes marauder `marauder`: no tap; the very same world if it cannot. */
+export function strikeWith(world: CampWorld, troop: number, marauder: number): CampWorld {
+  return act(world, { kind: 'strikeMarauder', troop, marauder }).world;
+}
+
 /** Close the mine: the run ends, kept as it is. */
 export function closeMine(world: CampWorld): CampWorld {
   return act(world, { kind: 'close' }).world;
@@ -1126,6 +1186,9 @@ export type CampStep =
   | { kind: 'plant'; x: number; y: number; item: string }
   // Build a camp's next defenses (hazards PR 5).
   | { kind: 'buildDefense'; id: number }
+  // Build a barracks, or hire a guard at one (encounters PR 2).
+  | { kind: 'buildBarracks'; id: number }
+  | { kind: 'hireGuard'; id: number }
   // Build a saw house or a sugar shack (owner, after the 0.17.0 build).
   | { kind: 'build'; building: string; x: number; y: number }
   // Fill a square with dirt (owner, after the 0.17.0 build).
@@ -1171,6 +1234,12 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   }
   if (step.kind === 'hangLantern') {
     return hangCampLantern(world, step.id);
+  }
+  if (step.kind === 'buildBarracks') {
+    return buildCampBarracks(world, step.id);
+  }
+  if (step.kind === 'hireGuard') {
+    return hireCampGuard(world, step.id);
   }
   if (step.kind === 'buildTower') {
     return buildCampTower(world, step.id);

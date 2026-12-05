@@ -111,6 +111,10 @@ export interface Raid {
   upgradesLost: number;
   /** Penned animals they took. */
   animalsTaken: number;
+  /** Marauders the troops beat, the loot won back from them, and guards wounded (troops.ts). */
+  beaten: number;
+  wonBack: ItemStack[];
+  wounded: number;
 }
 
 /**
@@ -183,6 +187,9 @@ export function raidCamp(
     stolen: [] as ItemStack[],
     upgradesLost: 0,
     animalsTaken: 0,
+    beaten: 0,
+    wonBack: [],
+    wounded: 0,
   };
   if (shortfall <= 0) {
     return { state, raid: { ...base, turnedAway: true } };
@@ -196,6 +203,9 @@ export function raidCamp(
       stolen: looted.stolen,
       upgradesLost: looted.upgradesLost,
       animalsTaken: looted.animalsTaken,
+      beaten: 0,
+      wonBack: [],
+      wounded: 0,
     },
   };
 }

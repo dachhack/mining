@@ -18,7 +18,7 @@ import type { RngState } from '../rng';
  * not loaded into a new shape. Separate from the old game's STATE_VERSION
  * while the two rule sets live side by side.
  */
-export const FRONTIER_STATE_VERSION = 34; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`. 34: `hazards.encounter`.
+export const FRONTIER_STATE_VERSION = 35; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`. 34: `hazards.encounter`. 35: a camp's `barracks`, `guards` and `guardsHealing`; an encounter's `troops`, `nextTroopId`, `beaten` and `wonBack`; a marauder's `hits`.
 
 /** What grows on a square: nothing, grass, a tree, an apple tree or a maple tree. */
 export const NO_FEATURE = 0;
@@ -119,6 +119,12 @@ export interface FrontierCamp {
   smelter: boolean;
   /** True once a copper lantern is hung at this camp: its ring is wider (FRONTIER_LANTERN). */
   lantern: boolean;
+  /** True once a barracks is built here (FRONTIER_BARRACKS): it holds the camp's troops. */
+  barracks: boolean;
+  /** The guards hired at this camp's barracks, wounded ones too (FRONTIER_GUARD). */
+  guards: number;
+  /** One number for each wounded guard: the shifts it still rests before it can be deployed again. */
+  guardsHealing: number[];
   /** True once a watch tower is built here, over the lantern: the ring is wider still (FRONTIER_WATCH_TOWER). */
   tower: boolean;
   /** True for a deep camp at its second level: a wider ring, and its own ground can be dug (shaft.ts). */
@@ -275,6 +281,23 @@ export interface FrontierMarauder {
   leaving: boolean;
   /** What it carries off: lost for good when it steps off the map. */
   loot: ItemStack[];
+  /** Strikes it can still take (FRONTIER_ENCOUNTER.marauderHits at the start): at 0 it is beaten. */
+  hits: number;
+}
+
+/** A troop on the map in an encounter (troops.ts): a guard of camp `campId`'s barracks. */
+export interface FrontierTroop {
+  id: number;
+  kind: 'guard';
+  campId: number;
+  x: number;
+  y: number;
+  /** Strikes it can still take (FRONTIER_GUARD.hits at the start): at 0 it is wounded. */
+  hits: number;
+  /** Squares it may still step this round. */
+  stepsLeft: number;
+  /** True once it has struck this round. */
+  struck: boolean;
 }
 
 /**
@@ -297,6 +320,14 @@ export interface FrontierEncounter {
   stolen: ItemStack[];
   upgradesLost: number;
   animalsTaken: number;
+  /** The player's troops on the map (troops.ts). */
+  troops: FrontierTroop[];
+  nextTroopId: number;
+  /** How many marauders the troops have beaten, and how many troops were wounded. */
+  beaten: number;
+  wounded: number;
+  /** Loot the troops won back from beaten marauders: it is in the store again. */
+  wonBack: ItemStack[];
 }
 
 export interface FrontierHazards {
