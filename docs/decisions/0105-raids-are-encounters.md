@@ -87,3 +87,10 @@ The owner: "Let's make sure everyone isn't Caucasian". The sheets were redrawn w
 different people: the guard is a Black man, the archer an East Asian woman, the knight (seen only with his helmet off,
 in the wounded row) a South Asian man, and the bearded marauder is brown-skinned, as the woman marauder already was.
 The hooded and the old marauder are unchanged. New people added later should keep the cast mixed.
+
+## Nothing is cut off at a frame's edge
+
+The owner's once-over found heads and the dragons' breath clipped. The cutter used to trim a margin off every cell;
+it now keeps the whole cell and fits every drawing inside its frame with a small margin, so figures are about 5%
+smaller in their square. The woman marauder has a new side walk (her head looked back). The dragons' breath was cut off
+in the generated art itself and is rounded into a tip for now; a proper flame belongs with the dragon encounter (PR 4).
