@@ -41,15 +41,13 @@ export const CAMP_LOOK = {
   /** How long each frame of a marauder's walk shows. */
   marauderFrameMs: 110,
   /**
-   * A dragon's breath (art.ts, `breath`): how long it shows, each frame, its
-   * fade at the end; where the mouth is from the dragon's middle and the least
-   * length of the breath, both in squares; and its width as a share of its length.
+   * A dragon's breath (art.ts, `breath`), drawn one square across: how long it shows, each frame, its fade at the
+   * end, and where the mouth is from the dragon's middle, in squares.
    */
   breathMs: 1500,
   breathFrameMs: 110,
   breathFadeMs: 350,
   breathMouth: 0.8,
-  breathMinLength: 1.4,
   /** A defeat (a marauder turned away, a dragon driven off): how long it shows, each frame, and its fade at the end. */
   defeatMs: 1800,
   defeatFrameMs: 220,

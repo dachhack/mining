@@ -100,5 +100,6 @@ in the generated art itself and is rounded into a tip for now; a proper flame be
 The owner: "Maybe we make the dragon fire a separate sprite so it can have its own movement." `breath.webp` has fire
 and frost, each catching (4 frames) and then roaring in a loop; it blows down its frame from the top centre, where the
 mouth is. The dragons' breath rows now only open the jaws. When a dragon attacks in the day, the screen turns it to the
-square it attacks and plays the breath from its mouth to that square (`CAMP_LOOK.breathMs` and its neighbours); the
+square it attacks and plays the breath at its mouth, one square across (the owner, after a first build that stretched it: "The breath
+sprite gets cut off. Maybe keep it to one square size"), every frame whole inside its square (`CAMP_LOOK.breathMs` and its neighbours); the
 blue dragon breathes frost. It is a picture only: the attack itself is the engine's, as before.

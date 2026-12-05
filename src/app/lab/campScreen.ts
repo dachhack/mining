@@ -1585,13 +1585,11 @@ export function mountCampLab(
         const breathAge = breath === undefined ? Infinity : now - breath.at;
         const breathing = breath !== undefined && breathAge < CAMP_LOOK.breathMs;
         let heading = Math.atan2(dragon.dy, dragon.dx);
-        let reach = 0; // from the dragon's middle to the square it breathes at, in pixels
         if (breathing) {
           const target = toPx(breath.x, breath.y);
           const tx = target.px + c / 2 - mx;
           const ty = target.py + c / 2 - my;
-          reach = Math.hypot(tx, ty);
-          if (reach > 1) heading = Math.atan2(ty, tx);
+          if (Math.hypot(tx, ty) > 1) heading = Math.atan2(ty, tx);
         }
         const look = dragon.id % DRAGON_LOOKS;
         ctx.save();
@@ -1614,8 +1612,7 @@ export function mountCampLab(
           ) || drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
         if (breathing && hasPicture) {
           // The breath: it catches (4 frames), then roars in a loop, then fades.
-          // Its frame is as long as from the mouth to the square, and blows down
-          // the dragon's own picture, so it turns with the dragon.
+          // It blows down the dragon's own picture, so it turns with the dragon.
           const frost = look === FROST_DRAGON_LOOK;
           const rows = SPRITE_ROWS.breath;
           const row =
@@ -1626,10 +1623,10 @@ export function mountCampLab(
               : frost
                 ? rows.frost
                 : rows.fire;
+          // One square across, starting at the mouth (owner: "Maybe keep it to one square size").
           const mouth = c * CAMP_LOOK.breathMouth;
-          const length = Math.max(c * CAMP_LOOK.breathMinLength, reach - mouth + c * 0.5);
           ctx.globalAlpha = Math.min(1, (CAMP_LOOK.breathMs - breathAge) / CAMP_LOOK.breathFadeMs);
-          drawSprite(ctx, 'breath', row, breathFrame, 0, mouth + length / 2, length, false);
+          drawSprite(ctx, 'breath', row, breathFrame, 0, mouth + c / 2, c, false);
           ctx.globalAlpha = 1;
         }
         ctx.restore();
