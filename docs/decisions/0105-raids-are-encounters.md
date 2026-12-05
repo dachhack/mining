@@ -41,6 +41,14 @@ encounter itself, with marauders and no troops yet.
   round" while they are there, the hint says the round and what they are
   doing, and a tap on the map only repeats it. A run saved in the middle of a
   raid opens in it.
+- **Movement sprites** (owner, on this PR: "If we could do movement sprites
+  that would be awesome"). `public/art/sprites/marauder.webp` is a sheet of
+  4-frame walks, 128 px a frame: walking (side), walking away (back), and
+  walking with a loot sack and a torch. It was made with the owner's image
+  tool from the marauder icon as the reference, on flat magenta, and cut out.
+  `art.ts` (`SPRITES`, `drawSprite`) draws a frame, mirrored to walk left; the
+  frames turn while a marauder walks its round (`CAMP_LOOK.marauderStepMs`,
+  `marauderFrameMs`), and one that has looted uses the loot row.
 - **Checks.** `tests/engine/frontierEncounter.test.ts`; a browser test in
   `tests/e2e/hazards.spec.ts`; the simulator's policies end rounds, and its
   rules check that nothing else is done during an encounter, that a round

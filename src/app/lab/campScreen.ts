@@ -232,7 +232,16 @@ import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
 import { unfedText } from './unfedText';
-import { SHEEP_LOOKS, artUrl, drawIcon, iconsSettled, loadIcons, MUSHROOM_ICONS } from './art';
+import {
+  SHEEP_LOOKS,
+  artUrl,
+  drawIcon,
+  drawSprite,
+  iconsSettled,
+  loadIcons,
+  loadSprites,
+  MUSHROOM_ICONS,
+} from './art';
 import { penFull, readyText, smelterState } from './campReady';
 import type { IconName } from './art';
 import { runSummary, showRunEnd } from './runEnd';
@@ -1580,15 +1589,25 @@ export function mountCampLab(
         marauderPointers += 1;
         continue;
       }
-      if (!drawIcon(ctx, 'marauder', mx, my, c * 1.5)) drawMarauder(ctx, mx, my, c);
-      if (marauder.leaving && marauder.loot.length > 0) {
-        // Carrying loot: a small sack mark.
-        ctx.save();
-        ctx.font = `${Math.round(c * 0.5)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('💰', mx + c * 0.4, my - c * 0.4);
-        ctx.restore();
+      // Its walk (art.ts, `SPRITES.marauder`): the frames turn while it is
+      // on the move; it stands on the passing frame. It faces the way it
+      // walks, or its camp (or the nearer side edge, leaving) when standing.
+      const walking =
+        march !== undefined &&
+        now - march.at < CAMP_LOOK.marauderStepMs &&
+        (march.x !== marauder.x || march.y !== marauder.y);
+      const camp = world.camps.find((k) => k.id === world.hazards.encounter?.campId);
+      const aimX = marauder.leaving
+        ? marauder.x < world.lab.state.size.x / 2
+          ? -1
+          : 1
+        : (camp?.x ?? marauder.x) - marauder.x;
+      const dx = walking && march !== undefined ? marauder.x - march.x : aimX;
+      const dy = walking && march !== undefined ? marauder.y - march.y : 0;
+      const row = marauder.leaving ? 2 : dy < 0 && Math.abs(dy) > Math.abs(dx) ? 1 : 0;
+      const frame = walking ? Math.floor(now / CAMP_LOOK.marauderFrameMs) : 1;
+      if (!drawSprite(ctx, 'marauder', row, frame, mx, my - c * 0.25, c * 1.7, dx < 0)) {
+        if (!drawIcon(ctx, 'marauder', mx, my, c * 1.5)) drawMarauder(ctx, mx, my, c);
       }
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
@@ -5755,6 +5774,7 @@ export function mountCampLab(
 
   /** How many times the map has been drawn again for a picture that loaded: part of what the kept picture depends on. */
   let artDraws = 0;
+  loadSprites(() => draw());
   loadIcons(() => {
     artDraws += 1;
     canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';

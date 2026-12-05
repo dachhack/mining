@@ -88,6 +88,65 @@ export function artUrl(path: string): string {
 
 /** The icons that have loaded, ready to draw. */
 const loaded = new Map<IconName, HTMLImageElement>();
+/**
+ * Walk-cycle sprite sheets (owner, on the encounters build: "If we could do
+ * movement sprites that would be awesome"): the file in public/art/sprites,
+ * a grid of square frames, 4 across. Each row is one way of walking; the
+ * character faces right in the side rows and is mirrored to walk left.
+ */
+const SPRITES = {
+  // Rows: 0 walking (side), 1 walking away (back), 2 walking with loot (side).
+  marauder: { file: 'marauder', frames: 4, rows: 3 },
+} as const;
+
+export type SpriteName = keyof typeof SPRITES;
+
+const sprites = new Map<SpriteName, HTMLImageElement>();
+let spritesStarted = false;
+
+/** Start loading the sprite sheets (once); `onChange` is called as each loads. */
+export function loadSprites(onChange: () => void): void {
+  if (spritesStarted) return;
+  spritesStarted = true;
+  for (const name of Object.keys(SPRITES) as SpriteName[]) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = (): void => {
+      sprites.set(name, img);
+      onChange();
+    };
+    img.src = artUrl(`sprites/${SPRITES[name].file}.webp`);
+  }
+}
+
+/**
+ * Draw frame `frame` of row `row` of sprite sheet `name`, centred on
+ * (cx, cy), `size` pixels across, mirrored left to right if `mirror`.
+ * Returns whether it drew (false until the sheet has loaded).
+ */
+export function drawSprite(
+  ctx: CanvasRenderingContext2D,
+  name: SpriteName,
+  row: number,
+  frame: number,
+  cx: number,
+  cy: number,
+  size: number,
+  mirror: boolean,
+): boolean {
+  const img = sprites.get(name);
+  if (img === undefined) return false;
+  const sheet = SPRITES[name];
+  const cell = img.width / sheet.frames;
+  const col = ((frame % sheet.frames) + sheet.frames) % sheet.frames;
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.drawImage(img, col * cell, row * cell, cell, cell, -size / 2, -size / 2, size, size);
+  ctx.restore();
+  return true;
+}
+
 /** True once every icon has loaded or failed: nothing more will change. */
 let settled = false;
 
