@@ -238,6 +238,7 @@ import {
   artUrl,
   drawIcon,
   DRAGON_LOOKS,
+  FROST_DRAGON_LOOK,
   MARAUDER_LOOKS,
   SPRITE_ROWS,
   drawSprite,
@@ -806,6 +807,13 @@ export function mountCampLab(
     mirror: boolean;
     at: number;
   }[] = [];
+  /**
+   * The dragons breathing now, by dragon: when it began (screen time) and the
+   * square it breathes at. The fire is a sprite of its own, drawn from the
+   * dragon's mouth (owner: "so it can have its own movement").
+   */
+  const breaths = new Map<number, { x: number; y: number; at: number }>();
+  let breathsBegun = 0;
   /** Where each marauder stood before the last round, and when it ended: it walks from there (encounters). */
   const lastMarch = new Map<number, { x: number; y: number; at: number }>();
 
@@ -1374,6 +1382,7 @@ export function mountCampLab(
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
+      [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     const preview = (mode.kind === 'placing' && mode.target !== null) || held !== null;
     const stillKey: unknown[] = [
@@ -1571,23 +1580,58 @@ export function mountCampLab(
       } else {
         // The dragon's picture spreads its wings over its neighbours.
         // Its head points down the screen in the picture: turned to its heading.
+        // While it breathes it turns to what it breathes at and opens its jaws.
+        const breath = breaths.get(dragon.id);
+        const breathAge = breath === undefined ? Infinity : now - breath.at;
+        const breathing = breath !== undefined && breathAge < CAMP_LOOK.breathMs;
+        let heading = Math.atan2(dragon.dy, dragon.dx);
+        let reach = 0; // from the dragon's middle to the square it breathes at, in pixels
+        if (breathing) {
+          const target = toPx(breath.x, breath.y);
+          const tx = target.px + c / 2 - mx;
+          const ty = target.py + c / 2 - my;
+          reach = Math.hypot(tx, ty);
+          if (reach > 1) heading = Math.atan2(ty, tx);
+        }
+        const look = dragon.id % DRAGON_LOOKS;
         ctx.save();
         ctx.translate(mx, my);
-        ctx.rotate(Math.atan2(dragon.dy, dragon.dx) - Math.PI / 2);
+        ctx.rotate(heading - Math.PI / 2);
         // Its look (art.ts, `dragons`), by its number; its wings beat while it flies.
         const flying = flight !== undefined && now - flight.at < flight.ms;
         const beat = flying ? Math.floor(now / CAMP_LOOK.dragonFrameMs) : 0;
+        const breathFrame = Math.floor(breathAge / CAMP_LOOK.breathFrameMs);
         const hasPicture =
           drawSprite(
             ctx,
             'dragons',
-            SPRITE_ROWS.dragon.fly + (dragon.id % DRAGON_LOOKS),
-            beat,
+            (breathing ? SPRITE_ROWS.dragon.breath : SPRITE_ROWS.dragon.fly) + look,
+            breathing ? Math.min(3, breathFrame) : beat,
             0,
             0,
             c * 2.2,
             false,
           ) || drawIcon(ctx, 'dragon', 0, 0, c * 2.2);
+        if (breathing && hasPicture) {
+          // The breath: it catches (4 frames), then roars in a loop, then fades.
+          // Its frame is as long as from the mouth to the square, and blows down
+          // the dragon's own picture, so it turns with the dragon.
+          const frost = look === FROST_DRAGON_LOOK;
+          const rows = SPRITE_ROWS.breath;
+          const row =
+            breathFrame < 4
+              ? frost
+                ? rows.frostStart
+                : rows.fireStart
+              : frost
+                ? rows.frost
+                : rows.fire;
+          const mouth = c * CAMP_LOOK.breathMouth;
+          const length = Math.max(c * CAMP_LOOK.breathMinLength, reach - mouth + c * 0.5);
+          ctx.globalAlpha = Math.min(1, (CAMP_LOOK.breathMs - breathAge) / CAMP_LOOK.breathFadeMs);
+          drawSprite(ctx, 'breath', row, breathFrame, 0, mouth + length / 2, length, false);
+          ctx.globalAlpha = 1;
+        }
         ctx.restore();
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
@@ -2059,6 +2103,21 @@ export function mountCampLab(
       }
     }
     if (lastFlight.size > 0) cues.start();
+  }
+
+  /** Take the dragons' news (campWorld.ts): each attack starts that dragon's breath at its square. */
+  function dragonNewsNow(): DragonAttack[] {
+    const news = takeDragonNews();
+    for (const attack of news) {
+      breaths.set(attack.dragonId, { x: attack.x, y: attack.y, at: performance.now() });
+    }
+    if (news.length > 0) {
+      cues.start();
+      // For the tests: how many breaths have begun.
+      breathsBegun += news.length;
+      canvas.dataset['breaths'] = String(breathsBegun);
+    }
+    return news;
   }
 
   function noteSteps(before: Animal[]): void {
@@ -2588,6 +2647,7 @@ export function mountCampLab(
       [...lastStep.values()].some((step) => now - step.at < CAMP_LOOK.animalSlideMs) ||
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
+      [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     return effects.length > 0 || sliding || (mode.kind === 'placing' && mode.target !== null);
   });
@@ -4517,7 +4577,7 @@ export function mountCampLab(
     world = next;
     if (earned.length > 0) showFeats(earned);
     // Say a dragon's attack even if the action says nothing more.
-    const news = takeDragonNews();
+    const news = dragonNewsNow();
     if (news.length > 0) {
       dragonLine = news.map(dragonText).join(' ');
       hint.textContent = dragonLine;
@@ -4874,7 +4934,7 @@ export function mountCampLab(
   function setHint(text: string, warn: boolean | 'hard'): void {
     // A dragon attacked with the taps just spent (owner, after the 0.25.0
     // build): its news leads whatever the action itself says.
-    const news = takeDragonNews();
+    const news = dragonNewsNow();
     if (news.length > 0) dragonLine = news.map(dragonText).join(' ');
     hint.textContent = dragonLine === '' ? text : `${dragonLine} ${text}`.trim();
     if (dragonLine !== '') warn = true;

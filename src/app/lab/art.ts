@@ -123,9 +123,16 @@ const SPRITES = {
   knight: { file: 'knight', frames: 4, rows: 9 },
   dog: { file: 'dog', frames: 4, rows: 9 },
   // Four dragons ("Same for dragons"), seen from above with the head down the
-  // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: its breath; 8 to
-  // 11: its defeat (SPRITE_ROWS.dragon gives the first row of each set).
+  // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: it opens its jaws
+  // to breathe (no flame: that is `breath`); 8 to 11: its defeat
+  // (SPRITE_ROWS.dragon gives the first row of each set).
   dragons: { file: 'dragons', frames: 4, rows: 12 },
+  // The dragons' breath, apart from the dragon (owner: "Maybe we make the
+  // dragon fire a separate sprite so it can have its own movement"). It blows
+  // down the picture from the top centre of its frame, where the mouth is.
+  // Rows (SPRITE_ROWS.breath): fire catching, fire roaring (a loop), frost
+  // catching, frost blowing (a loop).
+  breath: { file: 'breath', frames: 4, rows: 4 },
 } as const;
 
 /** Which row of a sheet is which animation. */
@@ -143,12 +150,15 @@ export const SPRITE_ROWS = {
     wounded: 8,
   },
   dragon: { fly: 0, breath: 4, defeat: 8 },
+  breath: { fireStart: 0, fire: 1, frostStart: 2, frost: 3 },
 } as const;
 
 /** The marauders' looks: each marauder keeps one, by its number. */
 export const MARAUDER_LOOKS: SpriteName[] = ['marauder1', 'marauder2', 'marauder3', 'marauder4'];
 /** How many dragon looks the `dragons` sheet has: each dragon keeps one, by its number. */
 export const DRAGON_LOOKS = 4;
+/** Which dragon look breathes frost (the blue one); the others breathe fire. */
+export const FROST_DRAGON_LOOK = 3;
 
 export type SpriteName = keyof typeof SPRITES;
 

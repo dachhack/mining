@@ -94,3 +94,11 @@ The owner's once-over found heads and the dragons' breath clipped. The cutter us
 it now keeps the whole cell and fits every drawing inside its frame with a small margin, so figures are about 5%
 smaller in their square. The woman marauder has a new side walk (her head looked back). The dragons' breath was cut off
 in the generated art itself and is rounded into a tip for now; a proper flame belongs with the dragon encounter (PR 4).
+
+## The dragon's breath is its own sprite
+
+The owner: "Maybe we make the dragon fire a separate sprite so it can have its own movement." `breath.webp` has fire
+and frost, each catching (4 frames) and then roaring in a loop; it blows down its frame from the top centre, where the
+mouth is. The dragons' breath rows now only open the jaws. When a dragon attacks in the day, the screen turns it to the
+square it attacks and plays the breath from its mouth to that square (`CAMP_LOOK.breathMs` and its neighbours); the
+blue dragon breathes frost. It is a picture only: the attack itself is the engine's, as before.

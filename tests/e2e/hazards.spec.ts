@@ -91,6 +91,8 @@ test('a dragon attacks after a tap, and the hint says so (owner, after the 0.25.
   await page.getByTestId('lab2-recipe-make-hay').click();
   await page.getByTestId('lab2-book-close').click();
   await expect(page.getByTestId('lab-hint')).toContainText('🐉 A dragon');
+  // Its breath is a sprite of its own, begun at the attack (owner: "so it can have its own movement").
+  await expect(page.getByTestId('lab-map')).toHaveAttribute('data-breaths', '1');
 });
 
 test('making in the recipe book: the row says how many you have, and shows what was just made', async ({
