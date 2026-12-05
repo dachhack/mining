@@ -189,7 +189,7 @@ describe('the long-press dig of a 3 x 3', () => {
   });
 
   it('gathers where nothing can be dug, never catches an animal, and without miners costs a tap a square', () => {
-    const animals = [{ id: 1, x: C.x, y: C.y, facing: 0 }];
+    const animals = [{ id: 1, x: C.x, y: C.y, facing: 0, restTaps: 99 }];
     const w = world({
       top: 'H', // hard rock: a base camp cannot dig it
       animals,

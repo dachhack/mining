@@ -186,11 +186,11 @@ describe('clay', () => {
 });
 
 describe('roaming animals (they move at End shift, plan A4)', () => {
-  it('stand still during a shift, then move the same way for a seed when it ends', () => {
+  it('wander as taps are spent, and move the same way for a seed when a shift ends', () => {
     const start = holding(newCampWorld(110), { wood: 99, apple: 99 });
-    // Taps do not move them.
+    // A tap counts every animal's rest down (owner, on build 302; the engine's animals.ts).
     const tapped = campTap(start, (start.camps[0]?.x ?? 0) + 2, start.camps[0]?.y ?? 0).world;
-    expect(tapped.surface.animals).toEqual(start.surface.animals);
+    expect(tapped.surface.animals).not.toEqual(start.surface.animals);
     let a = start;
     let b = start;
     for (let i = 0; i < 5; i += 1) {
@@ -209,8 +209,8 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
     let w = campWorldFromState(1, state, MID, 2, {
       ...withFeature(bareSurface(state), 4, 9, TREE),
       animals: [
-        { id: 1, x: 3, y: 9 },
-        { id: 2, x: 5, y: 10 },
+        { id: 1, x: 3, y: 9, restTaps: 99 },
+        { id: 2, x: 5, y: 10, restTaps: 99 },
       ],
       nextAnimalId: 3,
       rng: 12345,
@@ -265,7 +265,7 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
     const state = cube();
     const w = campWorldFromState(1, state, MID, MID, {
       ...bareSurface(state),
-      animals: [{ id: 1, x: AT.x, y: AT.y }],
+      animals: [{ id: 1, x: AT.x, y: AT.y, restTaps: 99 }],
       nextAnimalId: 2,
     });
     const caught = campTap(w, AT.x, AT.y);
@@ -289,7 +289,7 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
     const state = cube();
     const w = campWorldFromState(1, state, MID, MID, {
       ...bareSurface(state),
-      animals: [{ id: 1, x: 0, y: 0 }],
+      animals: [{ id: 1, x: 0, y: 0, restTaps: 99 }],
     });
     expect(campTap(w, 0, 0).kind).toBe('fog');
   });

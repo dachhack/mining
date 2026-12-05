@@ -61,7 +61,7 @@ describe('a dragon at night (hazards plan, section 4)', () => {
     const animals: FrontierAnimal[] = [];
     let id = 1;
     for (let y = MID - 6; y <= MID - 2; y += 1) {
-      for (let x = MID - 6; x <= MID + 6; x += 1) animals.push({ id: id++, x, y });
+      for (let x = MID - 6; x <= MID + 6; x += 1) animals.push({ id: id++, x, y, restTaps: 99 });
     }
     for (let seed = 1; seed <= 50; seed += 1) {
       const w = withDragon(world({ animals }), MID, MID - 4);
@@ -266,7 +266,7 @@ describe('a dragon in the day (owner, after the 0.25.0 build: "Let\'s make drago
   });
 
   it('eats the nearest animal, if one is nearer than any grass or tree', () => {
-    const animal: FrontierAnimal = { id: 7, x: 8, y: 10 };
+    const animal: FrontierAnimal = { id: 7, x: 8, y: 10, restTaps: 99 };
     const base = {
       ...world({ inventory: { grass: 9 }, features: [{ x: 9, y: 3, feature: GRASS }] }),
       animals: [animal],

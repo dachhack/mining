@@ -63,8 +63,8 @@ describe('the surface (plan A3)', () => {
     const w = world({
       features: [{ ...AT, feature: GRASS }],
       animals: [
-        { id: 1, x: AT.x, y: AT.y },
-        { id: 2, x: MID, y: MID },
+        { id: 1, x: AT.x, y: AT.y, restTaps: 99 },
+        { id: 2, x: MID, y: MID, restTaps: 99 },
       ],
     });
     const caught = frontierTap(w, AT.x, AT.y);
@@ -80,7 +80,7 @@ describe('the surface (plan A3)', () => {
   it('takes nothing in the fog', () => {
     const w = world({
       features: [{ x: 0, y: 0, feature: TREE }],
-      animals: [{ id: 1, x: 1, y: 0 }],
+      animals: [{ id: 1, x: 1, y: 0, restTaps: 99 }],
     });
     expect(frontierTap(w, 0, 0).kind).toBe('fog');
     expect(frontierTap(w, 0, 0).state).toBe(w);

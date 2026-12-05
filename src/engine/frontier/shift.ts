@@ -61,6 +61,7 @@ import { plant, plantRefusal } from './farming';
 import { rainfall } from './rain';
 import { drainPumps, isFlooded } from './water';
 import { burnFires } from './fire';
+import { animalsOnTaps, drawAnimalRest } from './animals';
 import { nightOfDragons, dragonsOnTaps } from './dragons';
 import type { DragonAttack } from './dragons';
 import { earnFeats } from './feats';
@@ -348,7 +349,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
     }
     const at = edge[Math.floor(nextFloat(rng) * edge.length)];
     if (at !== undefined) {
-      animals = [...animals, { id: nextAnimalId, x: at.x, y: at.y }];
+      animals = [...animals, { id: nextAnimalId, x: at.x, y: at.y, restTaps: drawAnimalRest(rng) }];
       nextAnimalId += 1;
       newAnimals = 1;
     }
@@ -631,7 +632,8 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
   const taps = state.tapsLeft - alone.state.tapsLeft;
   let outcome = alone;
   if (action.kind !== 'endShift' && taps > 0) {
-    const dragons = dragonsOnTaps(alone.state, taps);
+    // The animals wander first (animals.ts), then the dragons.
+    const dragons = dragonsOnTaps(animalsOnTaps(alone.state, taps), taps);
     outcome = { ...alone, state: dragons.state, attacks: dragons.attacks };
   }
   // The accomplishments the action earned (feats.ts).

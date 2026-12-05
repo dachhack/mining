@@ -5312,8 +5312,16 @@ export function mountCampLab(
       // apple cannot (owner, question 141): it is noted, so Undo plays it
       // again, but never takes it back.
       const undoable = result.harvest.kind === 'grass' || result.harvest.kind === 'felled';
-      remember({ kind: 'tap', x, y }, undoable);
-      setWorld(result.world);
+      if (result.harvest.kind === 'caught') {
+        // A catch starts a new history (the engine's undo.ts): the animals
+        // wander with every tap, so nothing before a catch can be played again.
+        setWorld(result.world);
+        history = emptyHistory(result.world);
+        showUndo();
+      } else {
+        remember({ kind: 'tap', x, y }, undoable);
+        setWorld(result.world);
+      }
       const extra = result.harvest.extra;
       setHint(
         extra === null
@@ -5336,6 +5344,7 @@ export function mountCampLab(
     effects = effects.filter((e) => !(e.x === x && e.y === y));
     remember({ kind: 'tap', x, y });
     const dragonsBeforeTap = world.hazards.dragons;
+    const animalsBeforeTap = world.surface.animals;
     const hadHoard = world.turn.feats.includes('hoard');
     const keystonesBefore = world.lab.counts.get('keystone') ?? 0;
     setWorld(result.world);
@@ -5346,6 +5355,8 @@ export function mountCampLab(
     }
     // The dragons flew on a square: they glide there (hazards PR 4).
     noteFlights(dragonsBeforeTap, CAMP_LOOK.dragonStepMs);
+    // The animals wander with every tap (the engine's animals.ts): they slide to where they stepped.
+    noteSteps(animalsBeforeTap);
     // An heirloom or a keystone brought up is named (owner, after the 0.28.0
     // build: they are the family's, and the run's goals).
     const dug = result.tap?.result.yields ?? [];

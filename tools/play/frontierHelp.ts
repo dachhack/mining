@@ -86,6 +86,7 @@ export function frontierHelpText(): string {
     `  A new camp costs ${cost(FRONTIER_NEW_CAMP_COST)}. A camp can be demolished once other camps' rings`,
     '  cover its 3 x 3; it gives nothing back.',
     ...levels,
+    `- Animals wander: each steps a square every ${FRONTIER_SURFACE.animalRestTaps[0]} to ${FRONTIER_SURFACE.animalRestTaps[1]} taps you spend. A catch cannot be undone, nor anything before it.`,
     `- At the end of each shift: animals take ${s.animalStepsPerShift} steps (a new one walks in every ${s.animalEveryShifts} shifts);`,
     `  an apple tree picked bare has its apples back ${s.appleRegrowShifts} shifts later; a felled tree grows back`,
     `  ${s.treeRegrowShifts} shifts later, unless its square was mined or a camp stands on it; upkeep is paid:`,

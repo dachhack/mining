@@ -175,7 +175,7 @@ describe('planting (plan section 6.2)', () => {
     const base = world({
       inventory: { sapling: 2 },
       features: [{ x: AT.x, y: AT.y + 1, feature: GRASS }],
-      animals: [{ id: 1, x: AT.x, y: AT.y + 2 }],
+      animals: [{ id: 1, x: AT.x, y: AT.y + 2, restTaps: 99 }],
       special: [{ x: AT.x, y: AT.y + 3, char: '#' }],
     });
     const twice = frontierAct(base, { kind: 'plant', x: AT.x, y: AT.y, item: 'sapling' }).state;

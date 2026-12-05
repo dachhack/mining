@@ -354,7 +354,7 @@ describe('felled trees grow back (owner, question 157: "Trees regrow slowly")', 
     ].map((s) => ({ ...s, feature: TREE as Feature })); // `as`: map would widen TREE to a plain number
     const w0 = world({
       features: around,
-      animals: [{ id: 1, ...AT }],
+      animals: [{ id: 1, ...AT, restTaps: 99 }],
       inventory: { wood: 99, apple: 99 },
     });
     const stumps = [...w0.stumps];
