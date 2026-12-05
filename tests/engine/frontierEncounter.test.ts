@@ -2,7 +2,7 @@
 // onto the map and make for a camp, in rounds, while the shift is paused.
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_ENCOUNTER, FRONTIER_RAID } from '../../src/data/frontier';
-import { frontierAct, startRaid } from '../../src/engine';
+import { frontierAct, marauderDef, startRaid } from '../../src/engine';
 import type { FrontierState, Raid } from '../../src/engine';
 import { MID, SIDE, world } from './frontierHelpers';
 
@@ -55,7 +55,7 @@ describe('a raid is an encounter on the map', () => {
     const after = frontierAct(w, { kind: 'endRound' }).state.hazards.encounter?.marauders[0];
     if (before === undefined || after === undefined) throw new Error('no marauder');
     const far = (m: { x: number; y: number }): number => Math.abs(m.x - MID) + Math.abs(m.y - MID);
-    expect(far(before) - far(after)).toBe(FRONTIER_ENCOUNTER.marauderSteps);
+    expect(far(before) - far(after)).toBe(marauderDef(before.kind).steps);
     expect(frontierAct(w, { kind: 'endRound' }).state.hazards.encounter?.round).toBe(2);
   });
 

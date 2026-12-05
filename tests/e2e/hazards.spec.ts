@@ -6,6 +6,7 @@ import {
   FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
+  FRONTIER_MARAUDER_KINDS,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
 import { createFrontier, deployRefusal, saveFrontier, startRaid } from '../../src/engine';
@@ -37,6 +38,9 @@ async function tapSquare(page: Page, canvas: Locator, x: number, y: number): Pro
     box.y + (y - Number(data['camY']) + 0.5) * c,
   );
 }
+
+/** Strikes a plain raider takes (FRONTIER_MARAUDER_KINDS). */
+const RAIDER_HITS = FRONTIER_MARAUDER_KINDS.find((d) => d.kind === 'raider')?.hits ?? 2;
 
 test('a fire on the map is put out with a tap (hazards PR 3)', async ({ page }) => {
   const start = createFrontier(110);
@@ -389,7 +393,14 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
       ...raid.hazards,
       encounter: {
         ...raid.hazards.encounter,
-        marauders: raid.hazards.encounter.marauders.map((m) => ({ ...m, x: at.x + 1, y: at.y })),
+        // A plain raider, whatever kind was drawn.
+        marauders: raid.hazards.encounter.marauders.map((m) => ({
+          ...m,
+          kind: 'raider' as const,
+          hits: RAIDER_HITS,
+          x: at.x + 1,
+          y: at.y,
+        })),
       },
     },
   };
@@ -404,10 +415,10 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await tapSquare(page, canvas, at.x + 1, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('can strike this round');
   await page.getByTestId('lab2-end-shift').click();
-  for (let hit = 1; hit < FRONTIER_ENCOUNTER.marauderHits; hit += 1) {
+  for (let hit = 1; hit < RAIDER_HITS; hit += 1) {
     await tapSquare(page, canvas, at.x + 1, at.y);
-    if (hit < FRONTIER_ENCOUNTER.marauderHits - 1) await page.getByTestId('lab2-end-shift').click();
+    if (hit < RAIDER_HITS - 1) await page.getByTestId('lab2-end-shift').click();
   }
-  await expect(page.getByTestId('lab-hint')).toContainText('Marauder beaten');
+  await expect(page.getByTestId('lab-hint')).toContainText('Raider beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
 });

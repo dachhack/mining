@@ -4,7 +4,7 @@
   "engineVersion": "0.40.0",
   "seed": 10,
   "stepCount": 7865,
-  "expectedHash": "95ea3acf4fbf4210",
+  "expectedHash": "6c90113d7a9c72cc",
   "steps": [
     "tap 15,17",
     "tap 16,13",

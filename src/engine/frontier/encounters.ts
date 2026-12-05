@@ -9,7 +9,7 @@
 //
 // A raid (`startRaid`): a marauder for each point of strength stands on a
 // walkable square of the map's edge that has a way to the camp. Each round a
-// marauder steps up to FRONTIER_ENCOUNTER.marauderSteps squares along the
+// marauder steps up to its kind's `steps` squares (FRONTIER_MARAUDER_KINDS) along the
 // shortest way of face neighbours over open ground (not a tree, a pit or
 // water).
 // - Coming: when it is within FRONTIER_ENCOUNTER.reach of the camp's middle
@@ -27,7 +27,8 @@
 // same raid always plays the same way on the same ground.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_ENCOUNTER, FRONTIER_GUARD } from '../../data/frontier';
+import { FRONTIER_ENCOUNTER, FRONTIER_GUARD, FRONTIER_MARAUDER_KINDS } from '../../data/frontier';
+import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { walkable } from './generation';
@@ -97,6 +98,25 @@ function stepsToCamp(state: FrontierState, campId: number): number[] {
   return stepsTo(state, (x, y) => Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y)) <= reach);
 }
 
+/** What marauders of kind `kind` can do (FRONTIER_MARAUDER_KINDS). */
+export function marauderDef(kind: MarauderKind): MarauderKindDef {
+  const def = FRONTIER_MARAUDER_KINDS.find((d) => d.kind === kind);
+  if (def === undefined) throw new Error(`no marauder kind ${kind}`);
+  return def;
+}
+
+/** A kind of marauder, drawn with `rng` by the kinds' weights. */
+function drawKind(rng: RngState): MarauderKindDef {
+  let total = 0;
+  for (const d of FRONTIER_MARAUDER_KINDS) total += d.weight;
+  let roll = nextInt(rng, total);
+  for (const d of FRONTIER_MARAUDER_KINDS) {
+    if (roll < d.weight) return d;
+    roll -= d.weight;
+  }
+  return marauderDef('raider'); // never reached: the roll is under the total
+}
+
 /**
  * Marauders `strength` strong come for camp `campId`: `state` with the raid
  * as its encounter, each marauder on an edge square with a way to the camp,
@@ -121,13 +141,15 @@ export function startRaid(
   for (let id = 1; id <= strength && edge.length > 0; id += 1) {
     const [i] = edge.splice(nextInt(rng, edge.length), 1);
     if (i === undefined) break;
+    const def = drawKind(rng);
     marauders.push({
       id,
       x: i % width,
       y: Math.floor(i / width),
       leaving: false,
       loot: [],
-      hits: FRONTIER_ENCOUNTER.marauderHits,
+      kind: def.kind,
+      hits: def.hits,
     });
   }
   const encounter: FrontierEncounter = {
@@ -179,8 +201,9 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     // leaving with loot does not stop.
     const foe = marauder.leaving ? undefined : troops.find((t) => beside(marauder, t));
     if (foe !== undefined) {
-      if (foe.hits > 1) {
-        troops = troops.map((t) => (t.id === foe.id ? { ...t, hits: t.hits - 1 } : t));
+      const strike = marauderDef(marauder.kind).strike;
+      if (foe.hits > strike) {
+        troops = troops.map((t) => (t.id === foe.id ? { ...t, hits: t.hits - strike } : t));
       } else {
         // Wounded: off the map, and resting at its camp for some shifts.
         troops = troops.filter((t) => t.id !== foe.id);
@@ -209,7 +232,7 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
       e = { ...e, stolen: addStacks(e.stolen, marauder.loot) };
       continue;
     }
-    for (let k = 0; k < FRONTIER_ENCOUNTER.marauderSteps && at > 0; k += 1) {
+    for (let k = 0; k < marauderDef(marauder.kind).steps && at > 0; k += 1) {
       const step = STEPS.find(
         (s) => far[x + s.dx + width * (y + s.dy)] === at - 1 && inside(next, x + s.dx, y + s.dy),
       );

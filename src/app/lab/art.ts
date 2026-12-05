@@ -88,6 +88,8 @@ export const MUSHROOM_ICONS: IconName[] = [
   'mushroom11',
 ];
 
+import type { MarauderKind } from '../../data/frontier';
+
 /** Where a file of public/art is served from (Vite's base path, then art/). */
 export function artUrl(path: string): string {
   return `${import.meta.env.BASE_URL}art/${path}`;
@@ -153,8 +155,17 @@ export const SPRITE_ROWS = {
   breath: { fireStart: 0, fire: 1, frostStart: 2, frost: 3 },
 } as const;
 
-/** The marauders' looks: each marauder keeps one, by its number. */
-export const MARAUDER_LOOKS: SpriteName[] = ['marauder1', 'marauder2', 'marauder3', 'marauder4'];
+/**
+ * The marauders' pictures, one for each kind (FRONTIER_MARAUDER_KINDS): the
+ * hooded thief, the raider in the red scarf, the bearded brute, the captain
+ * in the hat. (`Record<A, B>` is TypeScript for a dict with exactly the keys A.)
+ */
+export const MARAUDER_LOOKS: Record<MarauderKind, SpriteName> = {
+  thief: 'marauder1',
+  brute: 'marauder2',
+  raider: 'marauder3',
+  captain: 'marauder4',
+};
 /** How many dragon looks the `dragons` sheet has: each dragon keeps one, by its number. */
 export const DRAGON_LOOKS = 4;
 /** Which dragon look breathes frost (the blue one); the others breathe fire. */

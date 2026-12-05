@@ -393,7 +393,10 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         );
     } else if (e !== null) {
       const where = e.marauders
-        .map((m) => `${m.id}: ${m.x},${m.y}${m.leaving ? ' (leaving)' : ''}`)
+        .map(
+          (m) =>
+            `${m.id}: ${m.kind} at ${m.x},${m.y}, ${m.hits} hit(s) left${m.leaving ? ' (leaving)' : ''}`,
+        )
         .join('; ');
       lines.push(
         `Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.${troopsText(e)}`,
