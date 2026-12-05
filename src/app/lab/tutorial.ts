@@ -140,7 +140,7 @@ export const TUTORIAL_TIPS: TutorialTipDef[] = [
   },
   {
     id: 'raid',
-    text: '⚔ Marauders came in the night. Build defenses from a camp’s panel: each level turns away stronger raids.',
+    text: '⚔ Marauders came for a camp. Build defenses from a camp’s panel: each level turns one marauder away.',
     when: (f) => f.raided,
   },
   {

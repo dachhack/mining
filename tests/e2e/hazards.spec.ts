@@ -2,8 +2,8 @@
 // saved with the hazard in it and opened as the game opens any run.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_SHIFT } from '../../src/data/frontier';
-import { createFrontier, saveFrontier } from '../../src/engine';
+import { FRONTIER_ENCOUNTER, FRONTIER_SHIFT } from '../../src/data/frontier';
+import { createFrontier, saveFrontier, startRaid } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -91,6 +91,8 @@ test('a dragon attacks after a tap, and the hint says so (owner, after the 0.25.
   await page.getByTestId('lab2-recipe-make-hay').click();
   await page.getByTestId('lab2-book-close').click();
   await expect(page.getByTestId('lab-hint')).toContainText('🐉 A dragon');
+  // Its breath is a sprite of its own, begun at the attack (owner: "so it can have its own movement").
+  await expect(page.getByTestId('lab-map')).toHaveAttribute('data-breaths', '1');
 });
 
 test('making in the recipe book: the row says how many you have, and shows what was just made', async ({
@@ -285,4 +287,36 @@ test('setting a pump and putting a fire out redraw the ground, so the map shows 
   await tapSquare(page, canvas, hot.x, hot.y);
   await expect(canvas).toHaveAttribute('data-fires', '');
   await expect.poll(draws).toBeGreaterThan(afterPump);
+});
+
+test('marauders walk the map in rounds while the day waits (encounters PR 1)', async ({ page }) => {
+  const start = createFrontier(110);
+  const stocked = { ...start, inventory: new Map([...start.inventory, ['wood', 100]]) };
+  const raided = startRaid(stocked, start.camps[0]?.id ?? 1, 2, { s: 7 });
+  expect(raided.hazards.encounter?.marauders).toHaveLength(2);
+  const canvas = await openGame(page, raided);
+  const button = page.getByTestId('lab2-end-shift');
+  await expect(button).toHaveText('Next round');
+  const first = (await canvas.getAttribute('data-marauders')) ?? '';
+  expect(first.split(' ')).toHaveLength(2);
+  // The day waits: a tap on the map does nothing but say so.
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  await tapSquare(page, canvas, camp.x + 3, camp.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('Marauders! Round 1');
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
+    'data-taps',
+    String(FRONTIER_SHIFT.taps),
+  );
+  // A round: they have moved.
+  await button.click();
+  await expect(page.getByTestId('lab-hint')).toContainText('Round 2');
+  await expect(canvas).not.toHaveAttribute('data-marauders', first);
+  // Played out, the raid ends and the day can start.
+  for (let round = 2; round <= FRONTIER_ENCOUNTER.rounds; round += 1) {
+    if ((await button.textContent()) !== 'Next round') break;
+    await button.click();
+  }
+  await expect(button).toHaveText('End shift');
+  await expect(canvas).toHaveAttribute('data-marauders', '');
+  await expect(page.getByTestId('lab-hint')).toContainText('stole 19 wood');
 });

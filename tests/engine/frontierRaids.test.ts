@@ -10,8 +10,8 @@ import {
   defenseRefusal,
   drawRaidStrength,
   frontierAct,
-  nightOfRaids,
   raidCamp,
+  rollRaid,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { createRng, nextFloat } from '../../src/engine/rng';
@@ -94,13 +94,16 @@ describe('marauders (hazards plan, section 5)', () => {
 
   it(`do not come before shift ${FRONTIER_RAID.fromShift}`, () => {
     const w = { ...world(), shift: FRONTIER_RAID.fromShift - 1 };
-    expect(nightOfRaids(w, raidRng()).raid).toBe(null);
+    expect(rollRaid(w, raidRng())).toBe(null);
   });
 
   it('are turned away by a camp with defenses at least their strength', () => {
     const w = campWith({ ...world({ inventory: { wood: 50 } }), shift: 30 }, { defense: 4 });
-    const out = nightOfRaids(w, raidRng());
-    expect(out.raid?.turnedAway).toBe(true);
+    // The night only rolls who comes; the raid is an encounter (frontierEncounter.test.ts).
+    const coming = rollRaid(w, raidRng());
+    if (coming === null) throw new Error('no raid');
+    const out = raidCamp(w, coming.campId, coming.strength);
+    expect(out.raid.turnedAway).toBe(true);
     expect(out.state).toBe(w);
   });
 
@@ -157,7 +160,7 @@ describe('marauders (hazards plan, section 5)', () => {
     expect(walled.state.camps[0]?.level).toBe(4);
   });
 
-  it('are part of End shift, and the report says what they did', () => {
+  it('are rolled at End shift: the report says they are coming, and the encounter starts', () => {
     let state = {
       ...world({ inventory: { wood: 200, apple: 50 } }),
       shift: FRONTIER_RAID.fromShift,
@@ -165,11 +168,18 @@ describe('marauders (hazards plan, section 5)', () => {
     let seen = false;
     for (let night = 0; night < 80 && !seen; night += 1) {
       const out = frontierAct(state, { kind: 'endShift' });
-      if (out.report?.raid !== null && out.report?.raid !== undefined) {
+      const coming = out.report?.raidComing ?? null;
+      expect(out.state.hazards.encounter === null).toBe(coming === null);
+      if (coming !== null) {
         seen = true;
-        expect(out.report.raid.campId).toBe(1);
+        expect(coming.campId).toBe(1);
+        expect(out.state.hazards.encounter?.marauders).toHaveLength(coming.strength);
       }
-      state = { ...out.state, marketOpen: false };
+      state = {
+        ...out.state,
+        marketOpen: false,
+        hazards: { ...out.state.hazards, encounter: null },
+      };
     }
     expect(seen).toBe(true);
   });

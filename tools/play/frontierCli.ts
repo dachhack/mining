@@ -18,6 +18,7 @@ import type { BlockId, ItemId, ItemStack } from '../../src/data';
 import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_DEFENSE,
+  FRONTIER_ENCOUNTER,
   FRONTIER_PUMP,
   FRONTIER_DRILL,
   FRONTIER_MARKET,
@@ -184,6 +185,9 @@ function refusalText(refusal: string | null): string {
     upgrade: 'That camp cannot be upgraded now.',
     demolish: 'That camp cannot be demolished: other camps must cover its 3 x 3 first.',
     market: 'The market is open: trade, then "leave" to start the day.',
+    encounter:
+      'Marauders are on the map: "round" ends a round. Nothing else can be done until they are gone.',
+    noEncounter: 'There is no encounter to end a round of.',
     notYet:
       'The market does not sell that yet: tools from a level-3 camp, a camp kit, wood and apples after a tier-1 contract.',
     owned: 'You already have one, and another would add nothing.',
@@ -271,11 +275,9 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.burned > 0
       ? `fire burned out ${report.burned} square(s)${report.campUpgradesBurned > 0 ? ` (camps lost ${report.campUpgradesBurned} upgrade(s))` : ''}${report.fireSpread > 0 ? ` and spread to ${report.fireSpread} more` : ''}`
       : '',
-    report.raid === null
+    report.raidComing === null
       ? ''
-      : report.raid.turnedAway
-        ? `marauders (strength ${report.raid.strength}) were turned away from camp ${report.raid.campId}`
-        : `marauders (strength ${report.raid.strength}) raided camp ${report.raid.campId} (defenses ${report.raid.defense}): stole ${stacksText(report.raid.stolen) || 'nothing'}, ${report.raid.upgradesLost} upgrade(s) torn down`,
+      : `${report.raidComing.strength} marauder(s) are on the map, making for camp ${report.raidComing.campId}: "round" ends a round`,
     report.dragonCame ? 'a dragon flew in' : '',
     report.dragonAte > 0 ? `a dragon ate ${report.dragonAte} animal(s)` : '',
     report.dragonApples > 0 ? `a dragon ate ${report.dragonApples} apple(s)` : '',
@@ -318,7 +320,10 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
   const steps = [...session.log.steps, step];
   // Closing the market starts a new undo log too (undo.ts).
   const newShift =
-    action.kind === 'endShift' || action.kind === 'close' || action.kind === 'closeMarket';
+    action.kind === 'endShift' ||
+    action.kind === 'endRound' ||
+    action.kind === 'close' ||
+    action.kind === 'closeMarket';
   const next: FrontierSession = {
     log: { ...session.log, steps },
     state: outcome.state,
@@ -353,6 +358,21 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
     lines.push(`${step}: ${what}, ${gain}.${water}${gas}`);
   } else if (outcome.report !== null) {
     lines.push(shiftLine(outcome.report, outcome.state));
+  } else if (action.kind === 'endRound') {
+    const e = outcome.state.hazards.encounter;
+    const raid = outcome.raid;
+    if (raid !== undefined) {
+      lines.push(
+        raid.turnedAway
+          ? `The marauders (${raid.strength}) were turned away from camp ${raid.campId}. The day can start.`
+          : `The marauders (${raid.strength}) are gone from camp ${raid.campId}: they stole ${stacksText(raid.stolen) || 'nothing'}, and tore down ${raid.upgradesLost} upgrade(s). The day can start.`,
+      );
+    } else if (e !== null) {
+      const where = e.marauders
+        .map((m) => `${m.x},${m.y}${m.leaving ? ' (leaving)' : ''}`)
+        .join('; ');
+      lines.push(`Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.`);
+    }
   } else if (action.kind === 'close') {
     lines.push('The mine is closed: the run is over.');
   } else {
@@ -538,6 +558,9 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     end: 'endShift',
     'end shift': 'endShift',
     endshift: 'endShift',
+    round: 'endRound',
+    'end round': 'endRound',
+    endround: 'endRound',
     close: 'close',
     'close mine': 'close',
     leave: 'closeMarket',

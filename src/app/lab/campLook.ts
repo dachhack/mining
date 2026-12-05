@@ -34,6 +34,24 @@ export const CAMP_LOOK = {
   dragonFlightMs: 1400,
   /** How long a dragon takes to glide the square it flies on each mining tap. */
   dragonStepMs: 350,
+  /** How long each frame of a dragon's wing beat shows. */
+  dragonFrameMs: 120,
+  /** How long a marauder takes to walk a round's steps (encounters). */
+  marauderStepMs: 900,
+  /** How long each frame of a marauder's walk shows. */
+  marauderFrameMs: 110,
+  /**
+   * A dragon's breath (art.ts, `breath`), drawn one square across: how long it shows, each frame, its fade at the
+   * end, and where the mouth is from the dragon's middle, in squares.
+   */
+  breathMs: 1500,
+  breathFrameMs: 110,
+  breathFadeMs: 350,
+  breathMouth: 0.8,
+  /** A defeat (a marauder turned away, a dragon driven off): how long it shows, each frame, and its fade at the end. */
+  defeatMs: 1800,
+  defeatFrameMs: 220,
+  defeatFadeMs: 500,
   /** How long the pulse on the square a new camp would go on takes, once round, in milliseconds. */
   targetPulseMs: 1200,
 };

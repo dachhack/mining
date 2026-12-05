@@ -88,6 +88,7 @@ import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_DEFENSE,
   FRONTIER_DRAGON,
+  FRONTIER_ENCOUNTER,
   FRONTIER_GAS,
   FRONTIER_TOOLS,
   FRONTIER_LANTERN,
@@ -205,6 +206,8 @@ export function checkStep(
     const due = Math.max(0, tapsPerShift(after.inventory) - lost);
     if (after.tapsLeft !== due && after.status === 'active')
       say(`a new shift has ${after.tapsLeft} taps, not ${due}`);
+  } else if (verb === 'endRound') {
+    // A round of an encounter costs no tap: checked with the encounters, below.
   } else if (before.marketOpen) {
     // Market actions cost no taps (market.ts). A miner hired adds the taps
     // the bigger crew gives, at once (engine 0.31.0, decision note 0083).
@@ -502,11 +505,30 @@ export function checkStep(
     const attacked = (outcome.attacks ?? []).filter(
       (a) => a.kind === 'camp' && a.campId === camp.id,
     ).length;
-    if (camp.level < was.level - attacked && !endsShift)
+    // A marauder that gets in strips upgrades, in a round of an encounter (encounters.ts).
+    if (camp.level < was.level - attacked && !endsShift && verb !== 'endRound')
       say(`camp ${camp.id} lost a level by "${step}"`);
   }
   if (endsShift && (after.inventory.get('coin') ?? 0) < (before.inventory.get('coin') ?? 0))
     say('the night took coins');
+
+  // Encounters (encounters.ts): one starts only at a night and only its
+  // rounds are played while it is on; a round costs no tap and never adds goods.
+  if (before.hazards.encounter !== null && verb !== 'endRound')
+    say(`"${verb}" was done during an encounter`);
+  if (!endsShift && before.hazards.encounter === null && after.hazards.encounter !== null)
+    say('an encounter started without a night');
+  if (verb === 'endRound' && outcome.done) {
+    if (after.tapsLeft !== before.tapsLeft) say('a round cost taps');
+    for (const [item, count] of after.inventory) {
+      if (count > (before.inventory.get(item) ?? 0)) say(`a round added ${item}`);
+    }
+    const e = after.hazards.encounter;
+    if (e !== null && e.round > FRONTIER_ENCOUNTER.rounds)
+      say(`the encounter is on round ${e.round}`);
+    if ((e === null) !== (outcome.raid !== undefined))
+      say('the raid summary and the encounter disagree');
+  }
 
   // Shifts and health.
   if (endsShift && after.shift !== before.shift + 1)
@@ -635,9 +657,17 @@ export function checkStep(
   }
   if (
     before.marketOpen &&
-    !['sell', 'buy', 'takeContract', 'fillContract', 'deliver', 'closeMarket', 'close'].includes(
-      verb,
-    )
+    // A night's raid is played out before a market day's market (encounters.ts).
+    ![
+      'sell',
+      'buy',
+      'takeContract',
+      'fillContract',
+      'deliver',
+      'closeMarket',
+      'close',
+      'endRound',
+    ].includes(verb)
   )
     say(`"${verb}" was done while the market was open`);
   if (!endsShift && !before.marketOpen && after.marketOpen)

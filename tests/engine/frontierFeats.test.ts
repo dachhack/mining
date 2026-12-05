@@ -2,7 +2,7 @@
 // accomplishment system." Asked: per run, each worth family glory).
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_FEATS, FRONTIER_STANDINGS } from '../../src/data/frontier';
-import { createFrontier, frontierAct, gloryOf, raidCamp, standingOf } from '../../src/engine';
+import { createFrontier, frontierAct, gloryOf, standingOf, startRaid } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { GRASS } from '../../src/engine/frontier/state';
 import { MID, world } from './frontierHelpers';
@@ -78,14 +78,19 @@ describe('accomplishments', () => {
     expect(act(last, { kind: 'endShift' }).feats).toContain('finished');
   });
 
-  it('a raid turned away is one, when End shift reports it', () => {
-    // `raidCamp` is the raid itself; End shift earns the feat from its report.
+  it('a raid turned away is one, on the round that ends it', () => {
     const fort = {
       ...world({ inventory: { wood: 9 } }),
       camps: world().camps.map((c) => ({ ...c, defense: 4 })),
     };
-    expect(raidCamp(fort, 1, 4).raid.turnedAway).toBe(true);
-    expect(FRONTIER_FEATS.some((f) => f.id === 'raid-repelled')).toBe(true);
+    let state = startRaid(fort, 1, 4, { s: 7 });
+    const earned: string[] = [];
+    while (state.hazards.encounter !== null) {
+      const out = act(state, { kind: 'endRound' });
+      earned.push(...(out.feats ?? []));
+      state = out.state;
+    }
+    expect(earned).toContain('raid-repelled');
   });
 
   it('glory adds up to a standing, from the data', () => {

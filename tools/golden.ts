@@ -396,6 +396,14 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 1 for 30 shifts: it builds defenses, and a camp turns marauders away (the full run no longer does)',
   },
   {
+    name: 'careful-seed-18-fire-out',
+    seed: 18,
+    policy: 'careful',
+    maxShifts: 22,
+    description:
+      'The careful policy on seed 18 for 22 shifts: gas sets a fire and it puts the fire out (added with engine 0.38.0, when raids became encounters and no other run put one out any more)',
+  },
+  {
     name: 'careful-seed-10-finished',
     seed: 10,
     policy: 'careful',

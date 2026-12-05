@@ -97,6 +97,9 @@ const MARKET_VERBS = ['sell', 'buy', 'takeContract', 'fillContract', 'deliver', 
  */
 function withMarket(policy: FrontierPolicy): FrontierPolicy {
   return (state) => {
+    // An encounter comes first (encounters.ts): until PR 2 brings troops,
+    // all there is to do is end the round.
+    if (state.status === 'active' && state.hazards.encounter !== null) return 'endRound';
     const step = policy(state);
     if (!state.marketOpen || step === null) return step;
     return MARKET_VERBS.includes(step.split(' ')[0] ?? '') ? step : 'closeMarket';
