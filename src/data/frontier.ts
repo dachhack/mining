@@ -1749,6 +1749,14 @@ export const FRONTIER_FILL = {
 export const FRONTIER_WATER = {
   fromDepth: 4,
   maxSquares: 12,
+  /**
+   * Water left alone spreads (owner, on the build of pull request 204: "Water
+   * should spread if you don't pump it"): at each End shift, after the pumps
+   * have drained, a flooded square of a flood with no pump on it floods the
+   * dug squares this many steps from it (through face neighbours, each as
+   * deep as the one before or deeper). 1: one ring a night.
+   */
+  spreadPerShift: 1,
 };
 
 /**

@@ -569,6 +569,11 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.drained > 0
       ? ` Pumps drained ${report.drained} flooded ${report.drained === 1 ? 'square' : 'squares'}${report.pumpsBack > 0 ? `; ${report.pumpsBack === 1 ? 'a pump is' : `${report.pumpsBack} pumps are`} back in your store` : ''}.`
       : '';
+  // Water nobody pumped (owner: "Water should spread if you don't pump it").
+  const spread =
+    report.waterSpread > 0
+      ? ` Water 💧 spread to ${report.waterSpread} more ${report.waterSpread === 1 ? 'square' : 'squares'}: set a pump.`
+      : '';
   const burnt =
     report.burned > 0
       ? ` Fire 🔥 burned out ${report.burned} ${report.burned === 1 ? 'square' : 'squares'}${report.campUpgradesBurned > 0 ? `, and a camp lost ${report.campUpgradesBurned === 1 ? 'an upgrade' : `${report.campUpgradesBurned} upgrades`}` : ''}${report.fireSpread > 0 ? `; it spread to ${report.fireSpread} more: put them out` : ''}.`
@@ -611,7 +616,7 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     // Which camp, what it needs, and what was short (unfedText.ts).
     unfedText(report.workCampsUnfed),
   ].join('');
-  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
+  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
     return `${start}. That was the last shift: the run is over.`;
   }

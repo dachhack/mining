@@ -150,6 +150,47 @@ describe('hitting water (hazards plan, section 2)', () => {
   });
 });
 
+// Owner, on the build of pull request 204: "Water should spread if you don't pump it".
+describe('water left alone spreads', () => {
+  /** A pit whose 3 x 3 floor is at depth 4 (the ring round it at 3), with water on `wet` squares. */
+  function wetPit(wet: { x: number; y: number }[], pump = 0): FrontierState {
+    const base = pitWorld(4, [], [], { pump });
+    const marks = new Array<boolean>(SIDE * SIDE).fill(false);
+    for (const p of wet) marks[p.x + SIDE * p.y] = true;
+    return { ...base, hazards: { ...base.hazards, flooded: marks, pumps: [] } };
+  }
+
+  it('each night, to the dug squares beside it that are as deep or deeper', () => {
+    const one = frontierAct(wetPit([{ x: PX, y: PY }]), { kind: 'endShift' });
+    expect(one.report?.waterSpread).toBe(4);
+    expect(flooded(one.state).sort()).toEqual(
+      [
+        `${PX},${PY - 1}`,
+        `${PX - 1},${PY}`,
+        `${PX},${PY}`,
+        `${PX + 1},${PY}`,
+        `${PX},${PY + 1}`,
+      ].sort(),
+    );
+    // The night after: the floor's corners. The ring round the floor is 1 shallower: it stays dry.
+    const two = frontierAct(one.state, { kind: 'endShift' });
+    expect(two.report?.waterSpread).toBe(4);
+    expect(flooded(two.state)).toHaveLength(9);
+    const three = frontierAct(two.state, { kind: 'endShift' });
+    expect(three.report?.waterSpread).toBe(0);
+    expect(flooded(three.state)).toHaveLength(9);
+  });
+
+  it('not from a flood with a pump on it', () => {
+    // More water than a pump drains in a night is not this test's business:
+    // a pump on one square of a small flood drains it all, and nothing spreads.
+    const set = tap(wetPit([{ x: PX, y: PY }], 1), PX, PY);
+    const night = frontierAct(set, { kind: 'endShift' });
+    expect(night.report?.waterSpread).toBe(0);
+    expect(flooded(night.state)).toEqual([]);
+  });
+});
+
 describe('the pump (hazards plan, section 2)', () => {
   /** A flood of two squares, (PX, PY) and (PX + 1, PY), and a pump in the store. */
   function floodWithPump(): FrontierState {

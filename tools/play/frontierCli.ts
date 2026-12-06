@@ -309,6 +309,7 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.drained > 0
       ? `pumps drained ${report.drained} flooded square(s)${report.pumpsBack > 0 ? `, ${report.pumpsBack} pump(s) back in the store` : ''}`
       : '',
+    report.waterSpread > 0 ? `water spread to ${report.waterSpread} more square(s)` : '',
   ].filter((t) => t !== '');
   const end =
     state.status === 'finished'
