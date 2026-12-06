@@ -28,6 +28,7 @@ import {
   FRONTIER_SURFACE,
   FRONTIER_DEEP_CAMP,
   FRONTIER_BARRACKS,
+  FRONTIER_BARRICADE,
   FRONTIER_GUARD,
   FRONTIER_TROOPS,
   TROOP_KINDS,
@@ -241,6 +242,9 @@ import {
   drawSugarShack,
   drawCiderHouse,
   drawProspector,
+  drawBarricade,
+  drawBridge,
+  drawTrench,
   drawWorkCamp,
   mushroomLook,
 } from './buildingArt';
@@ -371,6 +375,21 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       short: 'Prospect',
       icon: '🧭',
       does: 'Points at the nearest treasure, gem or rare ore out of sight. Tap it to ask.',
+    },
+    // Fieldworks against marauders (encounters PR 3).
+    {
+      kind: 'barricade',
+      name: 'Barricade',
+      short: 'Barricade',
+      icon: '🚧',
+      does: `Marauders go round it, or spend ${FRONTIER_BARRICADE.hits} strikes breaking it.`,
+    },
+    {
+      kind: 'trench',
+      name: 'Trench',
+      short: 'Trench',
+      icon: '🕳️',
+      does: 'A marauder that steps in stops for the round.',
     },
     // Work camps, 2 x 2 (owner, after the 0.20.0 build).
     {
@@ -550,6 +569,11 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.drained > 0
       ? ` Pumps drained ${report.drained} flooded ${report.drained === 1 ? 'square' : 'squares'}${report.pumpsBack > 0 ? `; ${report.pumpsBack === 1 ? 'a pump is' : `${report.pumpsBack} pumps are`} back in your store` : ''}.`
       : '';
+  // Water nobody pumped (owner: "Water should spread if you don't pump it").
+  const spread =
+    report.waterSpread > 0
+      ? ` Water 💧 spread to ${report.waterSpread} more ${report.waterSpread === 1 ? 'square' : 'squares'}: set a pump.`
+      : '';
   const burnt =
     report.burned > 0
       ? ` Fire 🔥 burned out ${report.burned} ${report.burned === 1 ? 'square' : 'squares'}${report.campUpgradesBurned > 0 ? `, and a camp lost ${report.campUpgradesBurned === 1 ? 'an upgrade' : `${report.campUpgradesBurned} upgrades`}` : ''}${report.fireSpread > 0 ? `; it spread to ${report.fireSpread} more: put them out` : ''}.`
@@ -592,7 +616,7 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     // Which camp, what it needs, and what was short (unfedText.ts).
     unfedText(report.workCampsUnfed),
   ].join('');
-  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
+  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
     return `${start}. That was the last shift: the run is over.`;
   }
@@ -1673,6 +1697,36 @@ export function mountCampLab(
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
     }
+    // A troop or a marauder, drawn so the depth it stands at shows (owner:
+    // "Maybe adjust the shadows to show depth on the sprites"). `draw` draws
+    // it centred on (0, 0), `size` pixels across. On ground level it has a
+    // shadow at its feet; down a pit it is smaller, dimmer and a little lower
+    // in its square, and the pit's own dark is its shadow.
+    const drawAtDepth = (
+      x: number,
+      y: number,
+      cx: number,
+      cy: number,
+      draw: (size: number) => void,
+    ): void => {
+      const depth = Math.max(0, world.lab.depths.depths[x + world.lab.state.size.x * y] ?? 0);
+      ctx.save();
+      if (depth === 0) {
+        ctx.fillStyle = CAMP_LOOK.footShadow;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + c * 0.4, c * 0.3, c * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(cx, cy);
+        draw(c);
+      } else {
+        const scale = Math.max(CAMP_LOOK.pitScaleLeast, 1 - CAMP_LOOK.pitScalePerLevel * depth);
+        const dim = Math.max(CAMP_LOOK.pitDimLeast, CAMP_LOOK.pitDimPerLevel ** depth);
+        ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
+        ctx.filter = `brightness(${dim})`;
+        draw(c * scale);
+      }
+      ctx.restore();
+    };
     // Marauders (encounters): drawn wherever they are, over the fog too, as
     // the dragons are. Each walks from where it stood before the round.
     const marauders = world.hazards.encounter?.marauders ?? [];
@@ -1742,9 +1796,11 @@ export function mountCampLab(
         : walking
           ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
           : 0;
-      if (!drawSprite(ctx, look, row, frame, mx, my, c, dx < 0)) {
-        if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
-      }
+      drawAtDepth(marauder.x, marauder.y, mx, my, (size) => {
+        if (!drawSprite(ctx, look, row, frame, 0, 0, size, dx < 0)) {
+          if (!drawIcon(ctx, 'marauder', 0, 0, size)) drawMarauder(ctx, 0, 0, size);
+        }
+      });
       // Hurt: a pip for each hit it can still take.
       const most = marauderDef(marauder.kind).hits;
       if (marauder.hits < most) {
@@ -1753,6 +1809,22 @@ export function mountCampLab(
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    // What the marauders have done to get in (encounters PR 3): planks over
+    // each square they bridged, and pips on a barricade they are breaking.
+    const works = world.hazards.encounter;
+    if (works !== null) {
+      const c = cellPixels();
+      for (const i of works.bridged) {
+        const { px, py } = toPx(i % world.lab.state.size.x, Math.floor(i / world.lab.state.size.x));
+        drawBridge(ctx, { left: px, top: py, inner: c });
+      }
+      for (const b of works.breaking) {
+        const { px, py } = toPx(b.x, b.y);
+        drawPips(ctx, px + c / 2, py + c * 0.94, b.hits, FRONTIER_BARRICADE.hits);
+      }
+      const worksData = `${works.bridged.length} ${works.breaking.map((b) => `${b.x},${b.y}:${b.hits}`).join(' ')}`;
+      if (canvas.dataset['siege'] !== worksData) canvas.dataset['siege'] = worksData;
     }
     // The troops (encounters PR 2): each on its square, walking from where it
     // stepped, striking, or on guard. The picked one stands in a ring.
@@ -1795,9 +1867,11 @@ export function mountCampLab(
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
       }
-      if (!drawSprite(ctx, troop.kind, row, frame, tx, ty, c, mirror)) {
-        drawIcon(ctx, 'troopBadge', tx, ty, c * 0.8);
-      }
+      drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
+        if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
+          drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
+        }
+      });
       // Hurt: a pip for each hit it can still take.
       const most = FRONTIER_TROOPS[troop.kind].hits;
       if (troop.hits < most) drawPips(ctx, tx, py + c * 0.94, troop.hits, most);
@@ -1953,6 +2027,9 @@ export function mountCampLab(
         if (building?.kind === 'sugarShack' && !pictured('sugarShack')) drawSugarShack(ctx, box);
         if (building?.kind === 'ciderHouse' && !pictured('ciderHouse')) drawCiderHouse(ctx, box);
         if (building?.kind === 'prospector' && !pictured('prospector')) drawProspector(ctx, box);
+        // Fieldworks (encounters PR 3): drawn by code.
+        if (building?.kind === 'barricade') drawBarricade(ctx, box);
+        if (building?.kind === 'trench') drawTrench(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -5682,6 +5759,11 @@ export function mountCampLab(
     const before = world.hazards.encounter?.marauders ?? [];
     const troopsBefore = world.hazards.encounter?.troops ?? [];
     const roundBefore = world.hazards.encounter?.round ?? 0;
+    // For the hint: what the marauders had bridged, and the barricades standing, before the round.
+    const was = {
+      bridged: world.hazards.encounter?.bridged.length ?? 0,
+      barricades: world.buildings.filter((b) => b.kind === 'barricade').length,
+    };
     const result = endRound(world);
     if (result.world === world) return;
     history = emptyHistory(result.world);
@@ -5732,7 +5814,19 @@ export function mountCampLab(
     cues.start();
     if (asGame) saveRun(result.world);
     if (result.raid === null) {
-      setHint(encounterText(), true);
+      // What they did to get in this round, if anything, comes first.
+      const now = world.hazards.encounter;
+      const bridged = (now?.bridged.length ?? 0) - was.bridged;
+      const broke = was.barricades - world.buildings.filter((b) => b.kind === 'barricade').length;
+      const work =
+        broke > 0
+          ? '🚧 A barricade is broken! '
+          : bridged > 0
+            ? '🪵 They bridged a gap! '
+            : (now?.breaking.length ?? 0) > 0
+              ? '🚧 They are breaking a barricade. '
+              : '';
+      setHint(`${work}${encounterText()}`, true);
       return;
     }
     setHint(raidText(result.raid).trim(), !result.raid.turnedAway);

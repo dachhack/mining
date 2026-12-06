@@ -27,9 +27,10 @@ we add new resources you build for the battles like guards and knights."
   puts `strength` marauders on walkable squares at the map's edge, each a
   piece with a place, and the camp they make for.
 - A marauder steps up to `marauderSteps` squares a round along the shortest
-  path of face neighbours over ground it can walk (not a tree, a pit or
-  water), to a square of the camp's 3 x 3 or beside it. If no path is left it
-  goes.
+  path of face neighbours over ground it can walk (not a tree or water; from the
+  second half of PR 3 a dry pit is walked through), to a square of the camp's 3 x 3 or beside it. If no path is left it
+  breaks or bridges its way through (as built in the second half of PR 3,
+  decision note 0110; in PR 1 and 2 it went).
 - At the camp: the camp's defenses **turn away** one marauder for each
   defense level (the first to arrive; they are taken off the map). Each one
   after that **loots**: it takes `stealShare` of each goods stack in the
@@ -55,8 +56,10 @@ we add new resources you build for the battles like guards and knights."
   (twice a guard's hits and strike, a step more): as built in PR 3, decision
   note 0109. First planned as arrows from lumber and iron, and a guard, a
   horse and armour.
-- **Barricade** (marauders must break through or go round) and **trench**:
-  the second half of PR 3.
+- **Barricade** (6 wood; marauders go round it, or break it in 3 hits when
+  there is no way round) and **trench** (2 stone; a marauder stepping in
+  stops for the round): as built in the second half of PR 3, decision note 0110. Marauders with no way bridge water or a tree in a round; mined ground
+  is walked over by marauders and troops alike.
 - A troop that is beaten is **wounded** for some shifts, not lost
   ([Default], question 210).
 

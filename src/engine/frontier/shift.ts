@@ -61,7 +61,7 @@ import {
 } from './contracts';
 import { plant, plantRefusal } from './farming';
 import { rainfall } from './rain';
-import { drainPumps, isFlooded } from './water';
+import { drainPumps, isFlooded, spreadWater } from './water';
 import { burnFires } from './fire';
 import { animalsOnTaps, drawAnimalRest } from './animals';
 import { nightOfDragons, dragonsOnTaps } from './dragons';
@@ -232,6 +232,8 @@ export interface ShiftReport {
   drained: number;
   /** Pumps whose flood is dry: back in the store. */
   pumpsBack: number;
+  /** Squares that water with no pump on it spread to (water.ts). */
+  waterSpread: number;
   /** Squares fire burned out (fire.ts). */
   burned: number;
   /** New fires those spread to. */
@@ -423,7 +425,10 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   });
   const burnt = fire.state;
   // Pumps drain their floods (water.ts).
-  const pumped = drainPumps(burnt, bred.inventory);
+  const drainedOnly = drainPumps(burnt, bred.inventory);
+  // Water with no pump on it spreads (water.ts).
+  const wetter = spreadWater({ ...burnt, hazards: drainedOnly.hazards });
+  const pumped = { ...drainedOnly, hazards: wetter.hazards };
   // Dragons fly, eat and set fires; a new one may come (dragons.ts).
   const dragoned = nightOfDragons(
     { ...burnt, hazards: pumped.hazards, animals, inventory: pumped.inventory },
@@ -510,6 +515,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       smelted: smelting.smelted,
       drained: pumping.drained,
       pumpsBack: pumping.pumpsBack,
+      waterSpread: wetter.spread,
       burned: fire.burned,
       fireSpread: fire.spread,
       campUpgradesBurned: fire.campUpgradesLost,

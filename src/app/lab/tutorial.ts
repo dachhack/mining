@@ -135,7 +135,7 @@ export const TUTORIAL_TIPS: TutorialTipDef[] = [
   },
   {
     id: 'flood',
-    text: '💧 You hit water. Buy a pump at the market and tap the water to set it: it drains a few squares a night.',
+    text: '💧 You hit water. Buy a pump at the market and tap the water to set it: it drains the flood overnight. Left alone, water spreads a little each night.',
     when: (f) => f.flood,
   },
   {

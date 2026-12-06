@@ -413,3 +413,71 @@ function drawWorkerHeads(
   }
   ctx.restore();
 }
+
+/** A barricade on a square (encounters PR 3): sharpened stakes crossed over a log, in raw wood. */
+export function drawBarricade(ctx: CanvasRenderingContext2D, box: SquareBox): void {
+  const s = box.inner;
+  const left = box.left;
+  const top = box.top;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // The log along the ground.
+  ctx.strokeStyle = '#5a3b22';
+  ctx.lineWidth = s * 0.14;
+  ctx.beginPath();
+  ctx.moveTo(left + s * 0.12, top + s * 0.7);
+  ctx.lineTo(left + s * 0.88, top + s * 0.7);
+  ctx.stroke();
+  // Three pairs of crossed stakes over it.
+  for (let k = 0; k < 3; k += 1) {
+    const mid = left + s * (0.24 + k * 0.26);
+    for (const lean of [-1, 1]) {
+      ctx.strokeStyle = '#3a2616';
+      ctx.lineWidth = s * 0.11;
+      ctx.beginPath();
+      ctx.moveTo(mid - lean * s * 0.14, top + s * 0.84);
+      ctx.lineTo(mid + lean * s * 0.14, top + s * 0.2);
+      ctx.stroke();
+      ctx.strokeStyle = lean < 0 ? '#b98a52' : '#d2a468';
+      ctx.lineWidth = s * 0.07;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** A trench on a square (encounters PR 3): a dark ditch across it, with a rim of thrown-up earth. */
+export function drawTrench(ctx: CanvasRenderingContext2D, box: SquareBox): void {
+  const s = box.inner;
+  const left = box.left;
+  const top = box.top;
+  ctx.save();
+  // The thrown-up earth, then the ditch inside it.
+  ctx.fillStyle = '#8a6a44';
+  ctx.beginPath();
+  ctx.roundRect(left + s * 0.06, top + s * 0.26, s * 0.88, s * 0.48, s * 0.16);
+  ctx.fill();
+  ctx.fillStyle = '#2a1d12';
+  ctx.beginPath();
+  ctx.roundRect(left + s * 0.14, top + s * 0.36, s * 0.72, s * 0.28, s * 0.1);
+  ctx.fill();
+  ctx.fillStyle = '#17100a';
+  ctx.beginPath();
+  ctx.roundRect(left + s * 0.2, top + s * 0.46, s * 0.6, s * 0.14, s * 0.06);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Planks over a square the marauders have bridged in a raid (encounters PR 3). */
+export function drawBridge(ctx: CanvasRenderingContext2D, box: SquareBox): void {
+  const s = box.inner;
+  ctx.save();
+  for (let k = 0; k < 4; k += 1) {
+    ctx.fillStyle = k % 2 === 0 ? '#b98a52' : '#a17644';
+    ctx.fillRect(box.left + s * (0.1 + k * 0.2), box.top + s * 0.12, s * 0.18, s * 0.76);
+    ctx.strokeStyle = '#4a321c';
+    ctx.lineWidth = Math.max(1, s * 0.03);
+    ctx.strokeRect(box.left + s * (0.1 + k * 0.2), box.top + s * 0.12, s * 0.18, s * 0.76);
+  }
+  ctx.restore();
+}

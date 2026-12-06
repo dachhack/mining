@@ -20,6 +20,10 @@
 //   flood (the flooded squares joined to its own), the farthest from it first
 //   (so what is left stays joined to the pump), its own square last. When its
 //   own square is dry, the pump goes back to the store.
+// - Water left alone spreads (owner: "Water should spread if you don't pump
+//   it"): at End shift, after the pumps, every flood with no pump on it
+//   floods the dug squares beside it that are as deep or deeper
+//   (`spreadWater`), a ring a night. A camp's ground is never flooded.
 //
 // The numbers are in src/data/frontier.ts.
 
@@ -197,4 +201,62 @@ export function drainPumps(state: FrontierState, inventory: Map<string, number>)
     drained,
     pumpsBack,
   };
+}
+
+/**
+ * Water left alone spreads (FRONTIER_WATER.spreadPerShift rings a night):
+ * each flooded square that is not joined to a pump floods its face
+ * neighbours that are dug (depth 1 or more), as deep as it or deeper, and
+ * not a camp's ground. Returns the hazards after it and how many squares the
+ * water took. Call it after `drainPumps`: a pump still standing is one whose
+ * flood was too big for a night, and that flood does not spread.
+ */
+export function spreadWater(state: FrontierState): { hazards: FrontierHazards; spread: number } {
+  const { hazards, cube, camps } = state;
+  const width = cube.size.x;
+  const height = cube.size.y;
+  let flooded = hazards.flooded;
+  if (!flooded.some((wet) => wet)) return { hazards, spread: 0 };
+  // The squares of floods with a pump on them: walk each pump's flood.
+  const pumped = new Set<number>();
+  const queue = hazards.pumps.map((p) => p.x + width * p.y).filter((i) => flooded[i] === true);
+  for (const i of queue) pumped.add(i);
+  for (let k = 0; k < queue.length; k += 1) {
+    const i = queue[k] ?? 0;
+    for (const [dx, dy] of STEPS) {
+      const nx = (i % width) + dx;
+      const ny = Math.floor(i / width) + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const j = nx + width * ny;
+      if (pumped.has(j) || flooded[j] !== true) continue;
+      pumped.add(j);
+      queue.push(j);
+    }
+  }
+  let spread = 0;
+  for (let ring = 0; ring < FRONTIER_WATER.spreadPerShift; ring += 1) {
+    const next = [...flooded];
+    let took = 0;
+    flooded.forEach((wet, i) => {
+      if (!wet || pumped.has(i)) return;
+      const x = i % width;
+      const y = Math.floor(i / width);
+      const depth = depthAt(cube, x, y);
+      for (const [dx, dy] of STEPS) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const j = nx + width * ny;
+        if (next[j] === true) continue;
+        const there = depthAt(cube, nx, ny);
+        if (there < 1 || there < depth || campAt(camps, nx, ny) !== null) continue;
+        next[j] = true;
+        took += 1;
+      }
+    });
+    if (took === 0) break;
+    flooded = next;
+    spread += took;
+  }
+  return spread === 0 ? { hazards, spread } : { hazards: { ...hazards, flooded }, spread };
 }

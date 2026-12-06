@@ -175,6 +175,33 @@ describe('orders in an encounter', () => {
     ).toBe('noSteps');
   });
 
+  // Owner, on the build of pull request 204: "Raiders should be able to go
+  // over mined levels so should defenders."
+  it('a troop is deployed in, and steps into, a dry pit; not into water', () => {
+    const base = battle(2, [{ x: 0, y: 0 }]);
+    // Dig the square 2 east of the camp's middle and the one beyond it.
+    const cube = world({
+      special: [
+        { x: MID + 2, y: MID, char: '.' },
+        { x: MID + 3, y: MID, char: '.' },
+      ],
+    }).cube;
+    const flooded = base.hazards.flooded.slice();
+    flooded[MID + 3 + cube.size.x * MID] = true;
+    const pits: FrontierState = { ...base, cube, hazards: { ...base.hazards, flooded } };
+    let w = must(pits, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    expect(frontierAct(w, { kind: 'deployTroop', id: 1, x: MID + 3, y: MID }).refusal).toBe(
+      'blocked',
+    );
+    w = must(w, { kind: 'endRound' });
+    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3, y: MID }).refusal).toBe(
+      'blocked',
+    );
+    // Out of the pit again, onto level ground.
+    w = must(w, { kind: 'moveTroop', troop: 1, x: MID + 2, y: MID + 1 });
+    expect(w.hazards.encounter?.troops[0]).toMatchObject({ x: MID + 2, y: MID + 1 });
+  });
+
   it('a troop strikes a marauder beside it once a round; with no hits left the marauder is beaten', () => {
     let w = battle(1, [
       { x: MID + 3, y: MID + 1 },

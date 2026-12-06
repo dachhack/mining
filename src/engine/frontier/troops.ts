@@ -31,7 +31,7 @@
 import { FRONTIER_BARRACKS, FRONTIER_ENCOUNTER, FRONTIER_TROOPS } from '../../data/frontier';
 import type { TroopKind } from '../../data/frontier';
 import { canAfford, pay } from './camps';
-import { walkable } from './generation';
+import { isTree } from './state';
 import type { FrontierCamp, FrontierEncounter, FrontierState, FrontierTroop } from './state';
 
 // ----- The barracks and hiring -----
@@ -193,11 +193,24 @@ function taken(e: FrontierEncounter, x: number, y: number): boolean {
   );
 }
 
-/** Can a troop stand on (x, y)? On the map, open ground (not a tree, a pit or water), and nobody there. */
-function free(state: FrontierState, e: FrontierEncounter, x: number, y: number): boolean {
+/**
+ * Is there footing on (x, y) for a troop or a marauder? On the map, with no
+ * tree and no standing water. Mined ground is footing however deep (owner, on
+ * the build of pull request 204: "Raiders should be able to go over mined
+ * levels so should defenders"): they climb down and up again. Animals still
+ * keep to ground level (generation.ts, `walkable`).
+ */
+export function footing(state: FrontierState, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= state.cube.size.x || y >= state.cube.size.y) return false;
-  if (!walkable(state.cube, state.features, [], x, y)) return false;
-  if (state.hazards.flooded[x + state.cube.size.x * y] === true) return false;
+  const i = x + state.cube.size.x * y;
+  return !isTree(state.features[i]) && state.hazards.flooded[i] !== true;
+}
+
+/** Can a troop stand on (x, y)? Footing (not a tree or water), no barricade, and nobody there. */
+function free(state: FrontierState, e: FrontierEncounter, x: number, y: number): boolean {
+  if (!footing(state, x, y)) return false;
+  // A barricade is in troops' way too.
+  if (state.buildings.some((b) => b.kind === 'barricade' && b.x === x && b.y === y)) return false;
   return !taken(e, x, y);
 }
 

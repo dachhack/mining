@@ -258,6 +258,8 @@ function randomPolicy(rng: RngState): FrontierPolicy {
         'sugarShack',
         'ciderHouse',
         'prospector',
+        'barricade',
+        'trench',
         'lumberCamp',
         'farmCamp',
         'hermitCamp',

@@ -8,10 +8,11 @@
 // no tap. Each `endRound` moves the hazard's pieces once.
 //
 // A raid (`startRaid`): a marauder for each point of strength stands on a
-// walkable square of the map's edge that has a way to the camp. Each round a
+// walkable square of the map's edge that has a way to the camp (if the camp
+// is cut off: any open edge square). Each round a
 // marauder steps up to its kind's `steps` squares (FRONTIER_MARAUDER_KINDS) along the
-// shortest way of face neighbours over open ground (not a tree, a pit or
-// water).
+// shortest way of face neighbours over open ground (not a tree or water, nor
+// a barricade; mined ground is open, however deep: troops.ts, `footing`).
 // - Coming: when it is within FRONTIER_ENCOUNTER.reach of the camp's middle
 //   it has arrived. The camp's defenses turn away one marauder for each
 //   defense level (the first to arrive: they are taken off the map). Each one
@@ -19,7 +20,11 @@
 //   it carries, and upgrades stripped from the camp. Then it is leaving.
 // - Leaving: it makes for the nearest edge square, and on reaching one steps
 //   off the map: what it carries is lost.
-// - A marauder with no way to go leaves the map where it stands.
+// - A marauder with no open way takes the shortest way through things
+//   (`breach`), and where its next step is not open it spends its round on it
+//   (`breakThrough`): a barricade loses hits and is gone at none; water or a
+//   tree is bridged, open to every marauder for the rest of the raid.
+// - A marauder that steps into a trench stops there for the round.
 // The raid is over when no marauder is left, or after
 // FRONTIER_ENCOUNTER.rounds rounds, when those left go (with what they carry).
 //
@@ -27,14 +32,18 @@
 // same raid always plays the same way on the same ground.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_ENCOUNTER, FRONTIER_MARAUDER_KINDS, FRONTIER_TROOPS } from '../../data/frontier';
+import {
+  FRONTIER_BARRICADE,
+  FRONTIER_ENCOUNTER,
+  FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROOPS,
+} from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
-import { walkable } from './generation';
 import { plunder } from './raids';
 import type { Raid } from './raids';
-import { beside, woundTroop } from './troops';
+import { beside, footing, woundTroop } from './troops';
 import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
 /** The face neighbours, in the order ties are broken: north, east, south, west. */
@@ -45,10 +54,17 @@ const STEPS = [
   { dx: -1, dy: 0 },
 ];
 
-/** Can a marauder stand on (x, y)? Open ground: not a tree, a pit or water. */
-function open(state: FrontierState, x: number, y: number): boolean {
-  if (!walkable(state.cube, state.features, [], x, y)) return false;
-  return state.hazards.flooded[x + state.cube.size.x * y] !== true;
+/**
+ * Can a marauder stand on (x, y)? Open ground: not a tree or water,
+ * and no barricade; or a square the marauders have bridged this raid
+ * (`bridged`: an encounter's list, or none).
+ */
+function open(state: FrontierState, x: number, y: number, bridged: number[]): boolean {
+  if (x < 0 || y < 0 || x >= state.cube.size.x || y >= state.cube.size.y) return false;
+  const i = x + state.cube.size.x * y;
+  if (bridged.includes(i)) return true;
+  if (!footing(state, x, y)) return false;
+  return !state.buildings.some((b) => b.kind === 'barricade' && b.x === x && b.y === y);
 }
 
 function onEdge(state: FrontierState, x: number, y: number): boolean {
@@ -56,17 +72,24 @@ function onEdge(state: FrontierState, x: number, y: number): boolean {
 }
 
 /**
- * How many steps each square is from the nearest square `goal` says yes to,
- * over open ground (-1: no way). A table indexed x + width * y.
+ * How many steps each square is from the nearest square `goal` says yes to
+ * (-1: no way). A table indexed x + width * y. Over open ground only; or,
+ * with `breach`, over anything on the map: the way a marauder with no way
+ * breaks through (the goal squares must still be open).
  */
-function stepsTo(state: FrontierState, goal: (x: number, y: number) => boolean): number[] {
+function stepsTo(
+  state: FrontierState,
+  goal: (x: number, y: number) => boolean,
+  bridged: number[],
+  breach = false,
+): number[] {
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   const far = new Array<number>(width * height).fill(-1);
   const queue: number[] = [];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if (goal(x, y) && open(state, x, y)) {
+      if (goal(x, y) && open(state, x, y, bridged)) {
         far[x + width * y] = 0;
         queue.push(x + width * y);
       }
@@ -82,7 +105,7 @@ function stepsTo(state: FrontierState, goal: (x: number, y: number) => boolean):
       const ny = y + step.dy;
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
       const n = nx + width * ny;
-      if (far[n] !== -1 || !open(state, nx, ny)) continue;
+      if (far[n] !== -1 || (!breach && !open(state, nx, ny, bridged))) continue;
       far[n] = (far[i] ?? 0) + 1;
       queue.push(n);
     }
@@ -91,11 +114,21 @@ function stepsTo(state: FrontierState, goal: (x: number, y: number) => boolean):
 }
 
 /** The table of steps to camp `campId` (to a square within reach of its middle). */
-function stepsToCamp(state: FrontierState, campId: number): number[] {
+function stepsToCamp(
+  state: FrontierState,
+  campId: number,
+  bridged: number[],
+  breach = false,
+): number[] {
   const camp = state.camps.find((c) => c.id === campId);
   if (camp === undefined) return new Array<number>(state.cube.size.x * state.cube.size.y).fill(-1);
   const reach = FRONTIER_ENCOUNTER.reach;
-  return stepsTo(state, (x, y) => Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y)) <= reach);
+  return stepsTo(
+    state,
+    (x, y) => Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y)) <= reach,
+    bridged,
+    breach,
+  );
 }
 
 /** What marauders of kind `kind` can do (FRONTIER_MARAUDER_KINDS). */
@@ -121,7 +154,7 @@ function drawKind(rng: RngState): MarauderKindDef {
  * Marauders `strength` strong come for camp `campId`: `state` with the raid
  * as its encounter, each marauder on an edge square with a way to the camp,
  * drawn with `rng` (which it advances). If no edge square has a way in (the
- * camp is cut off by pits, water or trees), no raid starts and the very same
+ * camp is cut off by water or trees), no raid starts and the very same
  * state comes back.
  */
 export function startRaid(
@@ -131,11 +164,18 @@ export function startRaid(
   rng: RngState,
 ): FrontierState {
   const width = state.cube.size.x;
-  const far = stepsToCamp(state, campId);
+  // Where they come on: edge squares with a way to the camp; if the camp is
+  // cut off (water, trees, barricades), edge squares they can stand
+  // on, from which they will break through.
   const edge: number[] = [];
-  far.forEach((steps, i) => {
-    if (steps > 0 && onEdge(state, i % width, Math.floor(i / width))) edge.push(i);
-  });
+  for (const breach of [false, true]) {
+    if (edge.length > 0) break;
+    stepsToCamp(state, campId, [], breach).forEach((steps, i) => {
+      const x = i % width;
+      const y = Math.floor(i / width);
+      if (steps > 0 && onEdge(state, x, y) && open(state, x, y, [])) edge.push(i);
+    });
+  }
   if (edge.length === 0) return state;
   const marauders: FrontierMarauder[] = [];
   for (let id = 1; id <= strength && edge.length > 0; id += 1) {
@@ -168,6 +208,8 @@ export function startRaid(
     beaten: 0,
     wounded: 0,
     wonBack: [],
+    bridged: [],
+    breaking: [],
   };
   return { ...state, hazards: { ...state.hazards, encounter } };
 }
@@ -216,26 +258,45 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
       left.push(marauder);
       continue;
     }
-    // The tables are worked out for each marauder: the ground does not change
-    // in a round, but a looted camp is still the same camp.
-    const far = marauder.leaving
-      ? stepsTo(next, (x, y) => onEdge(next, x, y))
-      : stepsToCamp(next, e.campId);
+    // The tables are worked out for each marauder: a looted camp is still the
+    // same camp, but the one before may have bridged water or broken a barricade.
+    const table = (breach: boolean): number[] =>
+      marauder.leaving
+        ? stepsTo(next, (gx, gy) => onEdge(next, gx, gy), e.bridged, breach)
+        : stepsToCamp(next, e.campId, e.bridged, breach);
     let { x, y } = marauder;
+    let far = table(false);
     let at = far[x + width * y] ?? -1;
     if (at === -1) {
-      // No way to go: it leaves the map where it stands, with what it carries.
+      // No way over open ground: it breaks through whatever is in its way.
+      far = table(true);
+      at = far[x + width * y] ?? -1;
+    }
+    if (at === -1) {
+      // Nowhere to go at all: it leaves the map where it stands, with what it carries.
       e = { ...e, stolen: addStacks(e.stolen, marauder.loot) };
       continue;
     }
-    for (let k = 0; k < marauderDef(marauder.kind).steps && at > 0; k += 1) {
+    const def = marauderDef(marauder.kind);
+    for (let k = 0; k < def.steps && at > 0; k += 1) {
       const step = STEPS.find(
         (s) => far[x + s.dx + width * (y + s.dy)] === at - 1 && inside(next, x + s.dx, y + s.dy),
       );
       if (step === undefined) break;
-      x += step.dx;
-      y += step.dy;
+      const nx = x + step.dx;
+      const ny = y + step.dy;
+      if (!open(next, nx, ny, e.bridged)) {
+        // Something in the way: it works at that for the rest of the round.
+        const broke = breakThrough(next, e, nx, ny, def.strike);
+        next = broke.state;
+        e = broke.encounter;
+        break;
+      }
+      x = nx;
+      y = ny;
       at -= 1;
+      // A trench stops it for the round.
+      if (next.buildings.some((b) => b.kind === 'trench' && b.x === x && b.y === y)) break;
     }
     if (at > 0) {
       left.push({ ...marauder, x, y });
@@ -293,6 +354,34 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     wounded: e.wounded + wounded,
   };
   return { state: { ...next, hazards: { ...next.hazards, encounter: null } }, raid };
+}
+
+/**
+ * A marauder with no way works at the square (x, y) in its way: a barricade
+ * loses `strike` hits and, with none left, is gone for good; water or
+ * a tree is bridged or hacked through for the rest of the raid.
+ */
+function breakThrough(
+  state: FrontierState,
+  e: FrontierEncounter,
+  x: number,
+  y: number,
+  strike: number,
+): { state: FrontierState; encounter: FrontierEncounter } {
+  const barricade = state.buildings.find((b) => b.kind === 'barricade' && b.x === x && b.y === y);
+  if (barricade === undefined) {
+    const i = x + state.cube.size.x * y;
+    return { state, encounter: { ...e, bridged: [...e.bridged, i] } };
+  }
+  const was = e.breaking.find((b) => b.x === x && b.y === y)?.hits ?? FRONTIER_BARRICADE.hits;
+  const others = e.breaking.filter((b) => b.x !== x || b.y !== y);
+  if (was > strike) {
+    return { state, encounter: { ...e, breaking: [...others, { x, y, hits: was - strike }] } };
+  }
+  return {
+    state: { ...state, buildings: state.buildings.filter((b) => b !== barricade) },
+    encounter: { ...e, breaking: others },
+  };
 }
 
 /** Is (x, y) on the map? */

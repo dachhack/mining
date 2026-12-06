@@ -309,6 +309,7 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.drained > 0
       ? `pumps drained ${report.drained} flooded square(s)${report.pumpsBack > 0 ? `, ${report.pumpsBack} pump(s) back in the store` : ''}`
       : '',
+    report.waterSpread > 0 ? `water spread to ${report.waterSpread} more square(s)` : '',
   ].filter((t) => t !== '');
   const end =
     state.status === 'finished'
@@ -570,6 +571,9 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (charge !== null) {
     return `blast ${charge[2] ?? ''},${charge[3] ?? ''}`;
   }
+  // "barricade X,Y" and "trench X,Y" build fieldworks against marauders.
+  const work = /^(barricade|trench) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (work !== null) return `build ${work[1] ?? ''} ${work[2] ?? ''},${work[3] ?? ''}`;
   const hut = /^(prospector|prospect) (\d+)[ ,]+(\d+)$/.exec(text);
   if (hut !== null) {
     return `build prospector ${hut[2] ?? ''},${hut[3] ?? ''}`;
@@ -780,7 +784,7 @@ function squareChars(state: FrontierState, sight: string, x: number, y: number):
   else if (state.features[i] === MAPLE_TREE) first = (state.apples[i] ?? 0) > 0 ? 'M' : 'y';
   else if (buildingAt(state, x, y) !== null)
     first =
-      { sawHouse: 'H', ciderHouse: 'C', prospector: 'Q' }[
+      { sawHouse: 'H', ciderHouse: 'C', prospector: 'Q', barricade: 'X', trench: 'U' }[
         buildingAt(state, x, y)?.kind as string
       ] ?? 'S';
   else if (state.planted[i] === true) first = 's';
