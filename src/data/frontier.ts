@@ -1889,6 +1889,28 @@ export const FRONTIER_ENCOUNTER = {
   deployReach: 3,
 };
 
+/**
+ * Fieldworks (encounters plan, PR 3): one-square buildings, built as a saw
+ * house is (for `cost` and 1 tap, on lit ground never mined) and taken down
+ * the same way.
+ * - A **barricade** is not walked through, by marauders or troops. While
+ *   there is a way round, marauders take it. A marauder with no way at all
+ *   breaks through what is in its way: a barricade takes `hits` of its
+ *   strikes (and is then gone for good); a pit, water or a tree it bridges
+ *   or hacks through in one round, for as long as the raid lasts. Either
+ *   costs it the rest of that round.
+ * - A marauder that steps into a **trench** stops there for the round.
+ *   Troops cross one freely.
+ * All [Default].
+ */
+export const FRONTIER_BARRICADE = {
+  cost: [{ item: 'wood', count: 6 }] as ItemStack[],
+  hits: 3,
+};
+export const FRONTIER_TRENCH = {
+  cost: [{ item: 'stone', count: 2 }] as ItemStack[],
+};
+
 /** A kind of marauder (FRONTIER_MARAUDER_KINDS). */
 export type MarauderKind = 'thief' | 'raider' | 'brute' | 'captain';
 

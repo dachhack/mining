@@ -1,9 +1,10 @@
 // Encounters (docs/plans/encounters.md; owner, on build 305): marauders come
 // onto the map and make for a camp, in rounds, while the shift is paused.
 import { describe, expect, it } from 'vitest';
-import { FRONTIER_ENCOUNTER, FRONTIER_RAID } from '../../src/data/frontier';
+import { FRONTIER_BARRICADE, FRONTIER_ENCOUNTER, FRONTIER_RAID } from '../../src/data/frontier';
 import { frontierAct, marauderDef, startRaid } from '../../src/engine';
 import type { FrontierState, Raid } from '../../src/engine';
+import { GRASS, NO_FEATURE } from '../../src/engine/frontier/state';
 import { MID, SIDE, world } from './frontierHelpers';
 
 /** `w` with camp 1 changed. */
@@ -92,21 +93,121 @@ describe('a raid is an encounter on the map', () => {
     expect(state.camps[0]?.level).toBe(3 - FRONTIER_RAID.upgradesPerShortfall);
   });
 
-  it('marauders cannot cross pits: a camp ringed by a pit is not reached, and they go', () => {
-    // A ring of air 4 squares out from the camp, all the way round.
-    const special: { x: number; y: number; char: string }[] = [];
+  /** A ring of pits 4 squares out from the camp, all the way round, less the squares in `gaps`. */
+  const moat = (
+    gaps: { x: number; y: number }[] = [],
+  ): { x: number; y: number; char: string }[] => {
+    const ring: { x: number; y: number; char: string }[] = [];
     for (let d = -4; d <= 4; d += 1) {
-      special.push({ x: MID + d, y: MID - 4, char: '.' }, { x: MID + d, y: MID + 4, char: '.' });
-      special.push({ x: MID - 4, y: MID + d, char: '.' }, { x: MID + 4, y: MID + d, char: '.' });
+      ring.push({ x: MID + d, y: MID - 4, char: '.' }, { x: MID + d, y: MID + 4, char: '.' });
+      ring.push({ x: MID - 4, y: MID + d, char: '.' }, { x: MID + 4, y: MID + d, char: '.' });
     }
-    const w = startRaid(world({ special, inventory: { wood: 100 } }), 1, 2, { s: 7 });
-    // No way in: no encounter starts.
-    expect(w.hazards.encounter).toBeNull();
-    expect(w.inventory.get('wood')).toBe(100);
+    return ring.filter((p) => !gaps.some((g) => g.x === p.x && g.y === p.y));
+  };
+  /** `w` with a building of `kind` on (x, y). */
+  const withBuilding = (
+    w: FrontierState,
+    kind: 'barricade' | 'trench',
+    x: number,
+    y: number,
+  ): FrontierState => ({
+    ...w,
+    buildings: [...w.buildings, { kind, x, y, workers: 0, horses: 0 }],
+  });
+  /** `w`'s raid with its one marauder a plain raider on (x, y). */
+  const raiderAt = (w: FrontierState, x: number, y: number): FrontierState => {
+    const e = w.hazards.encounter;
+    if (e === null) throw new Error('no raid');
+    const marauders = e.marauders.map((m) => ({ ...m, kind: 'raider' as const, hits: 2, x, y }));
+    return { ...w, hazards: { ...w.hazards, encounter: { ...e, marauders } } };
+  };
+  const end = (w: FrontierState): FrontierState => frontierAct(w, { kind: 'endRound' }).state;
+
+  // Encounters PR 3 (it was: no way in, no raid; a moat was a perfect defense).
+  it('a camp ringed by pits is still raided: a marauder bridges a pit, which costs it a round', () => {
+    const start = startRaid(world({ special: moat(), inventory: { wood: 100 } }), 1, 1, { s: 7 });
+    expect(start.hazards.encounter?.marauders).toHaveLength(1);
+    // Beside the moat, east of the camp: the pit at MID + 4 is in its way.
+    let w = raiderAt(start, MID + 5, MID);
+    w = end(w);
+    // It has not moved: it bridged the pit.
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 5, y: MID });
+    expect(w.hazards.encounter?.bridged).toEqual([MID + 4 + 25 * MID]);
+    // Next round it crosses, and is at the camp (2 from its middle).
+    w = end(w);
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
+    // The pit itself is as it was: the bridge lasts only as long as the raid.
+    expect(w.cube).toBe(start.cube);
+  });
+
+  it('marauders go round a barricade while there is a way, and break one when there is none', () => {
+    // A moat with one gap east of the camp, and a barricade in the gap.
+    const gap = { x: MID + 4, y: MID };
+    const open = startRaid(world({ special: moat([gap]), inventory: { wood: 100 } }), 1, 1, {
+      s: 7,
+    });
+    const shut = withBuilding(open, 'barricade', gap.x, gap.y);
+    // With the gap open, a raider beside it walks through.
+    expect(end(raiderAt(open, MID + 5, MID)).hazards.encounter?.marauders[0]?.x).toBe(MID + 2);
+    // With a barricade in it there is no way: it strikes the barricade, a hit a round.
+    let w = raiderAt(shut, MID + 5, MID);
+    for (let hit = 1; hit < FRONTIER_BARRICADE.hits; hit += 1) {
+      w = end(w);
+      expect(w.hazards.encounter?.marauders[0]?.x).toBe(MID + 5);
+      expect(w.hazards.encounter?.breaking).toEqual([
+        { x: gap.x, y: gap.y, hits: FRONTIER_BARRICADE.hits - hit },
+      ]);
+    }
+    // The last hit breaks it: the barricade is gone for good.
+    w = end(w);
+    expect(w.buildings).toEqual([]);
+    expect(w.hazards.encounter?.breaking).toEqual([]);
+    // On open ground, a barricade in the straight way is simply walked round.
+    const field = withBuilding(startRaid(world(), 1, 1, { s: 7 }), 'barricade', MID + 4, MID);
+    const round = end(raiderAt(field, MID + 5, MID));
+    expect(round.buildings).toHaveLength(1);
+    expect(round.hazards.encounter?.marauders[0]).not.toMatchObject({ x: MID + 5, y: MID });
+  });
+
+  it('a trench stops a marauder for the round', () => {
+    const plain = raiderAt(startRaid(world(), 1, 1, { s: 7 }), MID + 6, MID);
+    // Three steps a round: from MID + 6 to MID + 3.
+    expect(end(plain).hazards.encounter?.marauders[0]?.x).toBe(MID + 3);
+    // A trench on its first step: it stops there.
+    const dug = withBuilding(plain, 'trench', MID + 5, MID);
+    const w = end(dug);
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 5, y: MID });
+    // And walks on from it the round after.
+    expect(end(w).hazards.encounter?.marauders[0]?.x).toBe(MID + 2);
   });
 
   it('is over after the last round whatever is left on the map', () => {
     const w = startRaid(world({ inventory: { wood: 100 } }), 1, 4, { s: 3 });
     expect(playOut(w).rounds).toBeLessThanOrEqual(FRONTIER_ENCOUNTER.rounds);
+  });
+
+  it('fieldworks are built on grass or stone as well as bare dirt; a troop cannot stand on a barricade', () => {
+    const stock = { wood: 50, stone: 50 };
+    const grassy = world({ everywhere: GRASS, inventory: stock });
+    // A saw house needs bare ground; a barricade clears the grass.
+    expect(
+      frontierAct(grassy, { kind: 'build', building: 'sawHouse', x: MID + 3, y: MID }).refusal,
+    ).toBe('growing');
+    const built = frontierAct(grassy, { kind: 'build', building: 'barricade', x: MID + 3, y: MID });
+    expect(built.refusal).toBeNull();
+    expect(built.state.buildings).toEqual([
+      { kind: 'barricade', x: MID + 3, y: MID, workers: 0, horses: 0 },
+    ]);
+    expect(built.state.features[MID + 3 + 25 * MID]).toBe(NO_FEATURE);
+    expect(built.state.inventory.get('wood')).toBe(50 - (FRONTIER_BARRICADE.cost[0]?.count ?? 0));
+    // Stone ground takes a trench; a pit takes nothing.
+    const stony = world({ top: '#', inventory: stock });
+    expect(
+      frontierAct(stony, { kind: 'build', building: 'trench', x: MID + 3, y: MID }).refusal,
+    ).toBeNull();
+    const pit = world({ special: [{ x: MID + 3, y: MID, char: '.' }], inventory: stock });
+    expect(
+      frontierAct(pit, { kind: 'build', building: 'barricade', x: MID + 3, y: MID }).refusal,
+    ).toBe('ground');
   });
 });

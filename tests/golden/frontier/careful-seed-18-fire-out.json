@@ -1,10 +1,10 @@
 {
   "description": "The careful policy on seed 18 for 22 shifts: gas sets a fire and it puts the fire out (added with engine 0.38.0, when raids became encounters and no other run put one out any more)",
   "recordedWith": "careful",
-  "engineVersion": "0.41.0",
+  "engineVersion": "0.42.0",
   "seed": 18,
   "stepCount": 2262,
-  "expectedHash": "fb340ae42c9d3d0a",
+  "expectedHash": "c65fb26dfd6bd84a",
   "steps": [
     "tap 18,19",
     "tap 17,9",

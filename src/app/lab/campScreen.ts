@@ -28,6 +28,7 @@ import {
   FRONTIER_SURFACE,
   FRONTIER_DEEP_CAMP,
   FRONTIER_BARRACKS,
+  FRONTIER_BARRICADE,
   FRONTIER_GUARD,
   FRONTIER_TROOPS,
   TROOP_KINDS,
@@ -241,6 +242,9 @@ import {
   drawSugarShack,
   drawCiderHouse,
   drawProspector,
+  drawBarricade,
+  drawBridge,
+  drawTrench,
   drawWorkCamp,
   mushroomLook,
 } from './buildingArt';
@@ -371,6 +375,21 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       short: 'Prospect',
       icon: '🧭',
       does: 'Points at the nearest treasure, gem or rare ore out of sight. Tap it to ask.',
+    },
+    // Fieldworks against marauders (encounters PR 3).
+    {
+      kind: 'barricade',
+      name: 'Barricade',
+      short: 'Barricade',
+      icon: '🚧',
+      does: `Marauders go round it, or spend ${FRONTIER_BARRICADE.hits} strikes breaking it.`,
+    },
+    {
+      kind: 'trench',
+      name: 'Trench',
+      short: 'Trench',
+      icon: '🕳️',
+      does: 'A marauder that steps in stops for the round.',
     },
     // Work camps, 2 x 2 (owner, after the 0.20.0 build).
     {
@@ -1754,6 +1773,22 @@ export function mountCampLab(
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
     }
+    // What the marauders have done to get in (encounters PR 3): planks over
+    // each square they bridged, and pips on a barricade they are breaking.
+    const works = world.hazards.encounter;
+    if (works !== null) {
+      const c = cellPixels();
+      for (const i of works.bridged) {
+        const { px, py } = toPx(i % world.lab.state.size.x, Math.floor(i / world.lab.state.size.x));
+        drawBridge(ctx, { left: px, top: py, inner: c });
+      }
+      for (const b of works.breaking) {
+        const { px, py } = toPx(b.x, b.y);
+        drawPips(ctx, px + c / 2, py + c * 0.94, b.hits, FRONTIER_BARRICADE.hits);
+      }
+      const worksData = `${works.bridged.length} ${works.breaking.map((b) => `${b.x},${b.y}:${b.hits}`).join(' ')}`;
+      if (canvas.dataset['siege'] !== worksData) canvas.dataset['siege'] = worksData;
+    }
     // The troops (encounters PR 2): each on its square, walking from where it
     // stepped, striking, or on guard. The picked one stands in a ring.
     const troops = world.hazards.encounter?.troops ?? [];
@@ -1953,6 +1988,9 @@ export function mountCampLab(
         if (building?.kind === 'sugarShack' && !pictured('sugarShack')) drawSugarShack(ctx, box);
         if (building?.kind === 'ciderHouse' && !pictured('ciderHouse')) drawCiderHouse(ctx, box);
         if (building?.kind === 'prospector' && !pictured('prospector')) drawProspector(ctx, box);
+        // Fieldworks (encounters PR 3): drawn by code.
+        if (building?.kind === 'barricade') drawBarricade(ctx, box);
+        if (building?.kind === 'trench') drawTrench(ctx, box);
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
@@ -5682,6 +5720,11 @@ export function mountCampLab(
     const before = world.hazards.encounter?.marauders ?? [];
     const troopsBefore = world.hazards.encounter?.troops ?? [];
     const roundBefore = world.hazards.encounter?.round ?? 0;
+    // For the hint: what the marauders had bridged, and the barricades standing, before the round.
+    const was = {
+      bridged: world.hazards.encounter?.bridged.length ?? 0,
+      barricades: world.buildings.filter((b) => b.kind === 'barricade').length,
+    };
     const result = endRound(world);
     if (result.world === world) return;
     history = emptyHistory(result.world);
@@ -5732,7 +5775,19 @@ export function mountCampLab(
     cues.start();
     if (asGame) saveRun(result.world);
     if (result.raid === null) {
-      setHint(encounterText(), true);
+      // What they did to get in this round, if anything, comes first.
+      const now = world.hazards.encounter;
+      const bridged = (now?.bridged.length ?? 0) - was.bridged;
+      const broke = was.barricades - world.buildings.filter((b) => b.kind === 'barricade').length;
+      const work =
+        broke > 0
+          ? '🚧 A barricade is broken! '
+          : bridged > 0
+            ? '🪵 They bridged a gap! '
+            : (now?.breaking.length ?? 0) > 0
+              ? '🚧 They are breaking a barricade. '
+              : '';
+      setHint(`${work}${encounterText()}`, true);
       return;
     }
     setHint(raidText(result.raid).trim(), !result.raid.turnedAway);

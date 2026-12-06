@@ -5,12 +5,19 @@ import type { Locator, Page } from '@playwright/test';
 import {
   FRONTIER_ARCHER,
   FRONTIER_BARRACKS,
+  FRONTIER_BARRICADE,
   FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
-import { createFrontier, deployRefusal, saveFrontier, startRaid } from '../../src/engine';
+import {
+  buildRefusal,
+  createFrontier,
+  deployRefusal,
+  saveFrontier,
+  startRaid,
+} from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -494,4 +501,88 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   // as a step of the archer just placed (which has none this round).
   await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
   await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
+});
+
+test('a barricade is built from the build tool; marauders with no way round break it (encounters PR 3)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const stocked: FrontierState = {
+    ...start,
+    // Bare ground: a building goes only where nothing grows.
+    features: start.features.map(() => 0),
+    inventory: new Map([
+      ['wood', 60],
+      ['stone', 20],
+    ]),
+  };
+  const camp = stocked.camps[0] ?? { id: 1, x: 0, y: 0 };
+  // A square near the camp whose four neighbours can all take a barricade.
+  let spot: { x: number; y: number } | null = null;
+  const sides = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ] as const;
+  for (let y = camp.y - 5; y <= camp.y + 5 && spot === null; y += 1) {
+    for (let x = camp.x - 5; x <= camp.x + 5 && spot === null; x += 1) {
+      const free = (sx: number, sy: number): boolean =>
+        buildRefusal(stocked, 'barricade', sx, sy) === null;
+      if (free(x, y) && sides.every(([dx, dy]) => free(x + dx, y + dy))) spot = { x, y };
+    }
+  }
+  if (spot === null) throw new Error('no open ground near the camp');
+  const at = spot;
+  // Built from the build tool, for wood and a tap.
+  let canvas = await openGame(page, stocked);
+  await page.getByTestId('lab2-place-tool').click();
+  await page.getByTestId('lab2-place-barricade').click();
+  await expect(page.getByTestId('lab2-build-line')).toContainText('Marauders go round it');
+  await tapSquare(page, canvas, at.x + 1, at.y);
+  await expect(canvas).toHaveAttribute('data-buildings', `barricade@${at.x + 1},${at.y}`);
+  await expect(page.getByTestId('lab-res-wood')).toHaveAttribute(
+    'data-count',
+    String(60 - (FRONTIER_BARRICADE.cost[0]?.count ?? 0)),
+  );
+  // A raid, with a raider boxed in by four barricades: no way, so it breaks one.
+  const boxed: FrontierState = {
+    ...stocked,
+    buildings: sides.map(([dx, dy]) => ({
+      kind: 'barricade' as const,
+      x: at.x + dx,
+      y: at.y + dy,
+      workers: 0,
+      horses: 0,
+    })),
+  };
+  const raid = startRaid(boxed, camp.id, 1, { s: 7 });
+  if (raid.hazards.encounter === null) throw new Error('no raid');
+  canvas = await openGame(page, {
+    ...raid,
+    hazards: {
+      ...raid.hazards,
+      encounter: {
+        ...raid.hazards.encounter,
+        marauders: raid.hazards.encounter.marauders.map((m) => ({
+          ...m,
+          kind: 'raider' as const,
+          hits: RAIDER_HITS,
+          x: at.x,
+          y: at.y,
+        })),
+      },
+    },
+  });
+  await page.getByTestId('lab2-end-shift').click();
+  await expect(page.getByTestId('lab-hint')).toContainText('breaking a barricade');
+  await expect(canvas).toHaveAttribute('data-marauders', `${at.x},${at.y}`);
+  await expect(canvas).toHaveAttribute(
+    'data-siege',
+    new RegExp(`:${FRONTIER_BARRICADE.hits - 1}$`),
+  );
+  // Two more rounds and it is through.
+  await page.getByTestId('lab2-end-shift').click();
+  await page.getByTestId('lab2-end-shift').click();
+  await expect(page.getByTestId('lab-hint')).toContainText('A barricade is broken');
 });

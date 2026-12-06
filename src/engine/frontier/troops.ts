@@ -198,6 +198,8 @@ function free(state: FrontierState, e: FrontierEncounter, x: number, y: number):
   if (x < 0 || y < 0 || x >= state.cube.size.x || y >= state.cube.size.y) return false;
   if (!walkable(state.cube, state.features, [], x, y)) return false;
   if (state.hazards.flooded[x + state.cube.size.x * y] === true) return false;
+  // A barricade is in troops' way too.
+  if (state.buildings.some((b) => b.kind === 'barricade' && b.x === x && b.y === y)) return false;
   return !taken(e, x, y);
 }
 

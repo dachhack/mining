@@ -68,6 +68,9 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         if (step.startsWith('buy miner')) seen.add('hireMiner');
         if (/^build (lumberCamp|farmCamp|hermitCamp) /.test(step)) seen.add('workCamp');
         if (step.startsWith('build sugarShack')) seen.add('sugarShack');
+        // Fieldworks against marauders (encounters PR 3).
+        if (step.startsWith('build barricade')) seen.add('barricade');
+        if (step.startsWith('build trench')) seen.add('trench');
         if (step === 'make syrup') seen.add('syrup');
         if (step === 'make cider') seen.add('cider');
         if (step === 'make lumber') seen.add('lumber');
@@ -161,6 +164,8 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         'strikeMarauder',
         // An archer hired (encounters PR 3).
         'hireTroop',
+        'barricade',
+        'trench',
         'born',
         'buildPen',
         'deliver',

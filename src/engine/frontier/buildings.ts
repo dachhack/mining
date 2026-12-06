@@ -28,6 +28,8 @@ import { BLOCKS } from '../../data';
 import type { ItemStack } from '../../data';
 import {
   FRONTIER_AXE,
+  FRONTIER_BARRICADE,
+  FRONTIER_TRENCH,
   FRONTIER_SAW_HOUSE,
   FRONTIER_CIDER_HOUSE,
   FRONTIER_PROSPECTOR,
@@ -37,7 +39,7 @@ import {
 } from '../../data/frontier';
 import { blockAt } from '../state';
 import { campAt, campRadius, canAfford, inCircle, pay, sightAt } from './camps';
-import { NO_FEATURE, buildingFootprint, isWorkCamp } from './state';
+import { GRASS, NO_FEATURE, buildingFootprint, isWorkCamp } from './state';
 
 export { buildingFootprint, isWorkCamp };
 import type { BuildingKind, FrontierBuilding, FrontierState } from './state';
@@ -48,6 +50,8 @@ export const BUILDING_COSTS: Record<BuildingKind, ItemStack[]> = {
   sugarShack: FRONTIER_SUGAR_SHACK.cost,
   ciderHouse: FRONTIER_CIDER_HOUSE.cost,
   prospector: FRONTIER_PROSPECTOR.cost,
+  barricade: FRONTIER_BARRICADE.cost,
+  trench: FRONTIER_TRENCH.cost,
   lumberCamp: FRONTIER_WORK_CAMPS.lumberCamp.cost,
   farmCamp: FRONTIER_WORK_CAMPS.farmCamp.cost,
   hermitCamp: FRONTIER_WORK_CAMPS.hermitCamp.cost,
@@ -134,17 +138,22 @@ export function buildRefusal(
   if (!isBuildingKind(kind)) return 'unknown';
   const width = state.cube.size.x;
   const surface = FRONTIER_SURFACE.plantsGrowOn.map((id) => BLOCKS[id].code);
+  const fieldwork = kind === 'barricade' || kind === 'trench';
   // Every square of its footprint must do (a work camp is 2 x 2).
   for (const sq of buildingFootprint(kind, x, y)) {
     const onMap = sq.x >= 0 && sq.y >= 0 && sq.x < width && sq.y < state.cube.size.y;
     if (!onMap || sightAt(state, sq.x, sq.y) !== 'shown') return 'notShown';
     if (campAt(state.camps, sq.x, sq.y) !== null) return 'camp';
     if (buildingAt(state, sq.x, sq.y) !== null) return 'occupied';
-    // Ground never mined: its top block is still the surface's dirt.
-    if (!surface.includes(blockAt(state.cube, { x: sq.x, y: sq.y, z: 0 }))) return 'ground';
+    // Ground never mined: its top block is still the surface's dirt. A
+    // fieldwork (a barricade or a trench) goes on any ground not dug, stone
+    // too, and over grass, which it clears (encounters PR 3).
+    const top = blockAt(state.cube, { x: sq.x, y: sq.y, z: 0 });
+    if (fieldwork ? top === BLOCKS.air.code : !surface.includes(top)) return 'ground';
     const i = sq.x + width * sq.y;
+    const feature = state.features[i] ?? NO_FEATURE;
     if (
-      (state.features[i] ?? NO_FEATURE) !== NO_FEATURE ||
+      (feature !== NO_FEATURE && !(fieldwork && feature === GRASS)) ||
       (state.stumps[i] ?? NO_FEATURE) !== NO_FEATURE ||
       state.planted[i] === true ||
       state.mushrooms[i] === true ||
@@ -185,8 +194,16 @@ export function build(state: FrontierState, kind: string, x: number, y: number):
   // Cut grass waiting to grow back there never will.
   const grassIn = [...state.grassIn];
   for (const sq of buildingFootprint(kind, x, y)) grassIn[sq.x + state.cube.size.x * sq.y] = -1;
+  // A fieldwork built over grass clears it (nothing is gathered).
+  let features = state.features;
+  const at = x + state.cube.size.x * y;
+  if (features[at] === GRASS) {
+    features = [...features];
+    features[at] = NO_FEATURE;
+  }
   return {
     ...state,
+    features,
     grassIn,
     buildings: [...state.buildings, { kind, x, y, workers: 0, horses: 0 }],
     inventory: pay(state.inventory, BUILDING_COSTS[kind]),
