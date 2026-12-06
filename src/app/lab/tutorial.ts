@@ -125,7 +125,7 @@ export interface TutorialTipDef {
 export const TUTORIAL_TIPS: TutorialTipDef[] = [
   {
     id: 'dragon',
-    text: '🐉 A dragon! Each morning it marks a square, lands on it, then burns or eats what is there. Troops from a barracks can beat it: put them beside the ring and tap the dragon when it lands. With no animals in the open it soon flies off: pen them.',
+    text: '🐉 A dragon! It is here for your animals: each morning it marks one in the open, lands, and eats it. Troops from a barracks can beat it: put them beside the ring and tap the dragon when it lands. With no animals in the open it soon flies off: pen them.',
     when: (f) => f.dragon,
   },
   {

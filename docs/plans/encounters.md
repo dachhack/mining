@@ -71,15 +71,17 @@ encounter "Each morning" a dragon is on the map, beaten by "Troops only",
 
 - Each attack is two rounds: it **circles** at the edge with its target
   ringed (deploy troops beside the ring), then **lands** there (strike it
-  with a tap), and at the end of that round breathes: burns, eats, or fires
-  a camp, and scorches every troop on or beside the square for 1 hit.
-- An animal in the open is bait: the nearest lit one is its target before
-  any tree or grass. 1 attack in 20 is the nearest camp.
+  with a tap), and at the end of that round breathes: eats the animal, or
+  fires a camp, and scorches every troop on or beside the square for 1 hit.
+- It is there for the animals (owner: "It's there to eat all your sheep"):
+  its target is the nearest lit animal in the open; 1 attack in 20 is the
+  nearest camp. It does not burn trees or grass.
 - 6 hits beat it, kept from morning to morning. Beaten, it is gone for
   good. The sword no longer drives it off; a tap on it does nothing.
-- It stays for the animals: after a breath with no roaming animal left in
-  the light it flies off the map, not beaten (owner, on the build of pull
-  request 205). Penned animals are not bait.
+- After a breath with no roaming animal left in the light it flies off the
+  map, not beaten (owner, on the build of pull request 205). With none to
+  begin with it circles 2 rounds, harms nothing, and flies off. Penned
+  animals are not bait.
 - Troops deploy anywhere in the camps' light against a dragon.
 - A morning with a raid has no dragon encounter: it waits a day.
 - This replaces its night flight and its attack every 1 to 3 taps.

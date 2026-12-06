@@ -401,7 +401,10 @@ export interface DragonAttack {
 export interface DragonFight {
   dragonId: number;
   phase: 'circling' | 'landed';
-  target: DragonTarget;
+  /** Where it will land; `null`: no animal in the open to eat, so it only circles (`searchLeft` rounds) and then flies off. */
+  target: DragonTarget | null;
+  /** Rounds of circling left before it flies off, while `target` is `null`; else 0. */
+  searchLeft: number;
   /** Attacks still to come, this one counted. */
   passesLeft: number;
   /** What it has done so far this morning. */

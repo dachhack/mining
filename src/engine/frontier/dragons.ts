@@ -18,15 +18,15 @@
 //   2. at the end of that round it flies to the target in a straight line,
 //      over anything, and is **landed** on it for a round;
 //   3. at the end of that round it breathes: a camp is set on fire and loses
-//      an upgrade (fire.ts, `stripCamp`); an animal on the square is eaten;
-//      anything else that can burn is set on fire. Every troop on its square
-//      or one of the 8 round it takes FRONTIER_DRAGON.strike hits. Then it
-//      flies back to the nearest edge square and marks its next target.
-// - The target: with a chance of FRONTIER_DRAGON.campChance, the nearest
-//   camp. Otherwise, inside the camps' light and not burning, the nearest
-//   square with a roaming animal (an animal in the open is bait), or if
-//   there is none the nearest tree or grass. Ties are drawn. With nothing to
-//   attack, the encounter does not start, or ends.
+//      an upgrade (fire.ts, `stripCamp`); an animal on the square is eaten.
+//      Every troop on its square or one of the 8 round it takes
+//      FRONTIER_DRAGON.strike hits. Then it flies back to the nearest edge
+//      square and marks its next target.
+// - The target: it is there for the animals (owner, on the build of pull
+//   request 205: "It's there to eat all your sheep"). With a chance of
+//   FRONTIER_DRAGON.campChance, the nearest camp; otherwise, inside the
+//   camps' light and not burning, the nearest square with a roaming animal.
+//   Ties are drawn. It does not go for trees or grass any more.
 // - A troop strikes it as it would a marauder (`strikeDragon`): beside it
 //   while it is landed; an archer from its range, and while it is circling
 //   too. Its hits are kept from one morning to the next. With none left it
@@ -34,9 +34,12 @@
 // - After its last attack it stays on its edge square until the next morning.
 // - It stays for the animals (owner, on the build of pull request 205: "The
 //   dragon should fly off after only a few rounds if there are no animals or
-//   animals in pens"): after a breath, with no roaming animal left in the
-//   camps' light, it flies off the map. It is not beaten, and another may
-//   come as the first did. Animals in a pen are not bait.
+//   animals in pens"). After a breath, with no roaming animal left in the
+//   camps' light, it flies off the map. On a morning with none to begin
+//   with, it has no target: it circles for FRONTIER_DRAGON.searchRounds
+//   rounds (an archer in range can still strike it), then flies off. A
+//   dragon that flew off is not beaten, and another may come as the first
+//   did. Animals in a pen are not bait.
 //
 // The rolls use the night's generator (the first target) and the state's own
 // (the later ones). The numbers are in src/data/frontier.ts.
@@ -45,8 +48,7 @@ import { FRONTIER_DRAGON, FRONTIER_TROOPS } from '../../data/frontier';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { coverLevels } from './camps';
-import { isCombustible, stripCamp, withFires } from './fire';
-import { GRASS, NO_FEATURE, isTree } from './state';
+import { stripCamp, withFires } from './fire';
 import type {
   DragonAttack,
   DragonFight,
@@ -124,6 +126,9 @@ export function dragonTarget(
   rng: RngState,
 ): DragonTarget | null {
   const width = state.cube.size.x;
+  // It is there for the animals (owner, on the build of pull request 205:
+  // "It's there to eat all your sheep"): with none in the open, nothing.
+  if (!dragonBait(state)) return null;
   if (state.camps.length > 0 && nextFloat(rng) < FRONTIER_DRAGON.campChance) {
     const far = (c: { x: number; y: number }): number =>
       (c.x - dragon.x) ** 2 + (c.y - dragon.y) ** 2;
@@ -133,29 +138,17 @@ export function dragonTarget(
   // Only what the camps light, so every attack is seen (owner, after the
   // 0.26.0 build: "The dragon showed up but I couldn't see it").
   const lit = coverLevels(state.camps, width, state.cube.size.y);
-  const fair = (x: number, y: number): boolean =>
-    state.hazards.fires[x + width * y] !== true && (lit[x + width * y] ?? 0) > 0;
-  // An animal in the open is bait: it goes for the nearest one first.
   const prey = nearestSquare(
     state,
     dragon.x,
     dragon.y,
-    (x, y) => fair(x, y) && state.animals.some((a) => a.x === x && a.y === y),
+    (x, y) =>
+      state.hazards.fires[x + width * y] !== true &&
+      (lit[x + width * y] ?? 0) > 0 &&
+      state.animals.some((a) => a.x === x && a.y === y),
     rng,
   );
-  if (prey !== null) return { ...prey, campId: 0 };
-  const fuel = nearestSquare(
-    state,
-    dragon.x,
-    dragon.y,
-    (x, y) => {
-      if (!fair(x, y)) return false;
-      const f = state.features[x + width * y] ?? NO_FEATURE;
-      return isTree(f) || f === GRASS;
-    },
-    rng,
-  );
-  return fuel === null ? null : { ...fuel, campId: 0 };
+  return prey === null ? null : { ...prey, campId: 0 };
 }
 
 /** The edge square nearest (x, y): the lowest-numbered of those as near. */
@@ -198,19 +191,19 @@ function fightOf(dragon: DragonFight): FrontierEncounter {
 
 /**
  * The morning's dragon: `state` with the first dragon's encounter begun, its
- * first target drawn with `rng` (which it advances). With no dragon, an
- * encounter already running (a raid came), or nothing to attack, the very
- * same state comes back.
+ * first target drawn with `rng` (which it advances). With no dragon, or an
+ * encounter already running (a raid came), the very same state comes back.
  */
 export function startDragonFight(state: FrontierState, rng: RngState): FrontierState {
   const dragon = state.hazards.dragons[0];
   if (dragon === undefined || state.hazards.encounter !== null) return state;
+  // With no animal in the open it only circles, then flies off (`endDragonRound`).
   const target = dragonTarget(state, dragon, rng);
-  if (target === null) return state;
   const encounter = fightOf({
     dragonId: dragon.id,
     phase: 'circling',
     target,
+    searchLeft: target === null ? FRONTIER_DRAGON.searchRounds : 0,
     passesLeft: FRONTIER_DRAGON.passes,
     attacks: [],
   });
@@ -267,12 +260,25 @@ export function endDragonRound(state: FrontierState): {
     ...next,
     hazards: { ...next.hazards, encounter: { ...enc, round: enc.round + 1 } },
   });
+  const flyOff = (from: FrontierState, enc: FrontierEncounter, side: DragonFight) => {
+    const dragons = from.hazards.dragons.filter((d) => d.id !== dragon.id);
+    const gone = { ...from, hazards: { ...from.hazards, dragons, encounter: null } };
+    return { state: gone, morning: morningOf(gone, enc, side, true) };
+  };
+  const { target } = fight;
+  if (target === null) {
+    // Nothing to eat: it circles, and after its last such round flies off.
+    const searchLeft = fight.searchLeft - 1;
+    const side: DragonFight = { ...fight, searchLeft };
+    if (searchLeft <= 0) return flyOff(state, e, side);
+    return { state: going(state, { ...e, dragon: side, troops: fresh(e.troops) }), morning: null };
+  }
   if (fight.phase === 'circling') {
     // It flies in and lands on its target.
     const landed = withDragon(state, dragon.id, (d) => ({
       ...d,
-      x: fight.target.x,
-      y: fight.target.y,
+      x: target.x,
+      y: target.y,
     }));
     const dragonSide: DragonFight = { ...fight, phase: 'landed' };
     return {
@@ -281,7 +287,6 @@ export function endDragonRound(state: FrontierState): {
     };
   }
   // Landed: it breathes. First what it came for.
-  const { target } = fight;
   let next = state;
   let attack: DragonAttack | null = null;
   const camp = next.camps.find((c) => c.id === target.campId);
@@ -303,12 +308,6 @@ export function endDragonRound(state: FrontierState): {
   } else if (prey !== undefined) {
     next = { ...next, animals: next.animals.filter((a) => a.id !== prey.id) };
     attack = { dragonId: dragon.id, kind: 'eat', x: target.x, y: target.y };
-  } else if (
-    isCombustible(next, target.x, target.y) &&
-    next.hazards.fires[target.x + next.cube.size.x * target.y] !== true
-  ) {
-    next = withFires(next, [{ x: target.x, y: target.y }]);
-    attack = { dragonId: dragon.id, kind: 'burn', x: target.x, y: target.y };
   }
   // Then every troop on its square or beside it is scorched.
   let troops: FrontierTroop[] = [];
@@ -336,15 +335,8 @@ export function endDragonRound(state: FrontierState): {
   const attacks = attack === null ? fight.attacks : [...fight.attacks, attack];
   const after: FrontierEncounter = { ...e, troops: fresh(troops), wounded: e.wounded + wounded };
   const passesLeft = fight.passesLeft - 1;
-  // With no animal in the open to stay for, it flies off the map.
-  if (!dragonBait(next)) {
-    const dragons = next.hazards.dragons.filter((d) => d.id !== dragon.id);
-    const gone = { ...next, hazards: { ...next.hazards, dragons, encounter: null } };
-    return {
-      state: gone,
-      morning: morningOf(gone, after, { ...fight, passesLeft, attacks }, true),
-    };
-  }
+  // With no animal left in the open to stay for, it flies off the map.
+  if (!dragonBait(next)) return flyOff(next, after, { ...fight, passesLeft, attacks });
   const rng = { ...next.rng };
   const moved = next.hazards.dragons.find((d) => d.id === dragon.id) ?? dragon;
   const again = passesLeft > 0 ? dragonTarget(next, moved, rng) : null;

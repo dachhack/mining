@@ -95,11 +95,12 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   const guarded: FrontierState = {
     ...start,
     camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
-    // No animals to bait it away: it marks the nearest grass or tree, and leaves after one attack.
-    animals: [],
+    // One sheep in the open, near the camp: what it comes for.
+    animals: [{ id: 1, x: camp.x + 3, y: camp.y, restTaps: 3 }],
+    nextAnimalId: 2,
     hazards: {
       ...start.hazards,
-      dragons: [{ id: 1, x: camp.x + 4, y: camp.y, hits: FRONTIER_DRAGON.hits }],
+      dragons: [{ id: 1, x: camp.x + 6, y: camp.y, hits: FRONTIER_DRAGON.hits }],
       nextDragonId: 2,
     },
   };
@@ -109,7 +110,7 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   for (let seed = 1; seed < 60 && state === null; seed += 1) {
     const begun = startDragonFight(guarded, { s: seed });
     const mark = begun.hazards.encounter?.dragon?.target;
-    if (mark === undefined || mark.campId !== 0) continue;
+    if (mark === undefined || mark === null || mark.campId !== 0) continue;
     // Near the camp, so the square is on the screen.
     if (Math.abs(mark.x - camp.x) > 4 || Math.abs(mark.y - camp.y) > 4) continue;
     for (const [dx, dy] of [
@@ -148,13 +149,45 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   await expect(page.getByTestId('lab-hint')).toContainText(
     `${FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike} more will beat it`,
   );
-  // It breathes (its breath is a sprite of its own). With no animal in the
-  // open to stay for, it then flies off the map (owner, on the build of pull
+  // It breathes (its breath is a sprite of its own) and eats the sheep. With
+  // no animal left in the open to stay for, it then flies off the map (owner, on the build of pull
   // request 205).
   await page.getByTestId('lab2-end-shift').click();
   await expect(canvas).toHaveAttribute('data-breaths', '1');
   await expect(page.getByTestId('lab-hint')).toContainText('the dragon has flown off');
   await expect(canvas).toHaveAttribute('data-dragons', '');
+});
+
+test('with no animals in the open a dragon only circles, then flies off (owner, on the build of pull request 205)', async ({
+  page,
+}) => {
+  // "The dragon should fly off after only a few rounds if there are no
+  // animals or animals in pens"; "It's there to eat all your sheep".
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { id: 1, x: 0, y: 0 };
+  const quiet: FrontierState = {
+    ...start,
+    animals: [],
+    hazards: {
+      ...start.hazards,
+      dragons: [{ id: 1, x: camp.x + 5, y: camp.y, hits: FRONTIER_DRAGON.hits }],
+      nextDragonId: 2,
+    },
+  };
+  const canvas = await openGame(page, startDragonFight(quiet, { s: 1 }));
+  await expect(canvas).toHaveAttribute(
+    'data-dragon-fight',
+    `searching ${FRONTIER_DRAGON.searchRounds}`,
+  );
+  await expect(page.getByTestId('lab-hint')).toContainText('No animals in the open');
+  const tip = page.getByTestId('lab2-tutorial-button');
+  if (await tip.isVisible()) await tip.click();
+  for (let round = 0; round < FRONTIER_DRAGON.searchRounds; round += 1) {
+    await page.getByTestId('lab2-end-shift').click();
+  }
+  await expect(page.getByTestId('lab-hint')).toContainText('the dragon has flown off');
+  await expect(canvas).toHaveAttribute('data-dragons', '');
+  await expect(canvas).toHaveAttribute('data-fires', '');
 });
 
 test('making in the recipe book: the row says how many you have, and shows what was just made', async ({

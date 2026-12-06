@@ -1814,6 +1814,8 @@ export const FRONTIER_DRAGON = {
   hits: 6,
   strike: 1,
   campChance: 1 / 20,
+  /** Rounds it circles with no animal in the open to eat, before it flies off. */
+  searchRounds: 2,
   /** The sword: what guards and knights are hired with (it was what drove a dragon off). */
   sword: 'sword' as ItemId,
 };

@@ -178,12 +178,17 @@ function fightStep(state: FrontierState): FrontierStep {
  * marked to land on (an archer 2 squares off, out of its breath); else end
  * the round.
  */
-function dragonFightStep(state: FrontierState, target: { x: number; y: number }): FrontierStep {
+function dragonFightStep(
+  state: FrontierState,
+  target: { x: number; y: number } | null,
+): FrontierStep {
   const e = state.hazards.encounter;
   if (e === null) return 'endRound';
   for (const troop of e.troops) {
     if (dragonStrikeRefusal(state, troop.id) === null) return `strikeDragon ${troop.id}`;
   }
+  // No animal in the open: it has no target, and flies off by itself.
+  if (target === null) return 'endRound';
   for (const camp of state.camps) {
     const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
     if (kind === undefined) continue;

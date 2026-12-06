@@ -70,7 +70,11 @@ describe('accomplishments', () => {
     });
     expect(up.feats).toContain('level-2');
     // A dragon beaten by a troop (engine 0.43.0: it was driven off with a sword).
-    const lair = world({ everywhere: GRASS });
+    // A sheep in the open is what it comes for.
+    const lair = world({
+      everywhere: GRASS,
+      animals: [{ id: 1, x: MID + 4, y: MID, restTaps: 3 }],
+    });
     const dragon = startDragonFight(
       {
         ...lair,

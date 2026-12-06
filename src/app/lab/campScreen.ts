@@ -1645,7 +1645,7 @@ export function mountCampLab(
         // It faces what it is after; with nothing marked, the middle of the map.
         const fight = world.hazards.encounter?.dragon ?? null;
         const aim =
-          fight !== null && fight.dragonId === dragon.id
+          fight !== null && fight.dragonId === dragon.id && fight.target !== null
             ? fight.target
             : { x: world.lab.state.size.x / 2, y: world.lab.state.size.y / 2 };
         let heading =
@@ -1707,8 +1707,9 @@ export function mountCampLab(
     // The dragon's mark (encounters PR 4): a ring on the square it will land
     // on, while it circles; the player's troops are sent there.
     const dragonFight = world.hazards.encounter?.dragon ?? null;
-    if (dragonFight !== null && dragonFight.phase === 'circling') {
-      const { px, py } = toPx(dragonFight.target.x, dragonFight.target.y);
+    const dragonMark = dragonFight?.target ?? null;
+    if (dragonFight !== null && dragonMark !== null && dragonFight.phase === 'circling') {
+      const { px, py } = toPx(dragonMark.x, dragonMark.y);
       ctx.save();
       ctx.strokeStyle = CAMP_LOOK.dragonMark;
       ctx.lineWidth = Math.max(2, c * 0.1);
@@ -1732,7 +1733,9 @@ export function mountCampLab(
     const dragonData =
       dragonFight === null
         ? ''
-        : `${dragonFight.phase} ${dragonFight.target.x},${dragonFight.target.y} ${dragonFight.passesLeft}`;
+        : dragonMark === null
+          ? `searching ${dragonFight.searchLeft}`
+          : `${dragonFight.phase} ${dragonMark.x},${dragonMark.y} ${dragonFight.passesLeft}`;
     if (canvas.dataset['dragonFight'] !== dragonData) canvas.dataset['dragonFight'] = dragonData;
     // A troop or a marauder, drawn so the depth it stands at shows (owner:
     // "Maybe adjust the shadows to show depth on the sprites"). `draw` draws
@@ -5592,6 +5595,7 @@ export function mountCampLab(
       // A phone's hint holds about 50 letters.
       const ready = guardsReady();
       const t = e.dragon.target;
+      if (t === null) return '🐉 No animals in the open: it circles, and will fly off';
       if (e.dragon.phase === 'circling') {
         return ready > 0
           ? `🐉 It will land on the ring: ⚔️ ${ready} ready, tap beside it`

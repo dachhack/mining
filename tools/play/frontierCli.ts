@@ -402,9 +402,11 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
       const d = outcome.state.hazards.dragons.find((x) => x.id === e.dragon?.dragonId);
       const t = e.dragon.target;
       lines.push(
-        e.dragon.phase === 'circling'
-          ? `Dragon, round ${e.round}: it circles at ${d?.x ?? 0},${d?.y ?? 0} and will land on ${t.x},${t.y}${t.campId > 0 ? ` (camp ${t.campId})` : ''}. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
-          : `Dragon, round ${e.round}: it has landed on ${t.x},${t.y} and breathes when the round ends. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`,
+        t === null
+          ? `Dragon, round ${e.round}: no animal in the open for it. It circles at ${d?.x ?? 0},${d?.y ?? 0} and flies off in ${e.dragon.searchLeft} round(s). ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
+          : e.dragon.phase === 'circling'
+            ? `Dragon, round ${e.round}: it circles at ${d?.x ?? 0},${d?.y ?? 0} and will land on ${t.x},${t.y}${t.campId > 0 ? ` (camp ${t.campId})` : ''}. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
+            : `Dragon, round ${e.round}: it has landed on ${t.x},${t.y} and breathes when the round ends. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`,
       );
     } else if (raid !== undefined) {
       lines.push(
