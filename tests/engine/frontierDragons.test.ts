@@ -150,7 +150,7 @@ describe('a dragon attacks in the morning, as an encounter', () => {
 
   it('each pass: a round circling, it lands on its target for a round, then it eats it', () => {
     let w = morning(field());
-    expect(w.hazards.encounter?.dragon?.target).toEqual({ ...BAIT_AT, campId: 0 });
+    expect(w.hazards.encounter?.dragon?.target).toEqual({ ...BAIT_AT, campId: 0, pen: false });
     expect(w.hazards.dragons[0]).toMatchObject(EDGE);
     w = end(w);
     expect(w.hazards.encounter?.dragon?.phase).toBe('landed');
@@ -194,37 +194,120 @@ describe('a dragon attacks in the morning, as an encounter', () => {
       animals: [{ id: 5, x: MID - 4, y: MID, restTaps: 3 }],
     });
     let begun = morning(withDragon(w));
-    expect(begun.hazards.encounter?.dragon?.target).toEqual({ x: MID - 4, y: MID, campId: 0 });
+    expect(begun.hazards.encounter?.dragon?.target).toEqual({
+      x: MID - 4,
+      y: MID,
+      campId: 0,
+      pen: false,
+    });
     begun = end(end(begun));
     expect(begun.animals).toEqual([]);
     expect(begun.hazards.fires[MID - 4 + SIDE * MID]).not.toBe(true);
   });
 
   // Owner, on the build of pull request 205: "The dragon should fly off after
-  // only a few rounds if there are no animals or animals in pens", and then:
-  // "It's there to eat all your sheep".
-  it(`with no animal in the open it has no target: it circles ${FRONTIER_DRAGON.searchRounds} rounds, burns nothing, and flies off the map, not beaten`, () => {
-    const penned = world({ everywhere: GRASS });
-    let w = startDragonFight(withDragon(penned), createRng(1));
+  // only a few rounds if there are no animals or animals in pens"; "It's
+  // there to eat all your sheep"; and then: "it should still cause other
+  // mischief, it just loses interest after a bit if there are no animals
+  // wandering or the animals in camps are heavily protected. Sometimes it
+  // still goes for protected animals, but the chance is a lot less."
+  it('with no animal it wants it has lost interest: one last fire on a tree or grass, then it flies off the map, not beaten', () => {
+    const w = startDragonFight(withDragon(world({ everywhere: GRASS })), createRng(1));
+    const fight = w.hazards.encounter?.dragon;
+    expect(fight).toMatchObject({ phase: 'circling', bored: true });
+    const mark = fight?.target ?? { x: -1, y: -1 };
+    expect(w.features[mark.x + SIDE * mark.y]).toBe(GRASS);
+    const out = frontierAct(end(w), { kind: 'endRound' });
+    expect(out.state.hazards.fires[mark.x + SIDE * mark.y]).toBe(true);
+    expect(out.dragon?.attacks).toEqual([{ dragonId: 1, kind: 'burn', x: mark.x, y: mark.y }]);
+    expect(out.state.hazards.encounter).toBe(null);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon).toMatchObject({ beaten: false, left: true });
+    expect(out.feats ?? []).not.toContain('dragon-slayer');
+  });
+
+  it(`with nothing at all to attack it circles ${FRONTIER_DRAGON.searchRounds} rounds and flies off`, () => {
+    let w = startDragonFight(withDragon(world()), createRng(1));
     expect(w.hazards.encounter?.dragon).toMatchObject({
-      phase: 'circling',
       target: null,
       searchLeft: FRONTIER_DRAGON.searchRounds,
     });
     for (let round = 1; round < FRONTIER_DRAGON.searchRounds; round += 1) w = end(w);
     expect(w.hazards.dragons).toHaveLength(1);
     const out = frontierAct(w, { kind: 'endRound' });
-    expect(out.state.hazards.encounter).toBe(null);
     expect(out.state.hazards.dragons).toEqual([]);
     expect(out.dragon).toMatchObject({ beaten: false, left: true, attacks: [] });
-    expect(out.state.hazards.fires.some((f) => f)).toBe(false);
-    expect(out.feats ?? []).not.toContain('dragon-slayer');
   });
 
-  it('it does not go for trees or grass: with animals about, only they (or a camp) are marked', () => {
-    const w = world({ everywhere: GRASS, animals: [{ id: 1, x: MID - 4, y: MID, restTaps: 3 }] });
+  /** Of 400 mornings with no animal in the open, the share that go for the pen of a camp with `defense` and `guards`. */
+  function penShare(defense: number, guards: number): number {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3, defense, guards }));
+    let pens = 0;
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const t = startDragonFight(withDragon({ ...base, camps }), createRng(seed)).hazards.encounter
+        ?.dragon?.target;
+      if (t?.pen === true) pens += 1;
+    }
+    return pens / 400;
+  }
+
+  it('with none in the open it sometimes goes for the animals in a pen: a lot less often at a protected camp', () => {
+    const open = penShare(0, 0);
+    // 1 attack in 20 of those is the camp itself instead.
+    expect(open).toBeGreaterThan(FRONTIER_DRAGON.penChance - 0.1);
+    expect(open).toBeLessThan(FRONTIER_DRAGON.penChance + 0.06);
+    // Defenses at level 3 and 3 guards at home: a seventh of the chance.
+    const kept = penShare(3, 3);
+    expect(kept).toBeLessThan(FRONTIER_DRAGON.penChance / 7 + 0.04);
+    expect(kept).toBeLessThan(open / 3);
+  });
+
+  it('at a pen it eats one of the penned animals, and sets nothing on fire', () => {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3 }));
+    let begun: FrontierState | null = null;
+    for (let seed = 1; seed <= 60 && begun === null; seed += 1) {
+      const s = startDragonFight(withDragon({ ...base, camps }), createRng(seed));
+      if (s.hazards.encounter?.dragon?.target?.pen === true) begun = s;
+    }
+    if (begun === null) throw new Error('never a pen');
+    expect(begun.hazards.encounter?.dragon).toMatchObject({
+      bored: false,
+      target: { x: MID, y: MID, campId: 1, pen: true },
+    });
+    const out = frontierAct(end(begun), { kind: 'endRound' });
+    expect(out.state.camps[0]?.penned).toBe(2);
+    expect(out.state.hazards.fires.some((f) => f)).toBe(false);
+    const attacks = out.dragon?.attacks ?? out.state.hazards.encounter?.dragon?.attacks ?? [];
+    expect(attacks).toEqual([{ dragonId: 1, kind: 'pen', x: MID, y: MID, campId: 1 }]);
+  });
+
+  it('a pen left with one animal stops counting to breed (the acceptance sim found it still counting)', () => {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, level: 2, pen: true, penned: 2, breedIn: 3 }));
+    let begun: FrontierState | null = null;
+    for (let seed = 1; seed <= 60 && begun === null; seed += 1) {
+      const s = startDragonFight(withDragon({ ...base, camps }), createRng(seed));
+      if (s.hazards.encounter?.dragon?.target?.pen === true) begun = s;
+    }
+    if (begun === null) throw new Error('never a pen');
+    const after = end(end(begun));
+    expect(after.camps[0]).toMatchObject({ penned: 1, breedIn: 0 });
+  });
+
+  it('while an animal roams it goes for that one, not for a pen or the grass', () => {
+    const base = world({
+      everywhere: GRASS,
+      animals: [{ id: 1, x: MID - 4, y: MID, restTaps: 3 }],
+    });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3 }));
     for (let seed = 1; seed <= 40; seed += 1) {
-      const t = startDragonFight(withDragon(w), createRng(seed)).hazards.encounter?.dragon?.target;
+      const fight = startDragonFight(withDragon({ ...base, camps }), createRng(seed)).hazards
+        .encounter?.dragon;
+      const t = fight?.target;
+      expect(fight?.bored).toBe(false);
+      expect(t?.pen).toBe(false);
       expect(t?.campId === 1 || (t?.x === MID - 4 && t?.y === MID)).toBe(true);
     }
   });

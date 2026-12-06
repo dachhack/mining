@@ -547,6 +547,8 @@ function dragonText(attack: DragonAttack): string {
     return `🐉 A dragon set camp ${attack.campId ?? ''} on fire${lost > 0 ? ' and tore down an upgrade' : ''}! Tap the fire to put it out.`;
   }
   if (attack.kind === 'eat') return `🐉 A dragon ate an animal at ${attack.x}, ${attack.y}.`;
+  if (attack.kind === 'pen')
+    return `🐉 A dragon ate an animal from camp ${attack.campId ?? ''}'s pen!`;
   return `🐉 A dragon set ${attack.x}, ${attack.y} on fire.`;
 }
 
@@ -5595,7 +5597,15 @@ export function mountCampLab(
       // A phone's hint holds about 50 letters.
       const ready = guardsReady();
       const t = e.dragon.target;
-      if (t === null) return '🐉 No animals in the open: it circles, and will fly off';
+      if (t === null) return '🐉 Nothing here for it: it circles, and will fly off';
+      if (e.dragon.bored && e.dragon.phase === 'circling') {
+        return '🐉 It has lost interest: one last fire on the ring, then it goes';
+      }
+      if (t.pen && e.dragon.phase === 'circling') {
+        return ready > 0
+          ? `🐉 It is after your pen! ⚔️ ${ready} ready, tap beside the ring`
+          : '🐉 It is after the animals in your pen!';
+      }
       if (e.dragon.phase === 'circling') {
         return ready > 0
           ? `🐉 It will land on the ring: ⚔️ ${ready} ready, tap beside it`
@@ -5929,7 +5939,7 @@ export function mountCampLab(
       }
       const m = result.dragon;
       if (m.left) {
-        setHint('🐉 No animals in the open: the dragon has flown off.', true);
+        setHint('🐉 No animals it wants: the dragon has lost interest and flown off.', true);
         showTutorial();
         openMarket();
         return;

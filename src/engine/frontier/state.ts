@@ -379,13 +379,15 @@ export interface DragonTarget {
   x: number;
   y: number;
   campId: number;
+  /** True if it is after the animals in that camp's pen, not the camp itself. */
+  pen: boolean;
 }
 
 /** One attack by a dragon: what it did, and where. */
 export interface DragonAttack {
   dragonId: number;
-  /** 'burn': set a tree or grass on fire; 'eat': ate an animal; 'camp': set a camp on fire and took an upgrade. */
-  kind: 'burn' | 'eat' | 'camp';
+  /** 'burn': set a tree or grass on fire; 'eat': ate an animal; 'pen': ate an animal from a camp's pen; 'camp': set a camp on fire and took an upgrade. */
+  kind: 'burn' | 'eat' | 'pen' | 'camp';
   x: number;
   y: number;
   /** For 'camp': the camp, and the upgrades it lost (0 for a camp with none left). */
@@ -401,8 +403,10 @@ export interface DragonAttack {
 export interface DragonFight {
   dragonId: number;
   phase: 'circling' | 'landed';
-  /** Where it will land; `null`: no animal in the open to eat, so it only circles (`searchLeft` rounds) and then flies off. */
+  /** Where it will land; `null`: nothing at all to attack, so it only circles (`searchLeft` rounds) and then flies off. */
   target: DragonTarget | null;
+  /** True if it has lost interest (no animal it wants): this attack is its last mischief, and then it flies off. */
+  bored: boolean;
   /** Rounds of circling left before it flies off, while `target` is `null`; else 0. */
   searchLeft: number;
   /** Attacks still to come, this one counted. */

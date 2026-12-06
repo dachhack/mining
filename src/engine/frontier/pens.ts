@@ -57,7 +57,7 @@ function mayBreed(penned: number): boolean {
 }
 
 /** The camp with its pen holding `penned` animals, its breeding count started or cleared to match. */
-function withPenned(camp: FrontierCamp, penned: number): FrontierCamp {
+export function withPenned(camp: FrontierCamp, penned: number): FrontierCamp {
   const breedIn = !mayBreed(penned)
     ? 0
     : camp.breedIn > 0

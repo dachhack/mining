@@ -377,7 +377,7 @@ const FRONTIER_RUNS: {
     policy: 'digger',
     maxShifts: 30,
     description:
-      'The digger on seed 7 for 30 shifts: gas sets a fire and it is left burning overnight, which burns its square out (the random policy on seed 23 until engine 0.43.0, when dragons stopped setting fires to trees and grass; before that it moved between seeds 1, 3, 2, 9 and 7)',
+      'The digger on seed 7 for 30 shifts: gas sets a fire and it is left burning overnight, which burns its square out (the random policy on seed 23 until engine 0.43.0, when dragons became a morning encounter and set far fewer fires; before that it moved between seeds 1, 3, 2, 9 and 7)',
   },
   {
     name: 'random-seed-9-cider',

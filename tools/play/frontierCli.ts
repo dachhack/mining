@@ -390,22 +390,24 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         .map((a) =>
           a.kind === 'eat'
             ? `ate an animal at ${a.x},${a.y}`
-            : a.kind === 'camp'
-              ? `set camp ${a.campId ?? 0} on fire (${a.upgradesLost ?? 0} upgrade(s) lost)`
-              : `set ${a.x},${a.y} on fire`,
+            : a.kind === 'pen'
+              ? `ate an animal from camp ${a.campId ?? 0}'s pen`
+              : a.kind === 'camp'
+                ? `set camp ${a.campId ?? 0} on fire (${a.upgradesLost ?? 0} upgrade(s) lost)`
+                : `set ${a.x},${a.y} on fire`,
         )
         .join('; ');
       lines.push(
-        `The dragon's morning is over: it ${did || 'did nothing'}. ${morning.wounded} troop(s) wounded. ${morning.left ? 'With no animal in the open to stay for, it flew off the map.' : `It can take ${morning.hitsLeft} more hit(s) and waits on the edge.`} The day can start.`,
+        `The dragon's morning is over: it ${did || 'did nothing'}. ${morning.wounded} troop(s) wounded. ${morning.left ? 'With no animal it wants, it lost interest and flew off the map.' : `It can take ${morning.hitsLeft} more hit(s) and waits on the edge.`} The day can start.`,
       );
     } else if (e?.dragon != null) {
       const d = outcome.state.hazards.dragons.find((x) => x.id === e.dragon?.dragonId);
       const t = e.dragon.target;
       lines.push(
         t === null
-          ? `Dragon, round ${e.round}: no animal in the open for it. It circles at ${d?.x ?? 0},${d?.y ?? 0} and flies off in ${e.dragon.searchLeft} round(s). ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
+          ? `Dragon, round ${e.round}: nothing here for it to attack. It circles at ${d?.x ?? 0},${d?.y ?? 0} and flies off in ${e.dragon.searchLeft} round(s). ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
           : e.dragon.phase === 'circling'
-            ? `Dragon, round ${e.round}: it circles at ${d?.x ?? 0},${d?.y ?? 0} and will land on ${t.x},${t.y}${t.campId > 0 ? ` (camp ${t.campId})` : ''}. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
+            ? `Dragon, round ${e.round}: it circles at ${d?.x ?? 0},${d?.y ?? 0} and will land on ${t.x},${t.y}${t.campId > 0 ? ` (camp ${t.campId}${t.pen ? "'s pen" : ''})` : ''}${e.dragon.bored ? ' for a last fire: it has lost interest' : ''}. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
             : `Dragon, round ${e.round}: it has landed on ${t.x},${t.y} and breathes when the round ends. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`,
       );
     } else if (raid !== undefined) {

@@ -1814,7 +1814,13 @@ export const FRONTIER_DRAGON = {
   hits: 6,
   strike: 1,
   campChance: 1 / 20,
-  /** Rounds it circles with no animal in the open to eat, before it flies off. */
+  /**
+   * With no animal in the open: the chance it goes for the animals in an
+   * unprotected camp's pen. Each point of protection (a level of defenses,
+   * a troop at home) divides it: chance = penChance / (1 + protection).
+   */
+  penChance: 0.4,
+  /** Rounds it circles with nothing at all to attack, before it flies off. */
   searchRounds: 2,
   /** The sword: what guards and knights are hired with (it was what drove a dragon off). */
   sword: 'sword' as ItemId,

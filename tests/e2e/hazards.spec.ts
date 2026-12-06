@@ -154,15 +154,16 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   // request 205).
   await page.getByTestId('lab2-end-shift').click();
   await expect(canvas).toHaveAttribute('data-breaths', '1');
-  await expect(page.getByTestId('lab-hint')).toContainText('the dragon has flown off');
+  await expect(page.getByTestId('lab-hint')).toContainText('flown off');
   await expect(canvas).toHaveAttribute('data-dragons', '');
 });
 
-test('with no animals in the open a dragon only circles, then flies off (owner, on the build of pull request 205)', async ({
+test('with no animals it wants a dragon loses interest: one last fire, then it flies off (owner, on the build of pull request 205)', async ({
   page,
 }) => {
-  // "The dragon should fly off after only a few rounds if there are no
-  // animals or animals in pens"; "It's there to eat all your sheep".
+  // "it should still cause other mischief, it just loses interest after a
+  // bit if there are no animals wandering or the animals in camps are
+  // heavily protected."
   const start = createFrontier(110);
   const camp = start.camps[0] ?? { id: 1, x: 0, y: 0 };
   const quiet: FrontierState = {
@@ -175,19 +176,17 @@ test('with no animals in the open a dragon only circles, then flies off (owner, 
     },
   };
   const canvas = await openGame(page, startDragonFight(quiet, { s: 1 }));
-  await expect(canvas).toHaveAttribute(
-    'data-dragon-fight',
-    `searching ${FRONTIER_DRAGON.searchRounds}`,
-  );
-  await expect(page.getByTestId('lab-hint')).toContainText('No animals in the open');
+  await expect(canvas).toHaveAttribute('data-dragon-fight', /^circling /);
+  await expect(page.getByTestId('lab-hint')).toContainText('It has lost interest');
   const tip = page.getByTestId('lab2-tutorial-button');
   if (await tip.isVisible()) await tip.click();
-  for (let round = 0; round < FRONTIER_DRAGON.searchRounds; round += 1) {
-    await page.getByTestId('lab2-end-shift').click();
-  }
-  await expect(page.getByTestId('lab-hint')).toContainText('the dragon has flown off');
+  // It lands, then breathes: a fire, and it is gone.
+  await page.getByTestId('lab2-end-shift').click();
+  await expect(canvas).toHaveAttribute('data-dragon-fight', /^landed /);
+  await page.getByTestId('lab2-end-shift').click();
+  await expect(page.getByTestId('lab-hint')).toContainText('flown off');
   await expect(canvas).toHaveAttribute('data-dragons', '');
-  await expect(canvas).toHaveAttribute('data-fires', '');
+  await expect(canvas).toHaveAttribute('data-fires', /\d+,\d+/);
 });
 
 test('making in the recipe book: the row says how many you have, and shows what was just made', async ({
