@@ -1,10 +1,10 @@
 {
   "description": "The random policy on seed 15 for 25 shifts: it saws lumber, and builds a cider house and presses cider (seed 34 until engine 0.37.0, when the animals began to wander)",
   "recordedWith": "random",
-  "engineVersion": "0.40.0",
+  "engineVersion": "0.41.0",
   "seed": 15,
   "stepCount": 2022,
-  "expectedHash": "4ec8c713a5c73a31",
+  "expectedHash": "e888299e91caa3e5",
   "steps": [
     "tap 20,17",
     "tap 14,8",

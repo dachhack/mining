@@ -3,9 +3,11 @@
 // and knights"): the barracks, guards, and their orders in an encounter.
 import { describe, expect, it } from 'vitest';
 import {
+  FRONTIER_ARCHER,
   FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
+  FRONTIER_KNIGHT,
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
@@ -314,5 +316,98 @@ describe('orders in an encounter', () => {
     w = must(w, { kind: 'endRound' });
     expect(w.hazards.encounter?.troops).toEqual([]);
     expect(w.hazards.encounter?.wounded).toBe(1);
+  });
+
+  // Encounters PR 3: archers and knights.
+  it('archers and knights are hired at a barracks for their own costs, and share its room', () => {
+    const rich = { coin: 500, sword: 3, wood: 50, ironIngot: 20 };
+    let w = campWith(world({ inventory: rich }), { level: 2, barracks: true });
+    w = must(w, { kind: 'hireTroop', id: 1, troop: 'archer' });
+    expect(w.camps[0]?.archers).toBe(1);
+    expect(w.inventory.get('coin')).toBe(500 - FRONTIER_ARCHER.coins);
+    expect(w.inventory.get('wood')).toBe(50 - 10);
+    expect(w.inventory.get('ironIngot')).toBe(20 - 2);
+    expect(w.tapsLeft).toBe(FRONTIER_SHIFT.taps - 1);
+    w = must(w, { kind: 'hireTroop', id: 1, troop: 'knight' });
+    expect(w.camps[0]?.knights).toBe(1);
+    expect(w.inventory.get('sword')).toBe(2);
+    w = must(w, { kind: 'hireGuard', id: 1 });
+    // The barracks is full, whatever the kind.
+    expect(FRONTIER_BARRACKS.capacity).toBe(3);
+    expect(frontierAct(w, { kind: 'hireTroop', id: 1, troop: 'archer' }).refusal).toBe('full');
+    expect(frontierAct(w, { kind: 'hireGuard', id: 1 }).refusal).toBe('full');
+    // Too poor for a knight.
+    const poor = campWith(world({ inventory: { coin: 500 } }), { level: 2, barracks: true });
+    expect(frontierAct(poor, { kind: 'hireTroop', id: 1, troop: 'knight' }).refusal).toBe('cost');
+    // Each of the three eats when the crew eats.
+    const fed = frontierAct(
+      {
+        ...w,
+        shift: 2,
+        inventory: new Map([
+          ['wood', 9],
+          ['ration', 9],
+        ]),
+      },
+      { kind: 'endShift' },
+    ).state;
+    expect(fed.inventory.get('ration')).toBe(9 - 4);
+  });
+
+  it('an archer strikes from afar, and one hit wounds it', () => {
+    const far = FRONTIER_ARCHER.range;
+    let w = battle(0, [
+      { x: MID + 2 + far, y: MID, hits: 2 },
+      { x: MID + 3 + far, y: MID },
+    ]);
+    w = campWith(w, { archers: 1 });
+    // No guard to send; the archer is asked for by name.
+    expect(frontierAct(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID }).refusal).toBe(
+      'noTroops',
+    );
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID, troop: 'archer' });
+    expect(w.hazards.encounter?.troops[0]?.kind).toBe('archer');
+    // One past its range is too far; at its range it hits.
+    expect(frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 2 }).refusal).toBe(
+      'notBeside',
+    );
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(w.hazards.encounter?.marauders[0]?.hits).toBe(1);
+    // A raider that reaches it wounds it with one strike: it rests as an archer.
+    let hurt = battle(0, [{ x: MID + 3, y: MID }]);
+    hurt = campWith(hurt, { archers: 1 });
+    hurt = must(hurt, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID, troop: 'archer' });
+    hurt = must(hurt, { kind: 'endRound' });
+    expect(hurt.hazards.encounter?.troops).toEqual([]);
+    expect(hurt.camps[0]?.archersHealing).toEqual([FRONTIER_ARCHER.woundedShifts]);
+    expect(hurt.camps[0]?.guardsHealing).toEqual([]);
+  });
+
+  it('a knight strikes twice as hard as a guard, steps further and takes more', () => {
+    let w = battle(0, [{ x: MID + 3, y: MID, kind: 'brute', hits: 4 }]);
+    w = campWith(w, { knights: 1 });
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID, troop: 'knight' });
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(w.hazards.encounter?.marauders[0]?.hits).toBe(4 - FRONTIER_KNIGHT.strike);
+    // The brute strikes back for 2: the knight is hurt, not wounded, and next round may step 3.
+    w = must(w, { kind: 'endRound' });
+    expect(w.hazards.encounter?.troops[0]?.hits).toBe(FRONTIER_KNIGHT.hits - 2);
+    expect(w.hazards.encounter?.troops[0]?.stepsLeft).toBe(FRONTIER_KNIGHT.steps);
+    expect(FRONTIER_KNIGHT.steps).toBeGreaterThan(FRONTIER_GUARD.steps);
+    // Its second strike beats the brute.
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(w.hazards.encounter?.marauders).toEqual([]);
+  });
+
+  // Found by the acceptance simulation: troops were left on the map with no barracks to belong to.
+  it('a barracks looted away in a raid takes its troops off the map with it', () => {
+    let w = battle(0, [{ x: MID + 2, y: MID }]);
+    w = campWith(w, { archers: 1 });
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID - 2, y: MID, troop: 'archer' });
+    // The marauder is at the camp: it loots, and the barracks is the upgrade it strips.
+    w = must(w, { kind: 'endRound' });
+    expect(w.camps[0]?.barracks).toBe(false);
+    expect(w.camps[0]?.archers).toBe(0);
+    expect(w.hazards.encounter?.troops).toEqual([]);
   });
 });

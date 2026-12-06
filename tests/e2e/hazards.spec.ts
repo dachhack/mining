@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
+  FRONTIER_ARCHER,
   FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
@@ -342,6 +343,7 @@ test('a barracks is built and a guard hired from the camp panel (encounters PR 2
       ['stone', 60],
       ['coin', 100],
       ['sword', 1],
+      ['ironIngot', 2],
     ]),
   };
   const camp = state.camps[0] ?? { x: 0, y: 0 };
@@ -349,18 +351,31 @@ test('a barracks is built and a guard hired from the camp panel (encounters PR 2
   await tapSquare(page, canvas, camp.x, camp.y);
   await page.getByTestId('lab2-camp-tab-guards').click();
   await page.getByTestId('lab2-build-barracks').click();
-  await expect(page.getByTestId('lab2-camp-guards')).toContainText(
-    `Guards 0/${FRONTIER_BARRACKS.capacity}`,
-  );
+  const troops = page.getByTestId('lab2-camp-guards');
+  await expect(troops).toHaveAttribute('data-troops', '0');
   await page.getByTestId('lab2-hire-guard').click();
-  await expect(page.getByTestId('lab2-camp-guards')).toContainText(
-    `Guards 1/${FRONTIER_BARRACKS.capacity}`,
-  );
+  await expect(troops).toHaveAttribute('data-troops', '1');
+  await expect(troops).toContainText(`⚔️ 1 · 🏹 0 · 🛡️ 0 of ${FRONTIER_BARRACKS.capacity}`);
   await expect(page.getByTestId('lab-res-coin')).toHaveAttribute(
     'data-count',
     String(100 - FRONTIER_GUARD.coins),
   );
   // The sword went with the guard: another cannot be hired.
+  await expect(page.getByTestId('lab2-hire-guard')).toBeDisabled();
+  // The kind button goes round the kinds (encounters PR 3): an archer needs no sword.
+  const kind = page.getByTestId('lab2-hire-kind');
+  await expect(kind).toHaveAttribute('data-kind', 'guard');
+  await kind.click();
+  await expect(page.getByTestId('lab2-hire-kind')).toHaveAttribute('data-kind', 'archer');
+  await page.getByTestId('lab2-hire-guard').click();
+  await expect(troops).toContainText(`⚔️ 1 · 🏹 1 · 🛡️ 0 of ${FRONTIER_BARRACKS.capacity}`);
+  await expect(page.getByTestId('lab-res-coin')).toHaveAttribute(
+    'data-count',
+    String(100 - FRONTIER_GUARD.coins - FRONTIER_ARCHER.coins),
+  );
+  // A knight costs more than is left.
+  await page.getByTestId('lab2-hire-kind').click();
+  await expect(page.getByTestId('lab2-hire-kind')).toHaveAttribute('data-kind', 'knight');
   await expect(page.getByTestId('lab2-hire-guard')).toBeDisabled();
 });
 
@@ -405,7 +420,10 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
     },
   };
   const canvas = await openGame(page, state);
-  await expect(page.getByTestId('lab-hint')).toContainText('1 guard ready');
+  await expect(page.getByTestId('lab-hint')).toContainText('1 ready');
+  // The deploy button stands in Undo's place, and says what a tap deploys.
+  await expect(page.getByTestId('lab2-deploy-kind')).toHaveText('⚔️ Guard ×1');
+  await expect(page.getByTestId('lab2-undo')).toBeHidden();
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await expect(page.getByTestId('lab-hint')).toContainText('Guard deployed');
@@ -421,4 +439,59 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   }
   await expect(page.getByTestId('lab-hint')).toContainText('Raider beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
+});
+
+test('an archer is picked with the deploy button, and strikes a marauder from afar (encounters PR 3)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const held: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1, archers: 1 })),
+  };
+  const raid = startRaid(held, held.camps[0]?.id ?? 1, 1, { s: 7 });
+  const camp = raid.camps[0] ?? { id: 1, x: 0, y: 0 };
+  if (raid.hazards.encounter === null) throw new Error('no raid');
+  // A square for the archer near the camp, and the marauder 3 squares east of it.
+  let spot: { x: number; y: number } | null = null;
+  for (let y = camp.y - 3; y <= camp.y + 3 && spot === null; y += 1) {
+    if (deployRefusal(raid, camp.id, camp.x + 2, y, 'archer') === null) spot = { x: camp.x + 2, y };
+  }
+  if (spot === null) throw new Error('no room near the camp');
+  const at = spot;
+  const state: FrontierState = {
+    ...raid,
+    hazards: {
+      ...raid.hazards,
+      encounter: {
+        ...raid.hazards.encounter,
+        marauders: raid.hazards.encounter.marauders.map((m) => ({
+          ...m,
+          kind: 'thief' as const,
+          hits: 1,
+          x: at.x + FRONTIER_ARCHER.range,
+          y: at.y,
+        })),
+      },
+    },
+  };
+  const canvas = await openGame(page, state);
+  // Two kinds are ready: the button goes from the guard to the archer.
+  const deploy = page.getByTestId('lab2-deploy-kind');
+  await expect(deploy).toHaveText('⚔️ Guard ×1 ▸');
+  await deploy.click();
+  await expect(deploy).toHaveText('🏹 Archer ×1 ▸');
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer');
+  await expect(page.getByTestId('lab-hint')).toContainText('Archer deployed');
+  // Only the guard is left to deploy.
+  await expect(deploy).toHaveText('⚔️ Guard ×1');
+  // The archer strikes the thief three squares off: one hit beats a thief.
+  await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('Thief beaten');
+  await expect(canvas).toHaveAttribute('data-marauders', '');
+  // A second troop is deployed straight after the first: the tap is not taken
+  // as a step of the archer just placed (which has none this round).
+  await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
+  await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
 });

@@ -159,6 +159,8 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         'deployTroop',
         'moveTroop',
         'strikeMarauder',
+        // An archer hired (encounters PR 3).
+        'hireTroop',
         'born',
         'buildPen',
         'deliver',

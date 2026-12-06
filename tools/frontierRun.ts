@@ -55,6 +55,7 @@ import {
   nextDefense,
   barracksRefusal,
   guardRefusal,
+  troopRefusal,
   penRefusal,
   plantRefusal,
   sawHouseReach,
@@ -163,7 +164,16 @@ export function actionOf(step: FrontierStep): FrontierAction {
   }
   // Orders in an encounter: "deployTroop CAMP X,Y", "moveTroop TROOP X,Y", "strikeMarauder TROOP MARAUDER".
   if (verb === 'deployTroop' && arg !== undefined && third !== undefined) {
-    return { kind: 'deployTroop', id: Number(arg), ...squareOf(third) };
+    // "deployTroop CAMP X,Y" is a guard; "deployTroop CAMP X,Y archer" names the kind.
+    const troop = step.split(' ')[3];
+    const at = { kind: 'deployTroop' as const, id: Number(arg), ...squareOf(third) };
+    return troop === 'archer' || troop === 'knight' || troop === 'guard' ? { ...at, troop } : at;
+  }
+  if (verb === 'hireTroop' && arg !== undefined) {
+    if (third !== 'archer' && third !== 'knight' && third !== 'guard') {
+      throw new Error(`no such troop: ${String(third)}`);
+    }
+    return { kind: 'hireTroop', id: Number(arg), troop: third };
   }
   if (verb === 'moveTroop' && arg !== undefined && third !== undefined) {
     return { kind: 'moveTroop', troop: Number(arg), ...squareOf(third) };
@@ -537,6 +547,9 @@ function defendStep(state: FrontierState): FrontierStep | null {
 function troopStep(state: FrontierState): FrontierStep | null {
   for (const camp of state.camps) {
     if (barracksRefusal(state, camp.id) === null) return `buildBarracks ${camp.id}`;
+    // One archer first (it needs no sword), then guards.
+    if (camp.archers === 0 && troopRefusal(state, camp.id, 'archer') === null)
+      return `hireTroop ${camp.id} archer`;
     if (state.hazards.dragons.length === 0 && guardRefusal(state, camp.id) === null)
       return `hireGuard ${camp.id}`;
   }

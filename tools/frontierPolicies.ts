@@ -53,7 +53,8 @@ import {
   deployRefusal,
   moveRefusal,
   strikeRefusal,
-  readyGuards,
+  readyTroops,
+  troopRefusal,
   deepUpgradeRefusal,
   sinkRefusal,
   makeRefusal,
@@ -135,16 +136,22 @@ function fightStep(state: FrontierState): FrontierStep {
   }
   if (e.marauders.length === 0) return 'endRound';
   for (const camp of state.camps) {
-    if (readyGuards(camp, e) === 0) continue;
+    // The kind to send: a knight before a guard before an archer.
+    const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
+    if (kind === undefined) continue;
     let best: { x: number; y: number } | null = null;
     const reach = FRONTIER_ENCOUNTER.deployReach;
     for (let y = camp.y - reach; y <= camp.y + reach; y += 1) {
       for (let x = camp.x - reach; x <= camp.x + reach; x += 1) {
-        if (deployRefusal(state, camp.id, x, y) !== null) continue;
+        if (deployRefusal(state, camp.id, x, y, kind) !== null) continue;
         if (best === null || nearest({ x, y }) < nearest(best)) best = { x, y };
       }
     }
-    if (best !== null) return `deployTroop ${camp.id} ${best.x},${best.y}`;
+    if (best !== null) {
+      // A guard is the plain step, as recorded before there were other kinds.
+      const which = kind === 'guard' ? '' : ` ${kind}`;
+      return `deployTroop ${camp.id} ${best.x},${best.y}${which}`;
+    }
   }
   for (const troop of e.troops) {
     const now = nearest(troop);
@@ -202,6 +209,10 @@ function randomPolicy(rng: RngState): FrontierPolicy {
       if (towerRefusal(state, camp.id) === null) options.push(`buildTower ${camp.id}`);
       if (barracksRefusal(state, camp.id) === null) options.push(`buildBarracks ${camp.id}`);
       if (guardRefusal(state, camp.id) === null) options.push(`hireGuard ${camp.id}`);
+      for (const kind of ['archer', 'knight'] as const) {
+        if (troopRefusal(state, camp.id, kind) === null)
+          options.push(`hireTroop ${camp.id} ${kind}`);
+      }
       if (deepUpgradeRefusal(state, camp.id) === null) options.push(`upgradeDeep ${camp.id}`);
       if (sinkRefusal(state, camp.id) === null) options.push(`sinkCamp ${camp.id}`);
       for (const kind of ['buildPen', 'penIn', 'penOut'] as const) {

@@ -29,6 +29,7 @@ import {
   FRONTIER_RUN,
   FRONTIER_SMELTER,
   FRONTIER_GUARD,
+  TROOP_KINDS,
 } from '../../src/data/frontier';
 import {
   ENGINE_VERSION,
@@ -78,6 +79,8 @@ import {
   upgradeCostFrom,
   upkeepDue,
   guardsHired,
+  healingOf,
+  troopsOf,
   minersHeld,
 } from '../../src/engine';
 import type {
@@ -201,12 +204,13 @@ function refusalText(refusal: string | null): string {
     noEncounter: 'There is no encounter: that is done only while marauders are on the map.',
     hasBarracks: 'That camp has a barracks already.',
     noBarracks: 'That camp has no barracks: "barracks N" builds one.',
-    noTroops: 'That camp has no guard ready: none hired, or all wounded or on the map.',
+    noTroops:
+      'That camp has no troop of that kind ready: none hired, or all wounded or on the map. ("deploy N X,Y archer" or "knight" names the kind; without one it is a guard.)',
     far: 'Too far from the camp to deploy there.',
     blocked: 'Nobody can stand there: it is not open ground, or somebody is on it.',
     noSteps: 'That troop has no steps left this round.',
     notBeside:
-      'Not beside: a troop steps to one of its 4 neighbours, and strikes a marauder on one of the 8 squares round it.',
+      'Not beside: a troop steps to one of its 4 neighbours, and strikes a marauder on one of the 8 squares round it (an archer: further).',
     struck: 'That troop has struck this round.',
     notYet:
       'The market does not sell that yet: tools from a level-3 camp, a camp kit, wood and apples after a tier-1 contract.',
@@ -218,7 +222,7 @@ function refusalText(refusal: string | null): string {
     hasPen: 'That camp has a pen already.',
     campLevel: "That camp's level is too low for it.",
     noPen: 'That camp has no pen: build one first ("pen N").',
-    full: 'That is full: a pen holds only so many animals, a barracks only so many guards.',
+    full: 'That is full: a pen holds only so many animals, a barracks only so many troops.',
     empty: 'That pen holds no animals.',
     closed: 'The market is not open: it opens only after the night before a market day.',
     unknown: 'The market does not trade that item that way.',
@@ -424,7 +428,7 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
 /** The troops on the map, for a line of an encounter (' Guards at 1: 12,9.'), or '' with none. */
 function troopsText(e: FrontierEncounter): string {
   if (e.troops.length === 0) return '';
-  return ` Guards at ${e.troops.map((t) => `${t.id}: ${t.x},${t.y}`).join('; ')}.`;
+  return ` Troops at ${e.troops.map((t) => `${t.id}: ${t.kind} ${t.x},${t.y}, ${t.hits} hit(s) left`).join('; ')}.`;
 }
 
 /** Undo the newest undoable step of the shift (plan A5). */
@@ -528,10 +532,14 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (barracks !== null) return `buildBarracks ${barracks[2] ?? ''}`;
   const guard = /^(guard|hireguard) (\d+)$/.exec(text);
   if (guard !== null) return `hireGuard ${guard[2] ?? ''}`;
+  // "archer 1", "knight 1": hire one at camp 1's barracks.
+  const troopHire = /^(archer|knight) (\d+)$/.exec(text);
+  if (troopHire !== null) return `hireTroop ${troopHire[2] ?? ''} ${troopHire[1] ?? ''}`;
   // Orders in an encounter: "deploy 1 12,9" (a guard of camp 1), "move 1 12,10" (troop 1), "strike 1 2" (troop 1, marauder 2).
-  const deploy = /^(deploy|deploytroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
+  // "deploy 1 12,9 archer" names the kind; without one it is a guard.
+  const deploy = /^(deploy|deploytroop) (\d+) (\d+)[ ,]+(\d+)( (guard|archer|knight))?$/.exec(text);
   if (deploy !== null)
-    return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}`;
+    return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}${deploy[5] ?? ''}`;
   const move = /^(move|movetroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
   if (move !== null) return `moveTroop ${move[2] ?? ''} ${move[3] ?? ''},${move[4] ?? ''}`;
   const strike = /^(strike|strikemarauder) (\d+) (\d+)$/.exec(text);
@@ -856,7 +864,7 @@ export function frontierView(session: FrontierSession): string {
         : '';
     const lantern = camp.lantern ? '; a lantern' : '';
     const barracks = camp.barracks
-      ? `; barracks with ${camp.guards} guard(s)${camp.guardsHealing.length > 0 ? ` (${camp.guardsHealing.length} wounded)` : ''}`
+      ? `; barracks with ${TROOP_KINDS.map((k) => `${troopsOf(camp, k)} ${k}(s)${healingOf(camp, k).length > 0 ? ` (${healingOf(camp, k).length} wounded)` : ''}`).join(', ')}`
       : '';
     const defense =
       camp.defense > 0 ? `; defenses ${camp.defense}/${FRONTIER_DEFENSE.length}` : '; no defenses';

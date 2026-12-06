@@ -89,6 +89,7 @@ import {
   FRONTIER_DEFENSE,
   FRONTIER_DRAGON,
   FRONTIER_BARRACKS,
+  TROOP_KINDS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GAS,
   FRONTIER_TOOLS,
@@ -115,7 +116,16 @@ import {
   previewTap,
   topBlockAt,
 } from '../src/engine';
-import { areaCost, digAreaPlan, frontierAct, hashFrontier, tapsPerShift } from '../src/engine';
+import {
+  areaCost,
+  digAreaPlan,
+  frontierAct,
+  hashFrontier,
+  healingOf,
+  tapsPerShift,
+  troopsAt,
+  troopsOf,
+} from '../src/engine';
 import { animalsOnTaps } from '../src/engine/frontier/animals';
 import { dragonsOnTaps } from '../src/engine/frontier/dragons';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
@@ -527,11 +537,16 @@ export function checkStep(
   // Troops (troops.ts): a barracks holds so many guards; no more are out or
   // resting than were hired; nobody shares a square with a troop.
   for (const camp of after.camps) {
-    const out = (after.hazards.encounter?.troops ?? []).filter((t) => t.campId === camp.id).length;
-    if (camp.guards > FRONTIER_BARRACKS.capacity) say(`camp ${camp.id} has ${camp.guards} guards`);
-    if (camp.guards > 0 && !camp.barracks) say(`camp ${camp.id} has guards and no barracks`);
-    if (out + camp.guardsHealing.length > camp.guards)
-      say(`camp ${camp.id} has more guards out and resting than it hired`);
+    const held = troopsAt(camp);
+    if (held > FRONTIER_BARRACKS.capacity) say(`camp ${camp.id} has ${held} troops`);
+    if (held > 0 && !camp.barracks) say(`camp ${camp.id} has troops and no barracks`);
+    for (const kind of TROOP_KINDS) {
+      const out = (after.hazards.encounter?.troops ?? []).filter(
+        (t) => t.campId === camp.id && t.kind === kind,
+      ).length;
+      if (out + healingOf(camp, kind).length > troopsOf(camp, kind))
+        say(`camp ${camp.id} has more ${kind}s out and resting than it hired`);
+    }
   }
   const troops = after.hazards.encounter?.troops ?? [];
   troops.forEach((t, i) => {
