@@ -1953,14 +1953,93 @@ export const FRONTIER_BARRACKS = {
  * food whenever the crew eats (owner, on build 320: "I think we should still
  * have food upkeep"). All [Default].
  */
-export const FRONTIER_GUARD = {
+export const FRONTIER_GUARD: TroopDef = {
+  name: 'Guard',
   coins: 30,
-  cost: [{ item: 'sword', count: 1 }] as ItemStack[],
+  cost: [{ item: 'sword', count: 1 }],
   steps: 2,
   hits: 2,
+  strike: 1,
+  range: 1,
   woundedShifts: 3,
   foodEach: 1,
 };
+
+/** A kind of troop (FRONTIER_TROOPS). */
+export type TroopKind = 'guard' | 'archer' | 'knight';
+
+/** What one kind of troop costs and can do. */
+export interface TroopDef {
+  /** Its name on the screen. */
+  name: string;
+  /** Coins to hire one... */
+  coins: number;
+  /** ...and the goods, which it keeps. */
+  cost: ItemStack[];
+  /** Squares it may step a round. */
+  steps: number;
+  /** Hits it takes before it is wounded. */
+  hits: number;
+  /** Hits one of its strikes takes off a marauder. */
+  strike: number;
+  /** How far it strikes: 1 is the 8 squares round it, 3 the 7 x 7 round it. */
+  range: number;
+  /** Shifts it rests when wounded. */
+  woundedShifts: number;
+  /** Food it eats whenever the crew eats. */
+  foodEach: number;
+}
+
+/**
+ * An archer (encounters plan, PR 3): hired at a barracks for coins, wood and
+ * iron (its bow and arrows). It strikes a marauder up to `range` squares
+ * away, so it can hurt one that cannot reach it; but one hit wounds it.
+ * All [Default].
+ */
+export const FRONTIER_ARCHER: TroopDef = {
+  name: 'Archer',
+  coins: 40,
+  cost: [
+    { item: 'wood', count: 10 },
+    { item: 'ironIngot', count: 2 },
+  ],
+  steps: 2,
+  hits: 1,
+  strike: 1,
+  range: 3,
+  woundedShifts: 3,
+  foodEach: 1,
+};
+
+/**
+ * A knight (encounters plan, PR 3; owner: "guards and knights"): hired at a
+ * barracks for coins, a sword and iron for its armour. It steps further than
+ * a guard, takes twice the hits and strikes twice as hard. All [Default].
+ */
+export const FRONTIER_KNIGHT: TroopDef = {
+  name: 'Knight',
+  coins: 80,
+  cost: [
+    { item: 'sword', count: 1 },
+    { item: 'ironIngot', count: 4 },
+  ],
+  steps: 3,
+  hits: 4,
+  strike: 2,
+  range: 1,
+  woundedShifts: 3,
+  foodEach: 1,
+};
+
+/** Every kind of troop, in the order the screen lists them. A barracks holds FRONTIER_BARRACKS.capacity of them in all. */
+export const FRONTIER_TROOPS: Record<TroopKind, TroopDef> = {
+  guard: FRONTIER_GUARD,
+  archer: FRONTIER_ARCHER,
+  knight: FRONTIER_KNIGHT,
+};
+
+/** The kinds of troop, in that order. */
+export const TROOP_KINDS: TroopKind[] = ['guard', 'archer', 'knight'];
 
 export const FRONTIER_RAID = {
   fromShift: 15,

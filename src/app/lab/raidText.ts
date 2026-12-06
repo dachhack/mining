@@ -32,11 +32,11 @@ function troopsSummary(raid: Raid): string {
       raid.wonBack.length > 0
         ? ` and won back ${raid.wonBack.map((st) => `${st.count} ${nameOf(st.item)}`).join(', ')}`
         : '';
-    parts.push(`Your guards ⚔️ beat ${raid.beaten}${back}.`);
+    parts.push(`Your troops ⚔️ beat ${raid.beaten}${back}.`);
   }
   if (raid.wounded > 0) {
     parts.push(
-      `${raid.wounded === 1 ? 'A guard was' : `${raid.wounded} guards were`} wounded 🩹: resting ${FRONTIER_GUARD.woundedShifts} shifts.`,
+      `${raid.wounded === 1 ? 'One of your troops was' : `${raid.wounded} of your troops were`} wounded 🩹: resting ${FRONTIER_GUARD.woundedShifts} shifts.`,
     );
   }
   return parts.length === 0 ? '' : ` ${parts.join(' ')}`;

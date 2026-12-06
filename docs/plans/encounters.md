@@ -51,9 +51,12 @@ we add new resources you build for the battles like guards and knights."
   A marauder coming in with a guard beside it fights the guard and does not
   walk; one leaving with loot does not stop. (As built in PR 2: decision
   note 0106.)
-- **Archer** (arrows from lumber and iron), **knight** (a guard, a horse and
-  armour from the smelter), **barricade** (lumber: marauders must go round)
-  and **trench**: PR 3.
+- **Archer** (strikes from 3 squares away; one hit wounds it) and **knight**
+  (twice a guard's hits and strike, a step more): as built in PR 3, decision
+  note 0109. First planned as arrows from lumber and iron, and a guard, a
+  horse and armour.
+- **Barricade** (marauders must break through or go round) and **trench**:
+  the second half of PR 3.
 - A troop that is beaten is **wounded** for some shifts, not lost
   ([Default], question 210).
 

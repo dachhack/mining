@@ -32,6 +32,7 @@
 // sell and buy, 1 tap a trade. The numbers are in src/data/frontier.ts.
 
 import { BLOCKS } from '../../data';
+import type { TroopKind } from '../../data/frontier';
 import type { ItemStack } from '../../data';
 import {
   FRONTIER_BLAST,
@@ -74,6 +75,8 @@ import {
   deployTroop,
   guardRefusal,
   hireGuard,
+  hireTroop,
+  troopRefusal,
   moveRefusal,
   moveTroop,
   guardsHired,
@@ -130,12 +133,15 @@ export type FrontierAction =
   | { kind: 'endRound' }
   // Orders in an encounter (troops.ts), for no tap: put a guard of camp `id` on
   // (x, y); step troop `troop` to (x, y); troop `troop` strikes marauder `marauder`.
-  | { kind: 'deployTroop'; id: number; x: number; y: number }
+  // `troop`: which kind to deploy (a guard if it is left out).
+  | { kind: 'deployTroop'; id: number; x: number; y: number; troop?: TroopKind }
   | { kind: 'moveTroop'; troop: number; x: number; y: number }
   | { kind: 'strikeMarauder'; troop: number; marauder: number }
   // Build a barracks at camp `id`; hire a guard there (troops.ts).
   | { kind: 'buildBarracks'; id: number }
   | { kind: 'hireGuard'; id: number }
+  // An archer or a knight (or a guard) hired at camp `id`'s barracks (encounters PR 3).
+  | { kind: 'hireTroop'; id: number; troop: TroopKind }
   // Build a smelter at camp `id`; make recipe `recipe` (smelting.ts).
   | { kind: 'buildSmelter'; id: number }
   // Load camp `id`'s smelter with raw ore `ore` and coal; upgrade it with a kit (smelting.ts).
@@ -726,9 +732,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   if (state.hazards.encounter !== null) {
     // Orders to the troops (troops.ts): no tap.
     if (action.kind === 'deployTroop') {
-      const why = deployRefusal(state, action.id, action.x, action.y);
+      const kind = action.troop ?? 'guard';
+      const why = deployRefusal(state, action.id, action.x, action.y, kind);
       return why === null
-        ? free(deployTroop(state, action.id, action.x, action.y))
+        ? free(deployTroop(state, action.id, action.x, action.y, kind))
         : refused(state, why);
     }
     if (action.kind === 'moveTroop') {
@@ -848,6 +855,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   if (action.kind === 'hireGuard') {
     const why = guardRefusal(state, action.id);
     return why === null ? spent(hireGuard(state, action.id)) : refused(state, why);
+  }
+  if (action.kind === 'hireTroop') {
+    const why = troopRefusal(state, action.id, action.troop);
+    return why === null ? spent(hireTroop(state, action.id, action.troop)) : refused(state, why);
   }
   if (action.kind === 'buildTower') {
     const why = towerRefusal(state, action.id);

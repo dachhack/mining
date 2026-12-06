@@ -923,6 +923,11 @@ body[data-screen='lab2'] {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* The deploy button stands in Undo's place during a raid (encounters PR 3). */
+.lab .lab2-undo[hidden] {
+  display: none;
+}
+
 .lab .lab2-undo:disabled {
   opacity: 0.45;
 }

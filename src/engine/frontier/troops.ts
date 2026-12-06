@@ -28,7 +28,8 @@
 // be deployed again. A marauder leaving with loot does not stop to fight.
 // When the encounter is over the troops left on the map go home, whole.
 
-import { FRONTIER_BARRACKS, FRONTIER_ENCOUNTER, FRONTIER_GUARD } from '../../data/frontier';
+import { FRONTIER_BARRACKS, FRONTIER_ENCOUNTER, FRONTIER_TROOPS } from '../../data/frontier';
+import type { TroopKind } from '../../data/frontier';
 import { canAfford, pay } from './camps';
 import { walkable } from './generation';
 import type { FrontierCamp, FrontierEncounter, FrontierState, FrontierTroop } from './state';
@@ -63,52 +64,122 @@ export function buildBarracks(state: FrontierState, id: number): FrontierState {
   };
 }
 
+/** How many troops of `kind` camp `camp` has hired, wounded ones too. */
+export function troopsOf(camp: FrontierCamp, kind: TroopKind): number {
+  if (kind === 'archer') return camp.archers;
+  if (kind === 'knight') return camp.knights;
+  return camp.guards;
+}
+
+/** For each wounded troop of `kind` at `camp`, the shifts it still rests. */
+export function healingOf(camp: FrontierCamp, kind: TroopKind): number[] {
+  if (kind === 'archer') return camp.archersHealing;
+  if (kind === 'knight') return camp.knightsHealing;
+  return camp.guardsHealing;
+}
+
+/** `camp` with `count` troops of `kind`, and `healing` for its wounded ones. */
+function withTroops(
+  camp: FrontierCamp,
+  kind: TroopKind,
+  count: number,
+  healing: number[],
+): FrontierCamp {
+  if (kind === 'archer') return { ...camp, archers: count, archersHealing: healing };
+  if (kind === 'knight') return { ...camp, knights: count, knightsHealing: healing };
+  return { ...camp, guards: count, guardsHealing: healing };
+}
+
+/** `camp` with one more of its `kind` wounded, resting that kind's `woundedShifts` (encounters.ts). */
+export function woundTroop(camp: FrontierCamp, kind: TroopKind): FrontierCamp {
+  const healing = [...healingOf(camp, kind), FRONTIER_TROOPS[kind].woundedShifts];
+  return withTroops(camp, kind, troopsOf(camp, kind), healing);
+}
+
+/** Every troop hired at `camp`, of any kind: a barracks holds FRONTIER_BARRACKS.capacity. */
+export function troopsAt(camp: FrontierCamp): number {
+  return camp.guards + camp.archers + camp.knights;
+}
+
 /**
- * Why a guard cannot be hired at camp `id`, or `null` if one can:
+ * Why a troop of `kind` cannot be hired at camp `id`, or `null` if one can:
  * - 'missing': there is no such camp;
  * - 'noBarracks': the camp has no barracks;
- * - 'full': the barracks holds FRONTIER_BARRACKS.capacity guards already;
- * - 'cost': the store does not hold the coins and FRONTIER_GUARD.cost.
+ * - 'full': the barracks holds FRONTIER_BARRACKS.capacity troops already;
+ * - 'cost': the store does not hold the kind's coins and goods.
  */
 export type GuardRefusal = 'missing' | 'noBarracks' | 'full' | 'cost';
 
-export function guardRefusal(state: FrontierState, id: number): GuardRefusal | null {
+export function troopRefusal(
+  state: FrontierState,
+  id: number,
+  kind: TroopKind,
+): GuardRefusal | null {
   const camp = state.camps.find((c) => c.id === id);
   if (camp === undefined) return 'missing';
   if (!camp.barracks) return 'noBarracks';
-  if (camp.guards >= FRONTIER_BARRACKS.capacity) return 'full';
+  if (troopsAt(camp) >= FRONTIER_BARRACKS.capacity) return 'full';
+  const def = FRONTIER_TROOPS[kind];
   const coins = state.inventory.get('coin') ?? 0;
-  if (coins < FRONTIER_GUARD.coins || !canAfford(state.inventory, FRONTIER_GUARD.cost)) {
-    return 'cost';
-  }
+  if (coins < def.coins || !canAfford(state.inventory, def.cost)) return 'cost';
   return null;
 }
 
-/** Hire a guard at camp `id`. If `guardRefusal` says no, the very same state comes back. */
-export function hireGuard(state: FrontierState, id: number): FrontierState {
-  if (guardRefusal(state, id) !== null) return state;
-  const cost = [...FRONTIER_GUARD.cost, { item: 'coin' as const, count: FRONTIER_GUARD.coins }];
+/** Hire a troop of `kind` at camp `id`. If `troopRefusal` says no, the very same state comes back. */
+export function hireTroop(state: FrontierState, id: number, kind: TroopKind): FrontierState {
+  if (troopRefusal(state, id, kind) !== null) return state;
+  const def = FRONTIER_TROOPS[kind];
+  const cost = [...def.cost, { item: 'coin' as const, count: def.coins }];
   return {
     ...state,
-    camps: state.camps.map((c) => (c.id === id ? { ...c, guards: c.guards + 1 } : c)),
+    camps: state.camps.map((c) =>
+      c.id === id ? withTroops(c, kind, troopsOf(c, kind) + 1, healingOf(c, kind)) : c,
+    ),
     inventory: pay(state.inventory, cost),
   };
 }
 
-/** How many of `camp`'s guards can be deployed now: not wounded, and not on the map already. */
-export function readyGuards(camp: FrontierCamp, encounter: FrontierEncounter | null): number {
-  const out = encounter === null ? 0 : encounter.troops.filter((t) => t.campId === camp.id).length;
-  return Math.max(0, camp.guards - camp.guardsHealing.length - out);
+/** `troopRefusal` for a guard (the action `hireGuard`, from encounters PR 2). */
+export function guardRefusal(state: FrontierState, id: number): GuardRefusal | null {
+  return troopRefusal(state, id, 'guard');
 }
 
-/** The night's rest: each wounded guard is a shift nearer to being ready; those at 0 are ready. */
+/** `hireTroop` for a guard. */
+export function hireGuard(state: FrontierState, id: number): FrontierState {
+  return hireTroop(state, id, 'guard');
+}
+
+/** How many of `camp`'s troops of `kind` can be deployed now: not wounded, and not on the map already. */
+export function readyTroops(
+  camp: FrontierCamp,
+  encounter: FrontierEncounter | null,
+  kind: TroopKind,
+): number {
+  const out =
+    encounter === null
+      ? 0
+      : encounter.troops.filter((t) => t.campId === camp.id && t.kind === kind).length;
+  return Math.max(0, troopsOf(camp, kind) - healingOf(camp, kind).length - out);
+}
+
+/** `readyTroops` for guards. */
+export function readyGuards(camp: FrontierCamp, encounter: FrontierEncounter | null): number {
+  return readyTroops(camp, encounter, 'guard');
+}
+
+/** The night's rest: each wounded troop is a shift nearer to being ready; those at 0 are ready. */
 export function restGuards(state: FrontierState): FrontierState {
-  if (state.camps.every((c) => c.guardsHealing.length === 0)) return state;
+  const resting = (c: FrontierCamp): number =>
+    c.guardsHealing.length + c.archersHealing.length + c.knightsHealing.length;
+  if (state.camps.every((c) => resting(c) === 0)) return state;
+  const rest = (list: number[]): number[] => list.map((n) => n - 1).filter((n) => n > 0);
   return {
     ...state,
     camps: state.camps.map((c) => ({
       ...c,
-      guardsHealing: c.guardsHealing.map((shifts) => shifts - 1).filter((shifts) => shifts > 0),
+      guardsHealing: rest(c.guardsHealing),
+      archersHealing: rest(c.archersHealing),
+      knightsHealing: rest(c.knightsHealing),
     })),
   };
 }
@@ -136,10 +207,10 @@ function withEncounter(state: FrontierState, e: FrontierEncounter): FrontierStat
 }
 
 /**
- * Why a guard of camp `campId` cannot be deployed on (x, y), or `null` if it can:
+ * Why a troop of `kind` of camp `campId` cannot be deployed on (x, y), or `null` if it can:
  * - 'noEncounter': there is no encounter;
  * - 'missing': there is no such camp;
- * - 'noTroops': the camp has no guard ready (none hired, all wounded or all on the map);
+ * - 'noTroops': the camp has none of that kind ready (none hired, all wounded or all on the map);
  * - 'far': the square is more than FRONTIER_ENCOUNTER.deployReach from the camp's middle;
  * - 'blocked': the square is not open ground, or somebody stands on it.
  */
@@ -150,34 +221,36 @@ export function deployRefusal(
   campId: number,
   x: number,
   y: number,
+  kind: TroopKind = 'guard',
 ): DeployRefusal | null {
   const e = state.hazards.encounter;
   if (e === null) return 'noEncounter';
   const camp = state.camps.find((c) => c.id === campId);
   if (camp === undefined) return 'missing';
-  if (readyGuards(camp, e) === 0) return 'noTroops';
+  if (readyTroops(camp, e, kind) === 0) return 'noTroops';
   const far = Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y));
   if (far > FRONTIER_ENCOUNTER.deployReach) return 'far';
   if (!free(state, e, x, y)) return 'blocked';
   return null;
 }
 
-/** Deploy a guard of camp `campId` on (x, y). If `deployRefusal` says no, the very same state comes back. */
+/** Deploy a troop of `kind` of camp `campId` on (x, y). If `deployRefusal` says no, the very same state comes back. */
 export function deployTroop(
   state: FrontierState,
   campId: number,
   x: number,
   y: number,
+  kind: TroopKind = 'guard',
 ): FrontierState {
   const e = state.hazards.encounter;
-  if (e === null || deployRefusal(state, campId, x, y) !== null) return state;
+  if (e === null || deployRefusal(state, campId, x, y, kind) !== null) return state;
   const troop: FrontierTroop = {
     id: e.nextTroopId,
-    kind: 'guard',
+    kind,
     campId,
     x,
     y,
-    hits: FRONTIER_GUARD.hits,
+    hits: FRONTIER_TROOPS[kind].hits,
     stepsLeft: 0,
     struck: false,
   };
@@ -234,7 +307,8 @@ export function moveTroop(
  * Why troop `troopId` cannot strike marauder `marauderId`, or `null` if it can:
  * - 'noEncounter'; 'missing': no such troop, or no such marauder, on the map;
  * - 'struck': the troop has struck this round;
- * - 'notBeside': the marauder is not on one of the 8 squares round the troop.
+ * - 'notBeside': the marauder is further off than the troop's kind strikes (`range`: 1 is the
+ *   8 squares round it; an archer reaches further).
  */
 export type StrikeRefusal = 'noEncounter' | 'missing' | 'struck' | 'notBeside';
 
@@ -249,7 +323,8 @@ export function strikeRefusal(
   const marauder = e.marauders.find((m) => m.id === marauderId);
   if (troop === undefined || marauder === undefined) return 'missing';
   if (troop.struck) return 'struck';
-  if (!beside(troop, marauder)) return 'notBeside';
+  const far = Math.max(Math.abs(troop.x - marauder.x), Math.abs(troop.y - marauder.y));
+  if (far > FRONTIER_TROOPS[troop.kind].range) return 'notBeside';
   return null;
 }
 
@@ -260,8 +335,8 @@ export function beside(a: { x: number; y: number }, b: { x: number; y: number })
 }
 
 /**
- * Troop `troopId` strikes marauder `marauderId`: the marauder loses a hit,
- * and with none left it is beaten: off the map, and what it carried is back
+ * Troop `troopId` strikes marauder `marauderId`: the marauder loses the hits
+ * the troop's kind strikes for (`strike`), and with none left it is beaten: off the map, and what it carried is back
  * in the store. If `strikeRefusal` says no, the very same state comes back.
  */
 export function strikeMarauder(
@@ -273,10 +348,12 @@ export function strikeMarauder(
   if (e === null || strikeRefusal(state, troopId, marauderId) !== null) return state;
   const troops = e.troops.map((t) => (t.id === troopId ? { ...t, struck: true } : t));
   const marauder = e.marauders.find((m) => m.id === marauderId);
-  if (marauder === undefined) return state;
-  if (marauder.hits > 1) {
+  const striker = e.troops.find((t) => t.id === troopId);
+  if (marauder === undefined || striker === undefined) return state;
+  const strike = FRONTIER_TROOPS[striker.kind].strike;
+  if (marauder.hits > strike) {
     const marauders = e.marauders.map((m) =>
-      m.id === marauderId ? { ...m, hits: m.hits - 1 } : m,
+      m.id === marauderId ? { ...m, hits: m.hits - strike } : m,
     );
     return withEncounter(state, { ...e, troops, marauders });
   }
@@ -302,9 +379,9 @@ export function strikeMarauder(
   return withEncounter({ ...state, inventory }, next);
 }
 
-/** Every guard hired at any camp's barracks, resting ones too: each eats when the crew eats (shift.ts, `upkeepDue`). */
+/** Every troop hired at any camp's barracks, resting ones too: each eats when the crew eats (shift.ts, `upkeepDue`). */
 export function guardsHired(state: FrontierState): number {
   let n = 0;
-  for (const camp of state.camps) n += camp.guards;
+  for (const camp of state.camps) n += troopsAt(camp);
   return n;
 }

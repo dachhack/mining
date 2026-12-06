@@ -27,14 +27,14 @@
 // same raid always plays the same way on the same ground.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_ENCOUNTER, FRONTIER_GUARD, FRONTIER_MARAUDER_KINDS } from '../../data/frontier';
+import { FRONTIER_ENCOUNTER, FRONTIER_MARAUDER_KINDS, FRONTIER_TROOPS } from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { walkable } from './generation';
 import { plunder } from './raids';
 import type { Raid } from './raids';
-import { beside } from './troops';
+import { beside, woundTroop } from './troops';
 import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
 /** The face neighbours, in the order ties are broken: north, east, south, west. */
@@ -210,11 +210,7 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
         wounded += 1;
         next = {
           ...next,
-          camps: next.camps.map((c) =>
-            c.id === foe.campId
-              ? { ...c, guardsHealing: [...c.guardsHealing, FRONTIER_GUARD.woundedShifts] }
-              : c,
-          ),
+          camps: next.camps.map((c) => (c.id === foe.campId ? woundTroop(c, foe.kind) : c)),
         };
       }
       left.push(marauder);
@@ -258,6 +254,9 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     }
     const looted = plunder(next, e.campId, 1);
     next = looted.state;
+    // A barracks it tore down takes its troops with it, those on the map too.
+    const homes = new Set(next.camps.filter((c) => c.barracks).map((c) => c.id));
+    troops = troops.filter((t) => homes.has(t.campId));
     e = {
       ...e,
       looters: e.looters + 1,
@@ -269,7 +268,11 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   const over = left.length === 0 || e.round >= FRONTIER_ENCOUNTER.rounds;
   if (!over) {
     // A new round: every troop may step and strike again.
-    troops = troops.map((t) => ({ ...t, stepsLeft: FRONTIER_GUARD.steps, struck: false }));
+    troops = troops.map((t) => ({
+      ...t,
+      stepsLeft: FRONTIER_TROOPS[t.kind].steps,
+      struck: false,
+    }));
     e = { ...e, round: e.round + 1, marauders: left, troops, wounded: e.wounded + wounded };
     return { state: { ...next, hazards: { ...next.hazards, encounter: e } }, raid: null };
   }

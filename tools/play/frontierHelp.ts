@@ -22,6 +22,8 @@ import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_FOODS,
   FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROOPS,
+  TROOP_KINDS,
   FRONTIER_LANTERN,
   FRONTIER_MARKET,
   FRONTIER_NEW_CAMP_COST,
@@ -121,6 +123,8 @@ export function frontierHelpText(): string {
     `  and each walks to the camp. Kinds (${FRONTIER_MARAUDER_KINDS.map((d) => `${d.kind}: ${d.hits} hit(s), ${d.steps} steps, strikes for ${d.strike}`).join('; ')}). Its defenses turn away one for each level. Each one that gets in steals ` +
       `${Math.round(FRONTIER_RAID.stealShare * 100)}% of each stack (never coins or tools),`,
     `  Guards: "barracks N" builds a barracks at camp N of level ${FRONTIER_BARRACKS.minLevel} or more (${cost(FRONTIER_BARRACKS.cost)}); "guard N" hires a guard there (${FRONTIER_GUARD.coins} coins and a sword; up to ${FRONTIER_BARRACKS.capacity}; each eats ${FRONTIER_GUARD.foodEach} food when the crew eats).`,
+    `  "archer N" and "knight N" hire the other kinds; the barracks holds ${FRONTIER_BARRACKS.capacity} troops in all. ${TROOP_KINDS.map((k) => `${FRONTIER_TROOPS[k].name}: ${FRONTIER_TROOPS[k].coins} coins and ${cost(FRONTIER_TROOPS[k].cost)}; takes ${FRONTIER_TROOPS[k].hits} hit(s), steps ${FRONTIER_TROOPS[k].steps}, strikes for ${FRONTIER_TROOPS[k].strike} up to ${FRONTIER_TROOPS[k].range} away`).join('. ')}.`,
+    `  "deploy N X,Y archer" (or knight) deploys that kind.`,
     `  While marauders are on the map: "deploy N X,Y" puts a ready guard of camp N on an open square within ${FRONTIER_ENCOUNTER.deployReach} of it; "move T X,Y" steps troop T to a neighbour (${FRONTIER_GUARD.steps} a round);`,
     `  "strike T M" strikes marauder M on one of the 8 squares round troop T (once a round; when it has no hits left it is beaten, and its loot comes back). A marauder coming in with a guard beside it`,
     `  fights the guard and does not walk; a guard takes ${FRONTIER_GUARD.hits} hits, then is wounded and rests ${FRONTIER_GUARD.woundedShifts} shifts. One leaving with loot does not stop: catch it.`,

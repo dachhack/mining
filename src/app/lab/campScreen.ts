@@ -29,6 +29,8 @@ import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_BARRACKS,
   FRONTIER_GUARD,
+  FRONTIER_TROOPS,
+  TROOP_KINDS,
   FRONTIER_DEFENSE,
   FRONTIER_DEFENSE_MIN_LEVEL,
   FRONTIER_DRAGON,
@@ -54,7 +56,7 @@ import {
   FRONTIER_STEEL_DRILL,
   FRONTIER_CAMP_PLACE,
 } from '../../data/frontier';
-import type { FrontierContractDef, FrontierLot } from '../../data/frontier';
+import type { FrontierContractDef, FrontierLot, TroopKind } from '../../data/frontier';
 import { LAB_ITEMS, LAB_NEW_CAMP_COST } from '../../data/labCamps';
 import type { HigherNeighbour, SquareDirection } from '../../engine';
 import {
@@ -201,7 +203,7 @@ import { LAB_LOOK, LAB_MARKS } from './labLook';
 import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
 import type { Animal } from './surface';
-import { readyGuards } from '../../engine';
+import { healingOf, readyTroops, troopsAt, troopsOf } from '../../engine';
 import type { FrontierDragon, FrontierTroop } from '../../engine';
 import {
   clayTexture,
@@ -283,6 +285,9 @@ import { contractTiming } from './contractTiming';
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
 const BOTTOM_HINT = 'Nothing left to mine here: this is the bottom.';
+/** A face for each kind of troop, on buttons and in hints. */
+const TROOP_FACES: Record<TroopKind, string> = { guard: '⚔️', archer: '🏹', knight: '🛡️' };
+
 /** What the line under the map says after a tap that took something from the surface. */
 const HARVEST_HINTS = {
   grass: 'Grass cut. The ground under it can be dug now.',
@@ -830,6 +835,9 @@ export function mountCampLab(
   let breathsBegun = 0;
   /** The troop picked to give orders to in an encounter, by its number, or `null` (encounters PR 2). */
   let pickedTroop: number | null = null;
+  /** The kind the barracks' Hire button hires, and the kind a tap in a raid deploys (encounters PR 3). */
+  let hireKind: TroopKind = 'guard';
+  let deployKind: TroopKind = 'guard';
   /** Where each troop stood before its last step, and when it stepped: it walks from there. */
   const lastTroopStep = new Map<number, { x: number; y: number; at: number }>();
   /** Each troop's last strike: when, and the square it struck at. It plays its attack frames. */
@@ -863,6 +871,13 @@ export function mountCampLab(
   undoButton.setAttribute('aria-label', 'Undo the last action');
   undoButton.addEventListener('click', undo);
   frame.append(undoButton);
+  // The deploy button (encounters PR 3): stands in Undo's place during a raid.
+  const deployButton = button('lab2-undo lab2-deploy-kind', '');
+  deployButton.dataset['testid'] = 'lab2-deploy-kind';
+  deployButton.hidden = true;
+  deployButton.setAttribute('aria-label', 'Which troop the next tap deploys');
+  deployButton.addEventListener('click', () => nextDeployKind());
+  frame.append(deployButton);
 
   // Shifts (plan A4): the HUD (shift, taps left) over the map's
   // top-left corner; End shift over its bottom-left, by the thumb. Like Undo, they sit over the map, so they
@@ -1780,16 +1795,18 @@ export function mountCampLab(
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
       }
-      if (!drawSprite(ctx, 'guard', row, frame, tx, ty, c, mirror)) {
+      if (!drawSprite(ctx, troop.kind, row, frame, tx, ty, c, mirror)) {
         drawIcon(ctx, 'troopBadge', tx, ty, c * 0.8);
       }
       // Hurt: a pip for each hit it can still take.
-      if (troop.hits < FRONTIER_GUARD.hits)
-        drawPips(ctx, tx, py + c * 0.94, troop.hits, FRONTIER_GUARD.hits);
+      const most = FRONTIER_TROOPS[troop.kind].hits;
+      if (troop.hits < most) drawPips(ctx, tx, py + c * 0.94, troop.hits, most);
     }
     // For the tests: where the troops are, and which is picked.
     const troopData = troops.map((t) => `${t.x},${t.y}`).join(' ');
     if (canvas.dataset['troops'] !== troopData) canvas.dataset['troops'] = troopData;
+    const kindData = troops.map((t) => t.kind).join(' ');
+    if (canvas.dataset['troopKinds'] !== kindData) canvas.dataset['troopKinds'] = kindData;
     // The beaten: 4 defeat frames, the last one held and fading out.
     fallen = fallen.filter((f) => now - f.at < CAMP_LOOK.defeatMs);
     for (const f of fallen) {
@@ -2673,6 +2690,10 @@ export function mountCampLab(
         barracks: false,
         guards: 0,
         guardsHealing: [],
+        archers: 0,
+        archersHealing: [],
+        knights: 0,
+        knightsHealing: [],
         shaft: false,
         pen: false,
         penned: 0,
@@ -4645,23 +4666,39 @@ export function mountCampLab(
       build.addEventListener('click', () => confirmBarracks(camp.id));
       acts.append(build);
     } else if (open === 'guards') {
-      const wounded = camp.guardsHealing.length;
+      // Who is here: "⚔️ 1 · 🏹 1 · 🛡️ 0 of 3", and the wounded.
+      const held = troopsAt(camp);
+      const wounded = TROOP_KINDS.reduce((n, k) => n + healingOf(camp, k).length, 0);
       const has = say(
-        `⚔️ Guards ${camp.guards}/${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} wounded 🩹` : ''}`,
+        `${TROOP_KINDS.map((k) => `${TROOP_FACES[k]} ${troopsOf(camp, k)}`).join(' · ')} of ${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} 🩹` : ''}`,
         'lab2-camp-guards',
       );
-      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts. Each guard eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`;
-      if (camp.guards < FRONTIER_BARRACKS.capacity) {
-        words.append(
-          costRow(
-            [{ item: 'coin', count: FRONTIER_GUARD.coins }, ...FRONTIER_GUARD.cost],
-            'lab2-guard-cost',
-          ),
-        );
-        const hire = button('lab2-button', '⚔️ Hire guard');
+      has.dataset['troops'] = String(held);
+      has.title = `In a raid, tap a square near the camp to deploy a troop. A wounded one rests ${FRONTIER_GUARD.woundedShifts} shifts. Each eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`;
+      if (held < FRONTIER_BARRACKS.capacity) {
+        // One kind is picked (the button on the left goes round the kinds);
+        // its cost shows, and Hire hires it.
+        const def = FRONTIER_TROOPS[hireKind];
+        words.append(costRow([{ item: 'coin', count: def.coins }, ...def.cost], 'lab2-guard-cost'));
+        const kind = button('lab2-button', `${TROOP_FACES[hireKind]} ${def.name} ▸`);
+        kind.dataset['testid'] = 'lab2-hire-kind';
+        kind.dataset['kind'] = hireKind;
+        kind.title = `${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, steps ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` up to ${def.range} squares away` : ''}. Tap for the next kind.`;
+        kind.addEventListener('click', () => {
+          hireKind =
+            TROOP_KINDS[(TROOP_KINDS.indexOf(hireKind) + 1) % TROOP_KINDS.length] ?? 'guard';
+          const next = FRONTIER_TROOPS[hireKind];
+          setHint(
+            `${TROOP_FACES[hireKind]} ${next.name}: takes ${next.hits} ${next.hits === 1 ? 'hit' : 'hits'}, steps ${next.steps}, strikes for ${next.strike}${next.range > 1 ? ` from ${next.range} squares` : ''}`,
+            false,
+          );
+          showCampTray(camp);
+        });
+        acts.append(kind);
+        const hire = button('lab2-button', 'Hire');
         hire.dataset['testid'] = 'lab2-hire-guard';
-        hire.disabled = guardRefusal(world, camp.id) !== null;
-        hire.addEventListener('click', () => confirmGuard(camp.id));
+        hire.disabled = guardRefusal(world, camp.id, hireKind) !== null;
+        hire.addEventListener('click', () => confirmGuard(camp.id, hireKind));
         acts.append(hire);
       } else {
         say('The barracks is full');
@@ -5171,17 +5208,19 @@ export function mountCampLab(
     setHint(`Camp ${id} has a barracks ⚔️: hire guards there to fight raids.`, false);
   }
 
-  /** Hire a guard at camp `id`'s barracks (encounters PR 2). */
-  function confirmGuard(id: number): void {
-    const next = hireCampGuard(world, id);
+  /** Hire a troop of `kind` at camp `id`'s barracks (encounters PR 2 and 3). */
+  function confirmGuard(id: number, kind: TroopKind): void {
+    const next = hireCampGuard(world, id, kind);
     if (next === world) {
       return; // the button is off whenever this would happen
     }
-    remember({ kind: 'hireGuard', id });
+    remember(kind === 'guard' ? { kind: 'hireGuard', id } : { kind: 'hireGuard', id, troop: kind });
     setWorld(next);
-    const guards = next.camps.find((c) => c.id === id)?.guards ?? 0;
+    const camp = next.camps.find((c) => c.id === id);
+    const held = camp === undefined ? 0 : troopsAt(camp);
+    const def = FRONTIER_TROOPS[kind];
     setHint(
-      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap near the camp to deploy it. It eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`,
+      `${TROOP_FACES[kind]} ${def.name} at camp ${id} (${held}/${FRONTIER_BARRACKS.capacity}): in a raid, tap near the camp to deploy. Eats ${def.foodEach} food when the crew eats.`,
       false,
     );
   }
@@ -5352,6 +5391,7 @@ export function mountCampLab(
     const encounter = world.hazards.encounter;
     endShiftButton.textContent = active && encounter !== null ? 'Next round' : 'End shift';
     endShiftButton.dataset['encounter'] = encounter === null ? '' : String(encounter.round);
+    showDeploy();
     endShiftButton.classList.toggle(
       'lab2-end-shift-now',
       active && (turn.tapsLeft === 0 || encounter !== null),
@@ -5451,16 +5491,64 @@ export function mountCampLab(
     const ready = guardsReady();
     const round = `🏴 Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}`;
     if (ready > 0) {
-      return `${round}: ⚔️ ${ready} ${ready === 1 ? 'guard' : 'guards'} ready, tap near a camp`;
+      return `${round}: ⚔️ ${ready} ready, tap near a camp`;
     }
-    if (e.troops.length > 0) return `${round}: ⚔️ tap a guard, then beside it`;
+    if (e.troops.length > 0) return `${round}: ⚔️ tap a troop, then a square or a marauder`;
     return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
   }
 
   /** How many guards can still be deployed in the encounter, over all the camps. */
   function guardsReady(): number {
     const e = world.hazards.encounter;
-    return world.camps.reduce((n, camp) => n + readyGuards(camp, e), 0);
+    return world.camps.reduce(
+      (n, camp) => n + TROOP_KINDS.reduce((k, kind) => k + readyTroops(camp, e, kind), 0),
+      0,
+    );
+  }
+
+  /** How many troops of `kind` are ready to deploy, over every camp. */
+  function kindReady(kind: TroopKind): number {
+    const e = world.hazards.encounter;
+    return world.camps.reduce((n, camp) => n + readyTroops(camp, e, kind), 0);
+  }
+
+  /**
+   * The kind a tap deploys: the one picked with the deploy button while any
+   * of it is ready, else the first kind that has one ready; `null` if none.
+   */
+  function kindToDeploy(): TroopKind | null {
+    if (kindReady(deployKind) > 0) return deployKind;
+    return TROOP_KINDS.find((k) => kindReady(k) > 0) ?? null;
+  }
+
+  /**
+   * The deploy button (encounters PR 3): in a raid with troops ready it
+   * stands where Undo does (orders cannot be undone), says which kind the
+   * next tap deploys and how many are ready, and a tap on it goes to the
+   * next kind that has one ready.
+   */
+  function showDeploy(): void {
+    const kind = world.hazards.encounter === null ? null : kindToDeploy();
+    deployButton.hidden = kind === null;
+    undoButton.hidden = kind !== null;
+    if (kind === null) return;
+    const kinds = TROOP_KINDS.filter((k) => kindReady(k) > 0);
+    deployButton.textContent = `${TROOP_FACES[kind]} ${FRONTIER_TROOPS[kind].name} ×${kindReady(kind)}${kinds.length > 1 ? ' ▸' : ''}`;
+    deployButton.dataset['kind'] = kind;
+  }
+
+  /** A tap on the deploy button: the next kind that has a troop ready. */
+  function nextDeployKind(): void {
+    const kinds = TROOP_KINDS.filter((k) => kindReady(k) > 0);
+    const now = kindToDeploy();
+    if (now === null || kinds.length === 0) return;
+    deployKind = kinds[(kinds.indexOf(now) + 1) % kinds.length] ?? now;
+    const def = FRONTIER_TROOPS[deployKind];
+    showDeploy();
+    setHint(
+      `${TROOP_FACES[deployKind]} ${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, steps ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` from ${def.range} squares` : ''}. Tap near a camp.`,
+      false,
+    );
   }
 
   /** The world after an order to a troop: orders cannot be undone, and are saved at once. */
@@ -5491,8 +5579,8 @@ export function mountCampLab(
       if (striker === undefined) {
         setHint(
           e.troops.length === 0
-            ? `${encounterText()} Deploy a guard beside it to strike.`
-            : 'No guard next to it can strike this round',
+            ? `${encounterText()} Deploy a troop near it to strike.`
+            : 'No troop in reach of it can strike this round',
           true,
         );
         return;
@@ -5530,7 +5618,7 @@ export function mountCampLab(
       pickedTroop = troop.id === pickedTroop ? null : troop.id;
       if (pickedTroop !== null) {
         setHint(
-          `Guard picked · ${troop.stepsLeft} ${troop.stepsLeft === 1 ? 'step' : 'steps'}: tap beside it to step or strike`,
+          `${FRONTIER_TROOPS[troop.kind].name} picked · ${troop.stepsLeft} ${troop.stepsLeft === 1 ? 'step' : 'steps'}: tap beside it to step${FRONTIER_TROOPS[troop.kind].range > 1 ? `, or a marauder within ${FRONTIER_TROOPS[troop.kind].range}` : ' or strike'}`,
           false,
         );
       } else {
@@ -5547,26 +5635,31 @@ export function mountCampLab(
         afterOrder(stepTroop(world, picked.id, x, y));
         return;
       }
-      if (why === 'noSteps') {
-        setHint('That guard has no steps left this round', true);
+      // Out of steps, and the tap was beside it: say so. A tap further off
+      // is not a step at all: it deploys the next troop (below).
+      const besideIt =
+        picked !== undefined && Math.abs(picked.x - x) + Math.abs(picked.y - y) === 1;
+      if (why === 'noSteps' && besideIt && kindToDeploy() === null) {
+        setHint('It has no steps left this round', true);
         return;
       }
     }
     // Deploy: from the nearest camp that can put a guard there.
+    const kind = kindToDeploy() ?? 'guard';
     const camp = world.camps
-      .filter((k) => deployRefusal(world, k.id, x, y) === null)
+      .filter((k) => deployRefusal(world, k.id, x, y, kind) === null)
       .sort(
         (a, b) =>
           Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)) ||
           a.id - b.id,
       )[0];
     if (camp !== undefined) {
-      afterOrder(deployGuard(world, camp.id, x, y));
+      afterOrder(deployGuard(world, camp.id, x, y, kind));
       const troops = world.hazards.encounter?.troops ?? [];
       pickedTroop = troops[troops.length - 1]?.id ?? null;
       const more = guardsReady();
       setHint(
-        `Guard deployed ⚔️${more > 0 ? ` (${more} more)` : ''}: strikes now, steps next round`,
+        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: strikes now, steps next round`,
         false,
       );
       draw();
@@ -5574,7 +5667,7 @@ export function mountCampLab(
     }
     setHint(
       guardsReady() > 0
-        ? `Guards deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
+        ? `Troops deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
         : encounterText(),
       true,
     );
@@ -5625,7 +5718,7 @@ export function mountCampLab(
       for (const t of troopsBefore) {
         if (troopsNow.some((n) => n.id === t.id)) continue;
         fallen.push({
-          sheet: 'guard',
+          sheet: t.kind,
           row: SPRITE_ROWS.defender.defeat,
           x: t.x,
           y: t.y,
@@ -5667,6 +5760,7 @@ export function mountCampLab(
     const count = undoCount(history);
     undoButton.disabled = count === 0;
     undoButton.dataset['count'] = String(count);
+    showDeploy();
   }
 
   /** What an action was, for the hint after it is undone. */
@@ -5691,7 +5785,7 @@ export function mountCampLab(
     if (step.kind === 'buildDefense') return `the defenses at camp ${step.id}`;
     if (step.kind === 'buildTower') return `the watch tower at camp ${step.id}`;
     if (step.kind === 'buildBarracks') return `the barracks at camp ${step.id}`;
-    if (step.kind === 'hireGuard') return `the guard hired at camp ${step.id}`;
+    if (step.kind === 'hireGuard') return `the ${step.troop ?? 'guard'} hired at camp ${step.id}`;
     if (step.kind === 'removeBuilding') return `demolishing the building at ${step.x}, ${step.y}`;
     if (step.kind === 'upgradeDeep') return `the upgrade of deep camp ${step.id}`;
     if (step.kind === 'sinkCamp') return `digging camp ${step.id}'s ground`;

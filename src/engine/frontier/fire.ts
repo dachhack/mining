@@ -91,7 +91,16 @@ export function stripCamp(
       next = { ...next, lantern: false };
     } else if (next.barracks) {
       // The barracks, and the guards with it (troops.ts).
-      next = { ...next, barracks: false, guards: 0, guardsHealing: [] };
+      next = {
+        ...next,
+        barracks: false,
+        guards: 0,
+        guardsHealing: [],
+        archers: 0,
+        archersHealing: [],
+        knights: 0,
+        knightsHealing: [],
+      };
     } else if (next.pen) {
       animalsLost += next.penned;
       next = { ...next, pen: false, penned: 0, breedIn: 0 };

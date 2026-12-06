@@ -267,7 +267,16 @@ The owner (2026-11-24): "Marauders can come and steal things from your camps and
 
   What each steals, and how a camp's defenses turn them away, is the same for every kind (question 218).
 
-- **Orders in a raid** cost no tap and cannot be undone. A guard that is ready is **deployed** on open ground within [Default] 3 squares of its camp's middle; it can strike that round, and step from the next. Each round a guard may **step** up to [Default] 2 squares, to face neighbours, and **strike** once a marauder on one of the 8 squares round it. A marauder out of hits (its kind says how many) is beaten: it is off the map, and what it carried is back in the store. A marauder still coming for the camp that starts its turn with a guard beside it strikes the guard and does not walk; one leaving with loot does not stop. A guard that takes [Default] 2 hits (a brute's or a captain's one strike) is **wounded**: off the map, and resting [Default] 3 shifts before it can be deployed again (question 210). Guards left when the raid ends go home whole. Troops and marauders do not block each other's way (questions 214, 215). Archers, knights, barricades and trenches come in the next part of the plan.
+- **Orders in a raid** cost no tap and cannot be undone. A guard that is ready is **deployed** on open ground within [Default] 3 squares of its camp's middle; it can strike that round, and step from the next. Each round a guard may **step** up to [Default] 2 squares, to face neighbours, and **strike** once a marauder on one of the 8 squares round it. A marauder out of hits (its kind says how many) is beaten: it is off the map, and what it carried is back in the store. A marauder still coming for the camp that starts its turn with a guard beside it strikes the guard and does not walk; one leaving with loot does not stop. A guard that takes [Default] 2 hits (a brute's or a captain's one strike) is **wounded**: off the map, and resting [Default] 3 shifts before it can be deployed again (question 210). Guards left when the raid ends go home whole. Troops and marauders do not block each other's way (questions 214, 215). Barricades and trenches come in the next part of the plan.
+- **Archers and knights** (encounters PR 3; decision note 0109; engine 0.41.0; `FRONTIER_ARCHER`, `FRONTIER_KNIGHT`): two more kinds of troop, hired at the barracks, which holds 3 troops of any kinds. All [Default]:
+
+  | Troop | Costs | Hits it takes | Steps a round | Strikes for | Reach |
+  | --- | --- | --- | --- | --- | --- |
+  | Guard | 30 coins, a sword | 2 | 2 | 1 | the 8 squares round it |
+  | Archer | 40 coins, 10 wood, 2 iron ingots | 1 | 2 | 1 | 3 squares, in any direction |
+  | Knight | 80 coins, a sword, 4 iron ingots | 4 | 3 | 2 | the 8 squares round it |
+
+  Each eats 1 food when the crew eats and rests 3 shifts when wounded. A marauder strikes only a troop beside it, so an archer out of reach is safe. In a raid a button in Undo's place says which kind the next tap deploys, and a tap on it goes to the next kind that is ready (question 219).
 
 ## 5. The crew
 

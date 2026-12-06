@@ -71,7 +71,7 @@ import {
   prospects as engineProspects,
   towerRefusal as engineTowerRefusal,
   barracksRefusal as engineBarracksRefusal,
-  guardRefusal as engineGuardRefusal,
+  troopRefusal as engineTroopRefusal,
   deployRefusal as engineDeployRefusal,
   moveRefusal as engineMoveRefusal,
   strikeRefusal as engineStrikeRefusal,
@@ -82,6 +82,7 @@ import {
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
 } from '../../engine';
+import type { TroopKind } from '../../data/frontier';
 import type { DigHazards } from '../../engine/frontier/dig';
 import type { Prospect } from '../../engine/frontier/prospect';
 import type {
@@ -410,6 +411,10 @@ export function campWorldFromLab(
       barracks: false,
       guards: 0,
       guardsHealing: [],
+      archers: 0,
+      archersHealing: [],
+      knights: 0,
+      knightsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,
@@ -1066,23 +1071,42 @@ export function buildCampBarracks(world: CampWorld, id: number): CampWorld {
 }
 
 /** Why a guard cannot be hired at camp `id` now ('noTaps', 'over', or the engine's reason), or `null` if one can. */
-export function guardRefusal(world: CampWorld, id: number): string | null {
-  return turnRefusal(world) ?? engineGuardRefusal(toFrontier(world), id);
+export function guardRefusal(
+  world: CampWorld,
+  id: number,
+  kind: TroopKind = 'guard',
+): string | null {
+  return turnRefusal(world) ?? engineTroopRefusal(toFrontier(world), id, kind);
 }
 
 /** Hire a guard at camp `id`, for coins, a sword and 1 tap; the very same world if it cannot. */
-export function hireCampGuard(world: CampWorld, id: number): CampWorld {
-  return act(world, { kind: 'hireGuard', id }).world;
+export function hireCampGuard(world: CampWorld, id: number, kind: TroopKind = 'guard'): CampWorld {
+  // A guard keeps its own action (so older logs replay); the others say their kind.
+  return kind === 'guard'
+    ? act(world, { kind: 'hireGuard', id }).world
+    : act(world, { kind: 'hireTroop', id, troop: kind }).world;
 }
 
 /** Why a guard of camp `id` cannot be deployed on (x, y) in the encounter (the engine's reason), or `null` if it can. */
-export function deployRefusal(world: CampWorld, id: number, x: number, y: number): string | null {
-  return engineDeployRefusal(toFrontier(world), id, x, y);
+export function deployRefusal(
+  world: CampWorld,
+  id: number,
+  x: number,
+  y: number,
+  kind: TroopKind = 'guard',
+): string | null {
+  return engineDeployRefusal(toFrontier(world), id, x, y, kind);
 }
 
 /** Deploy a guard of camp `id` on (x, y): no tap; the very same world if it cannot. */
-export function deployGuard(world: CampWorld, id: number, x: number, y: number): CampWorld {
-  return act(world, { kind: 'deployTroop', id, x, y }).world;
+export function deployGuard(
+  world: CampWorld,
+  id: number,
+  x: number,
+  y: number,
+  kind: TroopKind = 'guard',
+): CampWorld {
+  return act(world, { kind: 'deployTroop', id, x, y, troop: kind }).world;
 }
 
 /** Why troop `troop` cannot step to (x, y) (the engine's reason), or `null` if it can. */
@@ -1188,7 +1212,8 @@ export type CampStep =
   | { kind: 'buildDefense'; id: number }
   // Build a barracks, or hire a guard at one (encounters PR 2).
   | { kind: 'buildBarracks'; id: number }
-  | { kind: 'hireGuard'; id: number }
+  // `troop`: the kind hired (a guard if it is left out).
+  | { kind: 'hireGuard'; id: number; troop?: TroopKind }
   // Build a saw house or a sugar shack (owner, after the 0.17.0 build).
   | { kind: 'build'; building: string; x: number; y: number }
   // Fill a square with dirt (owner, after the 0.17.0 build).
@@ -1239,7 +1264,7 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
     return buildCampBarracks(world, step.id);
   }
   if (step.kind === 'hireGuard') {
-    return hireCampGuard(world, step.id);
+    return hireCampGuard(world, step.id, step.troop ?? 'guard');
   }
   if (step.kind === 'buildTower') {
     return buildCampTower(world, step.id);
