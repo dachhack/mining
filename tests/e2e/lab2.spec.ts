@@ -178,6 +178,7 @@ async function counts(page: Page): Promise<Record<string, number>> {
     for (const chip of Array.from(el.children)) {
       const id = (chip as HTMLElement).dataset['testid'] ?? '';
       if (id === 'lab-coins') continue; // the coins chip (progression PR 1): checked in market.spec.ts
+      if (id === 'lab2-options') continue; // the options chip counts nothing: checked in game.spec.ts
       shown[id === 'lab-dug' ? 'dug' : id.replace('lab-res-', '')] = Number(
         (chip as HTMLElement).dataset['count'],
       );
