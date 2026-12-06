@@ -19,6 +19,11 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.45.0',
+    title: 'Wood at the start',
+    points: ['A new map always has at least 25 wood standing within reach of your first camp.'],
+  },
+  {
     version: '0.44.0',
     title: 'Prices rise and fall',
     points: [

@@ -5,6 +5,7 @@ import { BLOCKS } from '../../src/data';
 import {
   FRONTIER_CAMP_LEVELS,
   FRONTIER_NEW_CAMP_COST,
+  FRONTIER_START_WOOD,
   FRONTIER_SURFACE,
 } from '../../src/data/frontier';
 import { ENGINE_VERSION, blockAt, createFrontier, hashState, holdBox } from '../../src/engine';
@@ -21,7 +22,7 @@ function code(world: FrontierState, x: number, y: number, z: number): number {
 
 describe('the frontier world (plan A1)', () => {
   it('is version 0.22.0 of the engine: a long press digs the 3 x 3 for anyone', () => {
-    expect(ENGINE_VERSION).toBe('0.44.0');
+    expect(ENGINE_VERSION).toBe('0.45.0');
   });
 
   it('is the same world every time for the same seed', () => {
@@ -129,6 +130,32 @@ describe('the frontier world (plan A1)', () => {
       expect(inCircle(camp.x, camp.y, FRONTIER_CAMP_LEVELS[0]?.radius ?? 0, first.x, first.y)).toBe(
         true,
       );
+    }
+  });
+
+  it('puts at least FRONTIER_START_WOOD wood within reach of the first camp, on 200 seeds', () => {
+    // Owner, on build 341: "Let's make sure there is at least 25 wood
+    // available within the range of the first camp".
+    expect(FRONTIER_START_WOOD).toBe(25);
+    for (const seed of SEEDS) {
+      const world = createFrontier(seed);
+      const width = world.cube.size.x;
+      const camp = world.camps[0];
+      if (camp === undefined) throw new Error('no camp');
+      const radius = FRONTIER_CAMP_LEVELS[0]?.radius ?? 0;
+      let wood = 0;
+      world.features.forEach((feature, i) => {
+        const x = i % width;
+        const y = Math.floor(i / width);
+        if (!inCircle(camp.x, camp.y, radius, x, y)) return;
+        if (feature === TREE || feature === APPLE_TREE) {
+          wood += FRONTIER_SURFACE.woodPerTree;
+          // A tree stands on dirt, with no animal under it.
+          expect(world.cube.blocks[i], `seed ${seed}: tree at ${x},${y}`).toBe(BLOCKS.dirt.code);
+          expect(world.animals.some((a) => a.x === x && a.y === y)).toBe(false);
+        }
+      });
+      expect(wood, `seed ${seed}`).toBeGreaterThanOrEqual(FRONTIER_START_WOOD);
     }
   });
 

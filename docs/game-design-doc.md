@@ -97,6 +97,7 @@ The level rule, the cube, determinism and meta-progression rows are unchanged fr
 - **No timber-root and no coal at the surface:** timber-root became dirt (owner: "Let's get rid of the roots square"; "Wood is timber"), and the game places no coal in layer 0 (question 140).
 - **Clay** lies in blobs in layers 1–3, in place of dirt and stone.
 - **The first camp** is free. It stands on the 3×3 within 4 squares of the middle whose ring holds enough wood and grass for a second camp; among those, the one with the most dirt on top wins, then the one nearest the middle.
+- **Wood at the start** [Decided: at least 25; how it is met Default]: a new map has at least 25 wood standing within reach of the first camp, counted at 2 a tree (owner, on build 341: "Let's make sure there is at least 25 wood available within the range of the first camp"). Where the map has less, trees are added to the ring until it does, beside the trees already there first; the camp does not move. `FRONTIER_START_WOOD`; note 0114, question 226.
 
 ### 3.3 Depth bands [Default]
 
