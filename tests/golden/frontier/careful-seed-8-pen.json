@@ -1,10 +1,10 @@
 {
   "description": "The careful policy on seed 8: keeps a pen whose animals breed by shift 8 (hazards PR 5: the other runs no longer show a birth)",
   "recordedWith": "careful",
-  "engineVersion": "0.39.0",
+  "engineVersion": "0.40.0",
   "seed": 8,
   "stepCount": 1021,
-  "expectedHash": "984fdbb322b21e76",
+  "expectedHash": "ae06daad81243795",
   "steps": [
     "tap 14,17",
     "tap 15,17",

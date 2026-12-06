@@ -83,6 +83,7 @@ import {
   previewTap,
   refundOf,
   buildingWorth,
+  marauderDef,
   campRefund,
   saveFrontier,
 } from '../../engine';
@@ -1719,7 +1720,8 @@ export function mountCampLab(
                 ? rows.back
                 : rows.front
               : rows.side;
-      const look = MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1';
+      // Its picture is its kind (owner, on build 320: "use the existing images as strengths").
+      const look = MARAUDER_LOOKS[marauder.kind];
       const frame = hit
         ? Math.min(3, Math.floor((hitAge / CAMP_LOOK.strikeMs) * 4))
         : walking
@@ -1729,8 +1731,9 @@ export function mountCampLab(
         if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
       }
       // Hurt: a pip for each hit it can still take.
-      if (marauder.hits < FRONTIER_ENCOUNTER.marauderHits) {
-        drawPips(ctx, mx, my + c * 0.44, marauder.hits, FRONTIER_ENCOUNTER.marauderHits);
+      const most = marauderDef(marauder.kind).hits;
+      if (marauder.hits < most) {
+        drawPips(ctx, mx, my + c * 0.44, marauder.hits, most);
       }
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
@@ -2918,6 +2921,7 @@ export function mountCampLab(
       'appleSapling',
       'mapleSapling',
       'hay',
+      'ration',
       'sap',
       'syrup',
       'cider',
@@ -4646,7 +4650,7 @@ export function mountCampLab(
         `⚔️ Guards ${camp.guards}/${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} wounded 🩹` : ''}`,
         'lab2-camp-guards',
       );
-      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts.`;
+      has.title = `In a raid, tap a square near the camp to deploy a guard. A wounded guard rests ${FRONTIER_GUARD.woundedShifts} shifts. Each guard eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`;
       if (camp.guards < FRONTIER_BARRACKS.capacity) {
         words.append(
           costRow(
@@ -5177,7 +5181,7 @@ export function mountCampLab(
     setWorld(next);
     const guards = next.camps.find((c) => c.id === id)?.guards ?? 0;
     setHint(
-      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap a square near the camp to deploy it.`,
+      `A guard ⚔️ at camp ${id} (${guards}/${FRONTIER_BARRACKS.capacity}): in a raid, tap near the camp to deploy it. It eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`,
       false,
     );
   }
@@ -5432,8 +5436,13 @@ export function mountCampLab(
     if (e === null) return '';
     const coming = e.marauders.filter((m) => !m.leaving).length;
     const leaving = e.marauders.length - coming;
+    // Who is coming, by kind: "Thief, Brute making for camp 1".
+    const names = e.marauders
+      .filter((m) => !m.leaving)
+      .map((m) => marauderDef(m.kind).name)
+      .join(', ');
     const parts = [
-      coming > 0 ? `${coming} making for camp ${e.campId}` : '',
+      coming > 0 ? `${names} making for camp ${e.campId}` : '',
       leaving > 0 ? `${leaving} making off with loot` : '',
       e.turnedAway > 0 ? `${e.turnedAway} turned away` : '',
       e.beaten > 0 ? `${e.beaten} beaten` : '',
@@ -5493,7 +5502,7 @@ export function mountCampLab(
       const left = world.hazards.encounter?.marauders.find((m) => m.id === marauder.id);
       if (left === undefined) {
         fallen.push({
-          sheet: MARAUDER_LOOKS[marauder.id % MARAUDER_LOOKS.length] ?? 'marauder1',
+          sheet: MARAUDER_LOOKS[marauder.kind],
           row: SPRITE_ROWS.marauder.defeat,
           x,
           y,
@@ -5503,13 +5512,16 @@ export function mountCampLab(
         });
         setHint(
           marauder.loot.length > 0
-            ? 'Marauder beaten ⚔️: its loot is back in your store'
-            : 'Marauder beaten ⚔️.',
+            ? `${marauderDef(marauder.kind).name} beaten ⚔️: its loot is back in your store`
+            : `${marauderDef(marauder.kind).name} beaten ⚔️.`,
           false,
         );
       } else {
         lastHit.set(marauder.id, at);
-        setHint(`A hit ⚔️! ${left.hits} more will beat it.`, false);
+        setHint(
+          `A hit ⚔️ on the ${marauderDef(left.kind).name.toLowerCase()}! ${left.hits} more will beat it.`,
+          false,
+        );
       }
       return;
     }
@@ -5596,7 +5608,7 @@ export function mountCampLab(
     if (roundBefore < FRONTIER_ENCOUNTER.rounds) {
       for (const m of gone) {
         fallen.push({
-          sheet: MARAUDER_LOOKS[m.id % MARAUDER_LOOKS.length] ?? 'marauder1',
+          sheet: MARAUDER_LOOKS[m.kind],
           row: SPRITE_ROWS.marauder.defeat,
           x: m.x,
           y: m.y,

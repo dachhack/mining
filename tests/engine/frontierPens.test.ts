@@ -48,6 +48,7 @@ describe('hay (plan section 6.3)', () => {
       'corn',
       'carrot',
       'potato',
+      'ration',
       'animal',
     ]);
     const hungry = { ...world({ inventory: { wood: 5, hay: 1, apple: 1 } }), shift: 2 };

@@ -77,6 +77,8 @@ import {
   undoLastAction,
   upgradeCostFrom,
   upkeepDue,
+  guardsHired,
+  minersHeld,
 } from '../../src/engine';
 import type {
   FrontierAction,
@@ -391,7 +393,10 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         );
     } else if (e !== null) {
       const where = e.marauders
-        .map((m) => `${m.id}: ${m.x},${m.y}${m.leaving ? ' (leaving)' : ''}`)
+        .map(
+          (m) =>
+            `${m.id}: ${m.kind} at ${m.x},${m.y}, ${m.hits} hit(s) left${m.leaving ? ' (leaving)' : ''}`,
+        )
         .join('; ');
       lines.push(
         `Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.${troopsText(e)}`,
@@ -836,7 +841,7 @@ export function frontierView(session: FrontierSession): string {
     `Held: ${held.length === 0 ? 'nothing' : held.map(([item, n]) => `${n} ${itemName(item)}`).join(', ')}`,
   );
   lines.push(
-    `Upkeep at the end of this shift: ${stacksText(upkeepDue(state.shift, state.camps.length)) || 'nothing'}`,
+    `Upkeep at the end of this shift: ${stacksText(upkeepDue(state.shift, state.camps.length, minersHeld(state.inventory), guardsHired(state))) || 'nothing'}`,
   );
   lines.push(`New camp costs ${stacksText(FRONTIER_NEW_CAMP_COST)}.`);
   lines.push(...goalLines(state));

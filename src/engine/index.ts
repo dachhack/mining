@@ -41,6 +41,8 @@ import type { GameState } from './state';
  * Changes whenever the rules or the shape of the state change, so that a play
  * log can say which engine it was played on. It is bumped once for each batch
  * of such changes between two playtest rounds (CLAUDE.md).
+ * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
+ *        four kinds of marauder (thief, raider, brute, captain); state version 36.
  * 0.39.0: after the 318 build: the barracks and guards; orders in an encounter (deploy,
  *        step, strike); wounded guards; loot won back (encounters PR 2); state version 35.
  * 0.2.0: no fuel refill (issue #32).
@@ -100,7 +102,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.39.0';
+export const ENGINE_VERSION = '0.40.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -643,7 +645,7 @@ export {
   drawRaidStrength,
   raidCamp,
 } from './frontier/raids';
-export { startRaid } from './frontier/encounters';
+export { marauderDef, startRaid } from './frontier/encounters';
 // Troops: the barracks, guards, and their orders in an encounter (encounters PR 2).
 export {
   barracksRefusal,
@@ -655,6 +657,7 @@ export {
   hireGuard,
   moveRefusal,
   moveTroop,
+  guardsHired,
   readyGuards,
   strikeMarauder,
   strikeRefusal,

@@ -6,12 +6,16 @@ import {
   FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
+  FRONTIER_MARAUDER_KINDS,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
-import { frontierAct, startRaid } from '../../src/engine';
+import { frontierAct, marauderDef, startRaid, upkeepDue } from '../../src/engine';
 import type { FrontierMarauder, FrontierState, Raid } from '../../src/engine';
 import { stripCamp } from '../../src/engine/frontier/fire';
 import { MID, world } from './frontierHelpers';
+
+/** The plain marauder: what every marauder was until engine 0.40.0. */
+const RAIDER = marauderDef('raider');
 
 /** `w` with camp 1 changed. */
 function campWith(
@@ -38,7 +42,8 @@ function battle(
     y: 0,
     leaving: false,
     loot: [],
-    hits: FRONTIER_ENCOUNTER.marauderHits,
+    kind: 'raider' as const,
+    hits: RAIDER.hits,
     ...m,
   }));
   return { ...w, hazards: { ...w.hazards, encounter: { ...e, strength: at.length, marauders } } };
@@ -178,7 +183,7 @@ describe('orders in an encounter', () => {
       'notBeside',
     );
     w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
-    expect(w.hazards.encounter?.marauders[0]?.hits).toBe(FRONTIER_ENCOUNTER.marauderHits - 1);
+    expect(w.hazards.encounter?.marauders[0]?.hits).toBe(RAIDER.hits - 1);
     expect(frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 }).refusal).toBe(
       'struck',
     );
@@ -186,9 +191,9 @@ describe('orders in an encounter', () => {
     w = must(w, { kind: 'endRound' });
     expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 3, y: MID + 1 });
     expect(w.hazards.encounter?.troops[0]?.hits).toBe(FRONTIER_GUARD.hits - 1);
-    for (let k = 1; k < FRONTIER_ENCOUNTER.marauderHits; k += 1) {
+    for (let k = 1; k < RAIDER.hits; k += 1) {
       w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
-      if (k < FRONTIER_ENCOUNTER.marauderHits - 1) w = must(w, { kind: 'endRound' });
+      if (k < RAIDER.hits - 1) w = must(w, { kind: 'endRound' });
     }
     expect(w.hazards.encounter?.marauders.map((m) => m.id)).toEqual([2]);
     expect(w.hazards.encounter?.beaten).toBe(1);
@@ -215,7 +220,7 @@ describe('orders in an encounter', () => {
     w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
     w = must(w, { kind: 'endRound' });
     expect(w.hazards.encounter?.troops[0]?.hits).toBe(FRONTIER_GUARD.hits);
-    expect(w.hazards.encounter?.marauders[0]?.x).toBe(MID + 3 + FRONTIER_ENCOUNTER.marauderSteps);
+    expect(w.hazards.encounter?.marauders[0]?.x).toBe(MID + 3 + RAIDER.steps);
   });
 
   it('a guard with no hits left is wounded: it rests some shifts before it can be deployed again', () => {
@@ -248,5 +253,66 @@ describe('orders in an encounter', () => {
     expect(w.camps[0]?.guards).toBe(1);
     const again = startRaid(w, 1, 1, { s: 3 });
     expect(frontierAct(again, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID }).done).toBe(true);
+  });
+
+  // Owner, on build 320: "I think we should still have food upkeep, apples,
+  // crops, bought rations, sheep."
+  it('each guard eats when the crew eats, and rations are food', () => {
+    const food = (d: { item: string }[]): number => d.filter((x) => x.item === 'food').length;
+    expect(food(upkeepDue(2, 1, 0, 0))).toBe(1);
+    expect(food(upkeepDue(2, 1, 1, 2))).toBe(1 + 1 + 2 * FRONTIER_GUARD.foodEach);
+    expect(food(upkeepDue(1, 1, 0, 2))).toBe(0); // only on the shifts food is due
+    // A camp with 2 guards, one of them wounded and resting: both eat. Rations pay.
+    const w = campWith(world({ inventory: { wood: 9, ration: 9 } }), {
+      level: 2,
+      barracks: true,
+      guards: 2,
+      guardsHealing: [2],
+    });
+    const fed = frontierAct({ ...w, shift: 2 }, { kind: 'endShift' }).state;
+    expect(fed.inventory.get('ration')).toBe(9 - 3);
+    // Unfed, each costs taps of the next shift, as the crew does.
+    const hungry = frontierAct(
+      {
+        ...campWith(world({ inventory: { wood: 9 } }), { level: 2, barracks: true, guards: 2 }),
+        shift: 2,
+      },
+      { kind: 'endShift' },
+    ).state;
+    expect(hungry.tapsLeft).toBe(FRONTIER_SHIFT.taps - 3 * FRONTIER_SHIFT.tapsLostPerUnpaid);
+  });
+
+  // Owner, on build 320: "Let's use the existing images as strengths and
+  // multiple raiders can appear in a raid."
+  it('marauders come in kinds: each steps, takes strikes and strikes as its kind does', () => {
+    // Over many raids every kind is drawn, and each starts with its kind's hits.
+    const seen = new Set<string>();
+    for (let s = 1; s <= 40; s += 1) {
+      const e = startRaid(world(), 1, 4, { s }).hazards.encounter;
+      expect(e?.marauders.length).toBe(4);
+      for (const m of e?.marauders ?? []) {
+        seen.add(m.kind);
+        expect(m.hits).toBe(marauderDef(m.kind).hits);
+      }
+    }
+    expect([...seen].sort()).toEqual(FRONTIER_MARAUDER_KINDS.map((d) => d.kind).sort());
+    // A thief leaving runs further in a round than a brute.
+    for (const kind of ['thief', 'brute'] as const) {
+      const w = must(battle(0, [{ x: MID + 3, y: MID, leaving: true, kind }]), {
+        kind: 'endRound',
+      });
+      expect(w.hazards.encounter?.marauders[0]?.x).toBe(MID + 3 + marauderDef(kind).steps);
+    }
+    // A brute takes more strikes than a raider...
+    let w = battle(1, [{ x: MID + 3, y: MID, kind: 'brute', hits: marauderDef('brute').hits }]);
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(w.hazards.encounter?.marauders[0]?.hits).toBe(marauderDef('brute').hits - 1);
+    expect(marauderDef('brute').hits).toBeGreaterThan(RAIDER.hits);
+    // ...and strikes harder: its one strike wounds a guard a raider's would only hurt.
+    expect(marauderDef('brute').strike).toBeGreaterThanOrEqual(FRONTIER_GUARD.hits);
+    w = must(w, { kind: 'endRound' });
+    expect(w.hazards.encounter?.troops).toEqual([]);
+    expect(w.hazards.encounter?.wounded).toBe(1);
   });
 });

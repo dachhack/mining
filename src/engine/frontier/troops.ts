@@ -301,3 +301,10 @@ export function strikeMarauder(
   };
   return withEncounter({ ...state, inventory }, next);
 }
+
+/** Every guard hired at any camp's barracks, resting ones too: each eats when the crew eats (shift.ts, `upkeepDue`). */
+export function guardsHired(state: FrontierState): number {
+  let n = 0;
+  for (const camp of state.camps) n += camp.guards;
+  return n;
+}
