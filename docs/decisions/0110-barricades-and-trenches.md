@@ -20,10 +20,18 @@ barricades and trenches were next, with marauders bridging pits. Engine
   (round barricades); only if there is none does it take the shortest way
   through things. Where its next step is not open it stops and spends the
   round on it: a barricade loses the marauder's strike in hits and is
-  removed at none; a pit, water or a tree is **bridged** (kept in the
+  removed at none; water or a tree is **bridged** (kept in the
   encounter's `bridged` list, so the ground is not changed and the bridge is
   gone when the raid ends).
-- **So a moat is now a delay, not a wall.** Each gap costs one marauder one
+- **Mined ground is walked over** (owner, on the build of this pull request:
+  "Raiders should be able to go over mined levels so should defenders.
+  Maybe adjust the shadows to show depth on the sprites"). A dry pit of any
+  depth is open to marauders and troops; only water, trees and barricades
+  are in the way. A troop can be deployed in a pit. On the screen a troop or
+  marauder on ground level has a shadow at its feet; one down a pit is drawn
+  smaller and dimmer for each level (`CAMP_LOOK.pitScalePerLevel` and its
+  neighbours). Animals still keep out of pits.
+- **So a moat of water is now a delay, not a wall, and a dry one is nothing.** Each gap costs one marauder one
   round, and the rest then walk over it. A barricade with a way round costs
   them the detour; a closed ring costs 2 or 3 marauder-rounds a barricade.
   The raid still ends after 12 rounds, so enough layers can still run the

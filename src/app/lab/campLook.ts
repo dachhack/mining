@@ -49,6 +49,19 @@ export const CAMP_LOOK = {
   pipEmpty: '#3a2a22',
   pipEdge: '#1b1410',
   /**
+   * How a troop or a marauder shows the depth it stands at (owner, on the
+   * build of pull request 204: "Maybe adjust the shadows to show depth on
+   * the sprites"). On ground level it casts a small shadow at its feet. Down
+   * a pit it has none; for each level down it is drawn this much smaller and
+   * dimmer (to no less than the least), and it sits a little lower in its square.
+   */
+  footShadow: 'rgba(0, 0, 0, 0.32)',
+  pitScalePerLevel: 0.07,
+  pitScaleLeast: 0.72,
+  pitDimPerLevel: 0.85,
+  pitDimLeast: 0.5,
+  pitDrop: 0.06,
+  /**
    * A dragon's breath (art.ts, `breath`), drawn one square across: how long it shows, each frame, its fade at the
    * end, and where the mouth is from the dragon's middle, in squares.
    */

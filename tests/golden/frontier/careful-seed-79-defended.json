@@ -3,7 +3,7 @@
   "recordedWith": "careful",
   "engineVersion": "0.42.0",
   "seed": 79,
-  "stepCount": 1751,
+  "stepCount": 1749,
   "expectedHash": "1af3e7796b1ded9c",
   "steps": [
     "tap 9,15",
@@ -1543,8 +1543,6 @@
     "tap 12,27",
     "tap 19,24",
     "endShift",
-    "endRound",
-    "endRound",
     "endRound",
     "endRound",
     "endRound",

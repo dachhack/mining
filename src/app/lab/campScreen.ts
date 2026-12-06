@@ -1692,6 +1692,36 @@ export function mountCampLab(
         if (!hasPicture) drawDragon(ctx, mx, my, c);
       }
     }
+    // A troop or a marauder, drawn so the depth it stands at shows (owner:
+    // "Maybe adjust the shadows to show depth on the sprites"). `draw` draws
+    // it centred on (0, 0), `size` pixels across. On ground level it has a
+    // shadow at its feet; down a pit it is smaller, dimmer and a little lower
+    // in its square, and the pit's own dark is its shadow.
+    const drawAtDepth = (
+      x: number,
+      y: number,
+      cx: number,
+      cy: number,
+      draw: (size: number) => void,
+    ): void => {
+      const depth = Math.max(0, world.lab.depths.depths[x + world.lab.state.size.x * y] ?? 0);
+      ctx.save();
+      if (depth === 0) {
+        ctx.fillStyle = CAMP_LOOK.footShadow;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + c * 0.4, c * 0.3, c * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(cx, cy);
+        draw(c);
+      } else {
+        const scale = Math.max(CAMP_LOOK.pitScaleLeast, 1 - CAMP_LOOK.pitScalePerLevel * depth);
+        const dim = Math.max(CAMP_LOOK.pitDimLeast, CAMP_LOOK.pitDimPerLevel ** depth);
+        ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
+        ctx.filter = `brightness(${dim})`;
+        draw(c * scale);
+      }
+      ctx.restore();
+    };
     // Marauders (encounters): drawn wherever they are, over the fog too, as
     // the dragons are. Each walks from where it stood before the round.
     const marauders = world.hazards.encounter?.marauders ?? [];
@@ -1761,9 +1791,11 @@ export function mountCampLab(
         : walking
           ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
           : 0;
-      if (!drawSprite(ctx, look, row, frame, mx, my, c, dx < 0)) {
-        if (!drawIcon(ctx, 'marauder', mx, my, c)) drawMarauder(ctx, mx, my, c);
-      }
+      drawAtDepth(marauder.x, marauder.y, mx, my, (size) => {
+        if (!drawSprite(ctx, look, row, frame, 0, 0, size, dx < 0)) {
+          if (!drawIcon(ctx, 'marauder', 0, 0, size)) drawMarauder(ctx, 0, 0, size);
+        }
+      });
       // Hurt: a pip for each hit it can still take.
       const most = marauderDef(marauder.kind).hits;
       if (marauder.hits < most) {
@@ -1830,9 +1862,11 @@ export function mountCampLab(
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
       }
-      if (!drawSprite(ctx, troop.kind, row, frame, tx, ty, c, mirror)) {
-        drawIcon(ctx, 'troopBadge', tx, ty, c * 0.8);
-      }
+      drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
+        if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
+          drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
+        }
+      });
       // Hurt: a pip for each hit it can still take.
       const most = FRONTIER_TROOPS[troop.kind].hits;
       if (troop.hits < most) drawPips(ctx, tx, py + c * 0.94, troop.hits, most);

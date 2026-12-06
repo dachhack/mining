@@ -122,30 +122,44 @@ describe('a raid is an encounter on the map', () => {
     return { ...w, hazards: { ...w.hazards, encounter: { ...e, marauders } } };
   };
   const end = (w: FrontierState): FrontierState => frontierAct(w, { kind: 'endRound' }).state;
+  /** `w` with water standing in every square of `squares`. */
+  const flood = (w: FrontierState, squares: { x: number; y: number }[]): FrontierState => {
+    const flooded = w.hazards.flooded.slice();
+    for (const p of squares) flooded[p.x + w.cube.size.x * p.y] = true;
+    return { ...w, hazards: { ...w.hazards, flooded } };
+  };
+
+  // Owner, on the build of pull request 204: "Raiders should be able to go
+  // over mined levels so should defenders."
+  it('a dry pit is no obstacle: marauders walk down into mined ground and on', () => {
+    const start = startRaid(world({ special: moat() }), 1, 1, { s: 7 });
+    const w = end(raiderAt(start, MID + 5, MID));
+    // Three steps, straight over the pit at MID + 4; nothing was bridged.
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
+    expect(w.hazards.encounter?.bridged).toEqual([]);
+  });
 
   // Encounters PR 3 (it was: no way in, no raid; a moat was a perfect defense).
-  it('a camp ringed by pits is still raided: a marauder bridges a pit, which costs it a round', () => {
-    const start = startRaid(world({ special: moat(), inventory: { wood: 100 } }), 1, 1, { s: 7 });
+  it('a camp ringed by water is still raided: a marauder bridges the water, which costs it a round', () => {
+    const start = startRaid(flood(world({ special: moat() }), moat()), 1, 1, { s: 7 });
     expect(start.hazards.encounter?.marauders).toHaveLength(1);
-    // Beside the moat, east of the camp: the pit at MID + 4 is in its way.
+    // Beside the moat, east of the camp: the water at MID + 4 is in its way.
     let w = raiderAt(start, MID + 5, MID);
     w = end(w);
-    // It has not moved: it bridged the pit.
+    // It has not moved: it bridged the water.
     expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 5, y: MID });
     expect(w.hazards.encounter?.bridged).toEqual([MID + 4 + 25 * MID]);
     // Next round it crosses, and is at the camp (2 from its middle).
     w = end(w);
     expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
-    // The pit itself is as it was: the bridge lasts only as long as the raid.
-    expect(w.cube).toBe(start.cube);
+    // The water itself is as it was: the bridge lasts only as long as the raid.
+    expect(w.hazards.flooded).toBe(start.hazards.flooded);
   });
 
   it('marauders go round a barricade while there is a way, and break one when there is none', () => {
     // A moat with one gap east of the camp, and a barricade in the gap.
     const gap = { x: MID + 4, y: MID };
-    const open = startRaid(world({ special: moat([gap]), inventory: { wood: 100 } }), 1, 1, {
-      s: 7,
-    });
+    const open = startRaid(flood(world({ special: moat([gap]) }), moat([gap])), 1, 1, { s: 7 });
     const shut = withBuilding(open, 'barricade', gap.x, gap.y);
     // With the gap open, a raider beside it walks through.
     expect(end(raiderAt(open, MID + 5, MID)).hazards.encounter?.marauders[0]?.x).toBe(MID + 2);

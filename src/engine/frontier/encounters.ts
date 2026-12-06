@@ -11,8 +11,8 @@
 // walkable square of the map's edge that has a way to the camp (if the camp
 // is cut off: any open edge square). Each round a
 // marauder steps up to its kind's `steps` squares (FRONTIER_MARAUDER_KINDS) along the
-// shortest way of face neighbours over open ground (not a tree, a pit or
-// water, nor a barricade).
+// shortest way of face neighbours over open ground (not a tree or water, nor
+// a barricade; mined ground is open, however deep: troops.ts, `footing`).
 // - Coming: when it is within FRONTIER_ENCOUNTER.reach of the camp's middle
 //   it has arrived. The camp's defenses turn away one marauder for each
 //   defense level (the first to arrive: they are taken off the map). Each one
@@ -22,8 +22,8 @@
 //   off the map: what it carries is lost.
 // - A marauder with no open way takes the shortest way through things
 //   (`breach`), and where its next step is not open it spends its round on it
-//   (`breakThrough`): a barricade loses hits and is gone at none; a pit, water
-//   or a tree is bridged, open to every marauder for the rest of the raid.
+//   (`breakThrough`): a barricade loses hits and is gone at none; water or a
+//   tree is bridged, open to every marauder for the rest of the raid.
 // - A marauder that steps into a trench stops there for the round.
 // The raid is over when no marauder is left, or after
 // FRONTIER_ENCOUNTER.rounds rounds, when those left go (with what they carry).
@@ -41,10 +41,9 @@ import {
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
-import { walkable } from './generation';
 import { plunder } from './raids';
 import type { Raid } from './raids';
-import { beside, woundTroop } from './troops';
+import { beside, footing, woundTroop } from './troops';
 import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
 /** The face neighbours, in the order ties are broken: north, east, south, west. */
@@ -56,7 +55,7 @@ const STEPS = [
 ];
 
 /**
- * Can a marauder stand on (x, y)? Open ground: not a tree, a pit or water,
+ * Can a marauder stand on (x, y)? Open ground: not a tree or water,
  * and no barricade; or a square the marauders have bridged this raid
  * (`bridged`: an encounter's list, or none).
  */
@@ -64,8 +63,7 @@ function open(state: FrontierState, x: number, y: number, bridged: number[]): bo
   if (x < 0 || y < 0 || x >= state.cube.size.x || y >= state.cube.size.y) return false;
   const i = x + state.cube.size.x * y;
   if (bridged.includes(i)) return true;
-  if (!walkable(state.cube, state.features, [], x, y)) return false;
-  if (state.hazards.flooded[i] === true) return false;
+  if (!footing(state, x, y)) return false;
   return !state.buildings.some((b) => b.kind === 'barricade' && b.x === x && b.y === y);
 }
 
@@ -156,7 +154,7 @@ function drawKind(rng: RngState): MarauderKindDef {
  * Marauders `strength` strong come for camp `campId`: `state` with the raid
  * as its encounter, each marauder on an edge square with a way to the camp,
  * drawn with `rng` (which it advances). If no edge square has a way in (the
- * camp is cut off by pits, water or trees), no raid starts and the very same
+ * camp is cut off by water or trees), no raid starts and the very same
  * state comes back.
  */
 export function startRaid(
@@ -167,7 +165,7 @@ export function startRaid(
 ): FrontierState {
   const width = state.cube.size.x;
   // Where they come on: edge squares with a way to the camp; if the camp is
-  // cut off (pits, water, trees, barricades), edge squares they can stand
+  // cut off (water, trees, barricades), edge squares they can stand
   // on, from which they will break through.
   const edge: number[] = [];
   for (const breach of [false, true]) {
@@ -261,7 +259,7 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
       continue;
     }
     // The tables are worked out for each marauder: a looted camp is still the
-    // same camp, but the one before may have bridged a pit or broken a barricade.
+    // same camp, but the one before may have bridged water or broken a barricade.
     const table = (breach: boolean): number[] =>
       marauder.leaving
         ? stepsTo(next, (gx, gy) => onEdge(next, gx, gy), e.bridged, breach)
@@ -360,7 +358,7 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
 
 /**
  * A marauder with no way works at the square (x, y) in its way: a barricade
- * loses `strike` hits and, with none left, is gone for good; a pit, water or
+ * loses `strike` hits and, with none left, is gone for good; water or
  * a tree is bridged or hacked through for the rest of the raid.
  */
 function breakThrough(
