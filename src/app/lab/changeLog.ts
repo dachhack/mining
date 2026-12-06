@@ -1,0 +1,78 @@
+// What's new, in the player's words: the Options card's "What's new" list
+// (owner, after the 335 build: "Let's add an options chip with more info,
+// tutorial, and change log summarized").
+//
+// One entry for each engine version, newest first, a line or two each. Add an
+// entry at the top when `ENGINE_VERSION` is bumped: a test
+// (tests/app/changeLog.test.ts) fails until the newest entry names it.
+// Screen-only changes between two versions go in the newest entry.
+
+/** One version's changes, summarized for the player. */
+export interface ChangeLogEntry {
+  /** The engine version, as in `ENGINE_VERSION`: "0.43.0". */
+  version: string;
+  /** A few words: what the version was about. */
+  title: string;
+  /** What changed, a short sentence each. */
+  points: string[];
+}
+
+export const CHANGE_LOG: ChangeLogEntry[] = [
+  {
+    version: '0.43.0',
+    title: 'Dragons fight in the morning',
+    points: [
+      'A dragon attacks each morning, in rounds: it marks a square, lands, then breathes.',
+      'Only troops from a barracks beat it. A sword no longer drives it off.',
+      'It comes for animals in the open, and sometimes for a poorly protected pen.',
+      'With no animal it wants, it loses interest: one last fire, and it flies off.',
+      'This Options card: about the game, the tutorial, and what is new.',
+    ],
+  },
+  {
+    version: '0.42.0',
+    title: 'Fieldworks and spreading water',
+    points: [
+      'Barricades block marauders; trenches stop them for a round.',
+      'Marauders and troops walk over mined ground.',
+      'Water left alone spreads a ring each night: set a pump.',
+      'A rain scene that matches the night scene.',
+    ],
+  },
+  {
+    version: '0.41.0',
+    title: 'Archers and knights',
+    points: ['Archers strike from 3 squares away.', 'Knights hit harder and take more hits.'],
+  },
+  {
+    version: '0.40.0',
+    title: 'Hungry guards, new marauders',
+    points: [
+      'Each guard eats when the crew eats; rations can be bought.',
+      'Four kinds of marauder: thief, raider, brute and captain.',
+    ],
+  },
+  {
+    version: '0.39.0',
+    title: 'The barracks',
+    points: [
+      'A level-2 camp builds a barracks and hires guards.',
+      'In a raid, deploy guards with a tap, move them, and strike.',
+      'Beaten guards are wounded for a few shifts; loot is won back.',
+    ],
+  },
+  {
+    version: '0.38.0',
+    title: 'Raids on the map',
+    points: ['Marauders walk the map in rounds while the day waits: "Next round" moves them on.'],
+  },
+];
+
+/** How to play, in a few lines: the Options card's "About" section. */
+export const HOW_TO_PLAY: string[] = [
+  'Tap a lit square to gather or dig it. Each tap costs ⚡; End shift brings them back.',
+  'Dig evenly: a square can only be 1 deeper than its neighbours.',
+  'Place and upgrade camps to light more ground. A level-2 camp can build a smelter.',
+  'Take contracts at the market for coins. The run lasts a season of shifts.',
+  'Rain, water, gas, dragons and marauders are the dangers: 🎯 Goals says what to do next.',
+];
