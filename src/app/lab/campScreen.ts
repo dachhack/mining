@@ -105,6 +105,8 @@ import {
   stepTroop,
   strikeRefusal,
   strikeWith,
+  dragonStrikeRefusal,
+  strikeDragonWith,
   takeDragonNews,
   toFrontier,
   endRound,
@@ -538,13 +540,15 @@ function saveBestGlory(glory: number): void {
 /** Where the game keeps its run (plan B1). */
 export const RUN_KEY = 'mining-game.run';
 
-/** A dragon's attack in the day (dragons.ts), in one short sentence for the hint. */
+/** A dragon's attack in its encounter (dragons.ts), in one short sentence for the hint. */
 function dragonText(attack: DragonAttack): string {
   if (attack.kind === 'camp') {
     const lost = attack.upgradesLost ?? 0;
     return `🐉 A dragon set camp ${attack.campId ?? ''} on fire${lost > 0 ? ' and tore down an upgrade' : ''}! Tap the fire to put it out.`;
   }
   if (attack.kind === 'eat') return `🐉 A dragon ate an animal at ${attack.x}, ${attack.y}.`;
+  if (attack.kind === 'pen')
+    return `🐉 A dragon ate an animal from camp ${attack.campId ?? ''}'s pen!`;
   return `🐉 A dragon set ${attack.x}, ${attack.y} on fire.`;
 }
 
@@ -578,13 +582,10 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     report.burned > 0
       ? ` Fire 🔥 burned out ${report.burned} ${report.burned === 1 ? 'square' : 'squares'}${report.campUpgradesBurned > 0 ? `, and a camp lost ${report.campUpgradesBurned === 1 ? 'an upgrade' : `${report.campUpgradesBurned} upgrades`}` : ''}${report.fireSpread > 0 ? `; it spread to ${report.fireSpread} more: put them out` : ''}.`
       : '';
+  // Its attack is played in rounds once it is morning (dragons.ts).
   const dragon = [
     report.dragonCame ? ' A dragon 🐉 flew in.' : '',
-    report.dragonAte > 0
-      ? ` A dragon ate ${report.dragonAte === 1 ? 'an animal' : `${report.dragonAte} animals`}.`
-      : '',
-    report.dragonApples > 0 ? ` A dragon ate ${report.dragonApples} apples.` : '',
-    report.dragonFires > 0 ? ' A dragon set a fire 🔥.' : '',
+    report.dragonAttacks ? ' A dragon 🐉 attacks!' : '',
   ].join('');
   // The raid itself is played in rounds once it is morning (encounters).
   const coming = report.raidComing;
@@ -699,11 +700,6 @@ function effectMs(kind: Effect['kind']): number {
 }
 
 /** The display name of an item. */
-/** What the market asks for a sword (hazards PR 4). */
-function swordCoins(): number {
-  return FRONTIER_MARKET.buyPrices.find((l) => l.item === FRONTIER_DRAGON.sword)?.coins ?? 0;
-}
-
 /** What the market asks for a pump (hazards PR 2). */
 function pumpCoins(): number {
   return FRONTIER_MARKET.buyPrices.find((l) => l.item === FRONTIER_PUMP.item)?.coins ?? 0;
@@ -1648,7 +1644,16 @@ export function mountCampLab(
         const breath = breaths.get(dragon.id);
         const breathAge = breath === undefined ? Infinity : now - breath.at;
         const breathing = breath !== undefined && breathAge < CAMP_LOOK.breathMs;
-        let heading = Math.atan2(dragon.dy, dragon.dx);
+        // It faces what it is after; with nothing marked, the middle of the map.
+        const fight = world.hazards.encounter?.dragon ?? null;
+        const aim =
+          fight !== null && fight.dragonId === dragon.id && fight.target !== null
+            ? fight.target
+            : { x: world.lab.state.size.x / 2, y: world.lab.state.size.y / 2 };
+        let heading =
+          aim.x === dragon.x && aim.y === dragon.y
+            ? Math.PI / 2
+            : Math.atan2(aim.y - dragon.y, aim.x - dragon.x);
         if (breathing) {
           const target = toPx(breath.x, breath.y);
           const tx = target.px + c / 2 - mx;
@@ -1695,8 +1700,45 @@ export function mountCampLab(
         }
         ctx.restore();
         if (!hasPicture) drawDragon(ctx, mx, my, c);
+        // Hurt: a pip for each hit it can still take.
+        if (dragon.hits < FRONTIER_DRAGON.hits) {
+          drawPips(ctx, mx, my + c * 0.9, dragon.hits, FRONTIER_DRAGON.hits);
+        }
       }
     }
+    // The dragon's mark (encounters PR 4): a ring on the square it will land
+    // on, while it circles; the player's troops are sent there.
+    const dragonFight = world.hazards.encounter?.dragon ?? null;
+    const dragonMark = dragonFight?.target ?? null;
+    if (dragonFight !== null && dragonMark !== null && dragonFight.phase === 'circling') {
+      const { px, py } = toPx(dragonMark.x, dragonMark.y);
+      ctx.save();
+      ctx.strokeStyle = CAMP_LOOK.dragonMark;
+      ctx.lineWidth = Math.max(2, c * 0.1);
+      ctx.beginPath();
+      ctx.arc(px + c / 2, py + c / 2, c * 0.56, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      for (const [dx, dy] of [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ] as const) {
+        ctx.moveTo(px + c / 2 + dx * c * 0.32, py + c / 2 + dy * c * 0.32);
+        ctx.lineTo(px + c / 2 + dx * c * 0.78, py + c / 2 + dy * c * 0.78);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    // For the tests: the dragon's side of its encounter.
+    const dragonData =
+      dragonFight === null
+        ? ''
+        : dragonMark === null
+          ? `searching ${dragonFight.searchLeft}`
+          : `${dragonFight.phase} ${dragonMark.x},${dragonMark.y} ${dragonFight.passesLeft}`;
+    if (canvas.dataset['dragonFight'] !== dragonData) canvas.dataset['dragonFight'] = dragonData;
     // A troop or a marauder, drawn so the depth it stands at shows (owner:
     // "Maybe adjust the shadows to show depth on the sprites"). `draw` draws
     // it centred on (0, 0), `size` pixels across. On ground level it has a
@@ -2277,11 +2319,12 @@ export function mountCampLab(
 
   /** Note each animal that moved between `before` and the world now, for `drawAnimals`. */
   /** Note each dragon that flew in the night, so it glides there in the morning. */
-  function noteFlights(before: FrontierDragon[], ms = CAMP_LOOK.dragonFlightMs): void {
+  function noteFlights(before: FrontierDragon[], ms = CAMP_LOOK.dragonFlightMs, wait = 0): void {
     for (const dragon of world.hazards.dragons) {
       const was = before.find((d) => d.id === dragon.id);
       if (was !== undefined && (was.x !== dragon.x || was.y !== dragon.y)) {
-        lastFlight.set(dragon.id, { x: was.x, y: was.y, at: performance.now(), ms });
+        // `wait`: it stays where it was that long first (its breath plays there).
+        lastFlight.set(dragon.id, { x: was.x, y: was.y, at: performance.now() + wait, ms });
       }
     }
     if (lastFlight.size > 0) cues.start();
@@ -5550,6 +5593,30 @@ export function mountCampLab(
   /** What is going on in the encounter, for the hint. */
   function encounterText(): string {
     const e = world.hazards.encounter;
+    if (e !== null && e.dragon !== null) {
+      // A phone's hint holds about 50 letters.
+      const ready = guardsReady();
+      const t = e.dragon.target;
+      if (t === null) return '🐉 Nothing here for it: it circles, and will fly off';
+      if (e.dragon.bored && e.dragon.phase === 'circling') {
+        return '🐉 It has lost interest: one last fire on the ring, then it goes';
+      }
+      if (t.pen && e.dragon.phase === 'circling') {
+        return ready > 0
+          ? `🐉 It is after your pen! ⚔️ ${ready} ready, tap beside the ring`
+          : '🐉 It is after the animals in your pen!';
+      }
+      if (e.dragon.phase === 'circling') {
+        return ready > 0
+          ? `🐉 It will land on the ring: ⚔️ ${ready} ready, tap beside it`
+          : e.troops.length > 0
+            ? '🐉 It will land on the ring. Next round when ready'
+            : `🐉 A dragon will land at ${t.x}, ${t.y}. No troops: Next round`;
+      }
+      return e.troops.length > 0 || ready > 0
+        ? '🐉 It has landed: tap it to strike! It breathes next'
+        : '🐉 It has landed, and breathes when the round ends';
+    }
     if (e === null) return '';
     const coming = e.marauders.filter((m) => !m.leaving).length;
     const leaving = e.marauders.length - coming;
@@ -5648,6 +5715,50 @@ export function mountCampLab(
     const e = world.hazards.encounter;
     if (e === null) return;
     const at = performance.now();
+    // The dragon of a dragon encounter: a troop that can strikes it (the picked one first).
+    const beast =
+      e.dragon === null
+        ? undefined
+        : world.hazards.dragons.find((d) => d.id === e.dragon?.dragonId && d.x === x && d.y === y);
+    if (beast !== undefined) {
+      const picked = e.troops.find((t) => t.id === pickedTroop);
+      const order: FrontierTroop[] = picked === undefined ? e.troops : [picked, ...e.troops];
+      const striker = order.find((t) => dragonStrikeRefusal(world, t.id) === null);
+      if (striker === undefined) {
+        setHint(
+          e.troops.length === 0
+            ? 'Deploy a troop beside where it lands to strike it'
+            : e.dragon?.phase === 'circling'
+              ? 'Only an archer within 3 reaches it in the air'
+              : 'No troop in reach of it can strike this round',
+          true,
+        );
+        return;
+      }
+      const struck = strikeDragonWith(world, striker.id);
+      afterOrder(struck.world);
+      lastStrike.set(striker.id, { x, y, at });
+      if (struck.dragon !== null) {
+        // Beaten: it falls where it was (its defeat frames), and the day starts.
+        fallen.push({
+          sheet: 'dragons',
+          row: SPRITE_ROWS.dragon.defeat + (beast.id % DRAGON_LOOKS),
+          x,
+          y,
+          size: 2.2,
+          mirror: false,
+          at,
+        });
+        pickedTroop = null;
+        setHint('🐉 The dragon is beaten ⚔️. It will not be back.', false);
+        showTutorial();
+        openMarket();
+        return;
+      }
+      const left = world.hazards.dragons.find((d) => d.id === beast.id)?.hits ?? 0;
+      setHint(`A hit ⚔️ on the dragon! ${left} more will beat it.`, false);
+      return;
+    }
     const marauder = e.marauders.find((m) => m.x === x && m.y === y);
     if (marauder !== undefined) {
       const picked = e.troops.find((t) => t.id === pickedTroop);
@@ -5744,7 +5855,9 @@ export function mountCampLab(
     }
     setHint(
       guardsReady() > 0
-        ? `Troops deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
+        ? e.dragon !== null
+          ? 'Troops deploy on open squares your camps light'
+          : `Troops deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
         : encounterText(),
       true,
     );
@@ -5764,6 +5877,8 @@ export function mountCampLab(
       bridged: world.hazards.encounter?.bridged.length ?? 0,
       barricades: world.buildings.filter((b) => b.kind === 'barricade').length,
     };
+    const dragonsBefore = world.hazards.dragons;
+    const fightBefore = world.hazards.encounter?.dragon ?? null;
     const result = endRound(world);
     if (result.world === world) return;
     history = emptyHistory(result.world);
@@ -5813,6 +5928,30 @@ export function mountCampLab(
     if (!troopsNow.some((t) => t.id === pickedTroop)) pickedTroop = null;
     cues.start();
     if (asGame) saveRun(result.world);
+    if (fightBefore !== null) {
+      // The dragon flew: in to land, or (after its breath, which plays first
+      // where it stood) back to the edge.
+      const breathed = fightBefore.phase === 'landed';
+      noteFlights(dragonsBefore, CAMP_LOOK.dragonFlightMs, breathed ? CAMP_LOOK.breathMs : 0);
+      if (result.dragon === null) {
+        setHint(encounterText(), true);
+        return;
+      }
+      const m = result.dragon;
+      if (m.left) {
+        setHint('🐉 No animals it wants: the dragon has lost interest and flown off.', true);
+        showTutorial();
+        openMarket();
+        return;
+      }
+      setHint(
+        `🐉 The dragon is done for today${m.wounded > 0 ? `; ${m.wounded} wounded` : ''}. ${m.hitsLeft} more ${m.hitsLeft === 1 ? 'hit beats' : 'hits beat'} it.`,
+        true,
+      );
+      showTutorial();
+      openMarket();
+      return;
+    }
     if (result.raid === null) {
       // What they did to get in this round, if anything, comes first.
       const now = world.hazards.encounter;
@@ -6049,31 +6188,11 @@ export function mountCampLab(
       );
       return;
     }
-    if (result.kind === 'needsSword') {
+    if (result.kind === 'dragon') {
       setHint(
-        `A dragon 🐉! It eats animals and apples and sets fires until a sword ⚔ drives it off: make one at a smelter (3 iron ingots, 2 wood) or buy one at the market 🏪 (${swordCoins()} coins, from a level-3 camp).`,
+        'A dragon 🐉! A tap does nothing to it. It attacks in the morning: only troops from a barracks can beat it.',
         true,
       );
-      return;
-    }
-    if (result.kind === 'dragon') {
-      remember({ kind: 'tap', x, y });
-      // The dragon driven off falls where it was (its defeat frames), then is gone.
-      const driven = world.hazards.dragons.find((d) => d.x === x && d.y === y);
-      if (driven !== undefined) {
-        fallen.push({
-          sheet: 'dragons',
-          row: SPRITE_ROWS.dragon.defeat + (driven.id % DRAGON_LOOKS),
-          x,
-          y,
-          size: 2.2,
-          mirror: false,
-          at: performance.now(),
-        });
-        cues.start();
-      }
-      setWorld(result.world);
-      setHint('You drove the dragon off with your sword ⚔.', false);
       return;
     }
     if (result.kind === 'fire') {
@@ -6154,7 +6273,6 @@ export function mountCampLab(
     // Mined.
     effects = effects.filter((e) => !(e.x === x && e.y === y));
     remember({ kind: 'tap', x, y });
-    const dragonsBeforeTap = world.hazards.dragons;
     const animalsBeforeTap = world.surface.animals;
     const hadHoard = world.turn.feats.includes('hoard');
     const keystonesBefore = world.lab.counts.get('keystone') ?? 0;
@@ -6164,8 +6282,6 @@ export function mountCampLab(
     else if (keystonesBefore === 0 && (world.lab.counts.get('keystone') ?? 0) > 0) {
       showMoment(root, 'keystoneFound', page);
     }
-    // The dragons flew on a square: they glide there (hazards PR 4).
-    noteFlights(dragonsBeforeTap, CAMP_LOOK.dragonStepMs);
     // The animals wander with every tap (the engine's animals.ts): they slide to where they stepped.
     noteSteps(animalsBeforeTap);
     // An heirloom or a keystone brought up is named (owner, after the 0.28.0

@@ -1793,33 +1793,36 @@ export const FRONTIER_GAS = {
 };
 
 /**
- * Dragons (hazards plan, section 4): "Wandering dragons can eat your sheep
- * and apples and set fire to things. They don't go away until you get a
- * sword and drive them away." From shift `fromShift`, at End shift, a dragon
- * flies in at the map's edge with a chance of `chance`, while fewer than
- * `most` are on the map. Each night each dragon flies `steps` squares in a
- * straight line in one of 8 directions (over anything, bouncing off the edge), eats one animal on or beside its square (or, on a camp's
- * ground, one from its pen) and every apple on the apple trees on or beside
- * its square, and with a chance of `fireChance` sets fire to one thing that
- * can burn on or beside its square. A tap on it with a sword in the store
- * (`sword`) drives it off the map; the sword is kept.
+ * Dragons (hazards plan, section 4; as an encounter from engine 0.43.0:
+ * docs/plans/encounters.md, section 4). From shift `fromShift`, at End
+ * shift, a dragon flies in at the map's edge with a chance of `chance`,
+ * while fewer than `most` are on the map. Every morning one is on the map
+ * (and no raid came) it attacks in a paused encounter (dragons.ts): `passes`
+ * times it marks a target for a round, flies to it and lands for a round,
+ * then burns or eats it. With a chance of `campChance` a target is the
+ * nearest camp; else the nearest roaming animal the camps light (bait), else
+ * the nearest tree or grass. Troops strike it: it takes `hits` hits in all,
+ * kept from one morning to the next, and is then gone for good (owner,
+ * asked: "Troops only": a tap with a sword no longer drives one off). When it
+ * breathes, every troop on its square or beside it takes `strike` hits.
  */
 export const FRONTIER_DRAGON = {
   fromShift: 20,
   chance: 1 / 12,
   most: 1,
-  steps: 4,
-  /**
-   * In the day a dragon rests for `restTaps` taps of any kind (a whole number
-   * from the first to the second, drawn from the run's generator), then
-   * attacks (owner, after the 0.25.0 build: "They fly to trees, grass, or
-   * animals and set them on fire or eat them on every 1-3 taps. 1 of 20
-   * attacks will be your camp."): with a chance of `campChance` the nearest
-   * camp, else the nearest tree, grass or animal (dragons.ts).
-   */
-  restTaps: [1, 3] as [number, number],
+  passes: 3,
+  hits: 6,
+  strike: 1,
   campChance: 1 / 20,
-  fireChance: 1 / 3,
+  /**
+   * With no animal in the open: the chance it goes for the animals in an
+   * unprotected camp's pen. Each point of protection (a level of defenses,
+   * a troop at home) divides it: chance = penChance / (1 + protection).
+   */
+  penChance: 0.4,
+  /** Rounds it circles with nothing at all to attack, before it flies off. */
+  searchRounds: 2,
+  /** The sword: what guards and knights are hired with (it was what drove a dragon off). */
   sword: 'sword' as ItemId,
 };
 
@@ -2235,8 +2238,8 @@ export const FRONTIER_FEATS: FrontierFeat[] = [
   { id: 'full-crew', name: 'A full crew', how: 'Have 6 miners.', glory: 15 },
   {
     id: 'dragon-slayer',
-    name: 'Dragon-driver',
-    how: 'Drive off a dragon with a sword.',
+    name: 'Dragon-slayer',
+    how: 'Beat a dragon with your troops.',
     glory: 15,
   },
   { id: 'raid-repelled', name: 'Not this time', how: 'Turn marauders away.', glory: 10 },

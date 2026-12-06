@@ -64,8 +64,14 @@ import { rainfall } from './rain';
 import { drainPumps, isFlooded, spreadWater } from './water';
 import { burnFires } from './fire';
 import { animalsOnTaps, drawAnimalRest } from './animals';
-import { nightOfDragons, dragonsOnTaps } from './dragons';
-import type { DragonAttack } from './dragons';
+import {
+  dragonStrikeRefusal,
+  endDragonRound,
+  nightOfDragons,
+  startDragonFight,
+  strikeDragon,
+} from './dragons';
+import type { DragonMorning } from './dragons';
 import { earnFeats } from './feats';
 import { endRound, startRaid } from './encounters';
 import {
@@ -137,6 +143,8 @@ export type FrontierAction =
   | { kind: 'deployTroop'; id: number; x: number; y: number; troop?: TroopKind }
   | { kind: 'moveTroop'; troop: number; x: number; y: number }
   | { kind: 'strikeMarauder'; troop: number; marauder: number }
+  // The same against the dragon of a dragon encounter (dragons.ts).
+  | { kind: 'strikeDragon'; troop: number }
   // Build a barracks at camp `id`; hire a guard there (troops.ts).
   | { kind: 'buildBarracks'; id: number }
   | { kind: 'hireGuard'; id: number }
@@ -240,14 +248,10 @@ export interface ShiftReport {
   fireSpread: number;
   /** Camp upgrades lost to fire. */
   campUpgradesBurned: number;
-  /** Animals the dragons ate, roaming and penned (dragons.ts). */
-  dragonAte: number;
-  /** Apples the dragons ate. */
-  dragonApples: number;
-  /** Fires the dragons set. */
-  dragonFires: number;
-  /** True if a new dragon flew in. */
+  /** True if a new dragon flew in (dragons.ts). */
   dragonCame: boolean;
+  /** True if a dragon attacks this morning: its encounter has begun (dragons.ts). */
+  dragonAttacks: boolean;
   /**
    * The marauders that came in the night, or `null` if none did (raids.ts).
    * The raid itself is an encounter on the map, played in rounds before the
@@ -271,11 +275,8 @@ export interface FrontierOutcome {
   tap: FrontierTap | null;
   /** For End shift: what the end of the shift did. */
   report: ShiftReport | null;
-  /**
-   * What the dragons did with the taps this action spent (dragons.ts,
-   * `dragonsOnTaps`): empty or missing when it spent none or none attacked.
-   */
-  attacks?: DragonAttack[];
+  /** For the action that ends a dragon's encounter (an `endRound`, or the strike that beats it): what its morning came to (dragons.ts). */
+  dragon?: DragonMorning;
   /** The accomplishments this action earned (feats.ts), by id; missing when none. */
   feats?: string[];
   /** For the `endRound` that ends a raid: what the raid came to (encounters.ts). */
@@ -429,7 +430,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   // Water with no pump on it spreads (water.ts).
   const wetter = spreadWater({ ...burnt, hazards: drainedOnly.hazards });
   const pumped = { ...drainedOnly, hazards: wetter.hazards };
-  // Dragons fly, eat and set fires; a new one may come (dragons.ts).
+  // A new dragon may fly in (dragons.ts).
   const dragoned = nightOfDragons(
     { ...burnt, hazards: pumped.hazards, animals, inventory: pumped.inventory },
     rng,
@@ -439,7 +440,12 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   // Wounded guards rest a night (troops.ts).
   const rested = restGuards(dragoned.state);
   const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(rested, rng);
-  const raided = coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
+  const raidedOnly =
+    coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
+  // A dragon on the map attacks in the morning, unless marauders did
+  // (dragons.ts). Not on the night the run ends.
+  const raided =
+    state.shift >= FRONTIER_RUN.shifts ? raidedOnly : startDragonFight(raidedOnly, rng);
   const dragon = { ...dragoned, state: raided };
   const pumping = { ...pumped, hazards: dragon.state.hazards };
   // Rain, last, so the morning shows where it fell (rain.ts). It does not
@@ -519,12 +525,10 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       burned: fire.burned,
       fireSpread: fire.spread,
       campUpgradesBurned: fire.campUpgradesLost,
-      dragonAte: dragon.animalsEaten,
-      dragonApples: dragon.applesEaten,
-      dragonFires: dragon.fires.length,
       dragonCame: dragon.came,
+      dragonAttacks: raided.hazards.encounter?.kind === 'dragon',
       // `null` too when they found no way to the camp (encounters.ts).
-      raidComing: raided.hazards.encounter === null ? null : coming,
+      raidComing: raidedOnly.hazards.encounter === null ? null : coming,
     },
   };
 }
@@ -686,15 +690,13 @@ function spent(next: FrontierState, tap: FrontierTap | null = null): FrontierOut
 export function frontierAct(state: FrontierState, action: FrontierAction): FrontierOutcome {
   const alone = actAlone(state, action);
   if (!alone.done) return alone;
-  // Every tap spent on the day's work counts the dragons down; one whose
-  // rest runs out attacks (dragons.ts; owner, after the 0.25.0 build). End
-  // shift starts the next shift's taps: its night is the dragons' own.
+  // Every tap spent on the day's work lets the animals wander (animals.ts).
+  // (Until engine 0.43.0 the dragons attacked on taps too: now they have
+  // their own encounter in the morning, dragons.ts.)
   const taps = state.tapsLeft - alone.state.tapsLeft;
   let outcome = alone;
   if (action.kind !== 'endShift' && taps > 0) {
-    // The animals wander first (animals.ts), then the dragons.
-    const dragons = dragonsOnTaps(animalsOnTaps(alone.state, taps), taps);
-    outcome = { ...alone, state: dragons.state, attacks: dragons.attacks };
+    outcome = { ...alone, state: animalsOnTaps(alone.state, taps) };
   }
   // The accomplishments the action earned (feats.ts).
   const at =
@@ -708,7 +710,7 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
     }
   }
   const feats = earnFeats(outcome.state, {
-    dragonDriven: outcome.tap?.kind === 'dragon',
+    dragonDriven: outcome.dragon?.beaten === true,
     raidTurnedAway: outcome.raid?.turnedAway === true,
     dug,
     // A hoard was the top block of a square the action dug, and is gone.
@@ -727,7 +729,7 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
   return { ...outcome, state: feats.state, feats: feats.earned };
 }
 
-/** `frontierAct` without the dragons' attacks: the action alone. */
+/** `frontierAct` without the animals' wandering and the accomplishments: the action alone. */
 function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome {
   if (state.status !== 'active') {
     return refused(state, 'over');
@@ -756,7 +758,19 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
         ? free(strikeMarauder(state, action.troop, action.marauder))
         : refused(state, why);
     }
+    if (action.kind === 'strikeDragon') {
+      const why = dragonStrikeRefusal(state, action.troop);
+      if (why !== null) return refused(state, why);
+      const struck = strikeDragon(state, action.troop);
+      const done = free(struck.state);
+      return struck.morning === null ? done : { ...done, dragon: struck.morning };
+    }
     if (action.kind !== 'endRound') return refused(state, 'encounter');
+    if (state.hazards.encounter.kind === 'dragon') {
+      const flown = endDragonRound(state);
+      const done = free(flown.state);
+      return flown.morning === null ? done : { ...done, dragon: flown.morning };
+    }
     const round = endRound(state);
     const out = free(round.state);
     return round.raid === null ? out : { ...out, raid: round.raid };
@@ -765,7 +779,8 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     action.kind === 'endRound' ||
     action.kind === 'deployTroop' ||
     action.kind === 'moveTroop' ||
-    action.kind === 'strikeMarauder'
+    action.kind === 'strikeMarauder' ||
+    action.kind === 'strikeDragon'
   ) {
     return refused(state, 'noEncounter');
   }
@@ -940,7 +955,6 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
       tap.kind !== 'harvested' &&
       tap.kind !== 'pump' &&
       tap.kind !== 'fire' &&
-      tap.kind !== 'dragon' &&
       tap.kind !== 'uprooted'
     ) {
       return refused(state, tap.kind, tap);

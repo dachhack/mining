@@ -75,6 +75,7 @@ import {
   deployRefusal as engineDeployRefusal,
   moveRefusal as engineMoveRefusal,
   strikeRefusal as engineStrikeRefusal,
+  dragonStrikeRefusal as engineDragonStrikeRefusal,
   newlyCovered as engineNewlyCovered,
   placeRefusal as enginePlaceRefusal,
   seenWith,
@@ -102,6 +103,7 @@ import type {
   Sight,
   TradeSide,
   DragonAttack,
+  DragonMorning,
 } from '../../engine';
 import { labWorldFromState } from './labWorld';
 import type { LabTap, LabWorld } from './labWorld';
@@ -311,8 +313,8 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
 
 /** Do `action` in the engine: the world after it (the very same world if it did nothing) and the engine's answer. */
 /**
- * What the dragons did in the day with the taps of the last action done
- * (dragons.ts): kept here for the screen's hint, which takes it once
+ * What a dragon did when the last round of its encounter ended (dragons.ts):
+ * kept here for the screen (its breath, and the hint), which takes it once
  * (`takeDragonNews`). It is news, not state: nothing replays it.
  */
 let dragonNews: DragonAttack[] = [];
@@ -327,17 +329,29 @@ export function takeDragonNews(): DragonAttack[] {
 function act(
   world: CampWorld,
   action: FrontierAction,
-): { world: CampWorld; done: boolean; report: ShiftReport | null; raid: Raid | null } {
-  const outcome = frontierAct(toFrontier(world), action);
-  if (outcome.done) dragonNews = [...dragonNews, ...(outcome.attacks ?? [])];
+): {
+  world: CampWorld;
+  done: boolean;
+  report: ShiftReport | null;
+  raid: Raid | null;
+  dragon: DragonMorning | null;
+} {
+  const before = toFrontier(world);
+  const outcome = frontierAct(before, action);
   if (!outcome.done) {
-    return { world, done: false, report: null, raid: null };
+    return { world, done: false, report: null, raid: null, dragon: null };
   }
+  // The dragon's attacks this action added: those of its morning so far
+  // (or of the whole morning, if this action ended it), past what there was.
+  const had = before.hazards.encounter?.dragon?.attacks.length ?? 0;
+  const has = outcome.dragon?.attacks ?? outcome.state.hazards.encounter?.dragon?.attacks ?? [];
+  dragonNews = [...dragonNews, ...has.slice(had)];
   return {
     world: fromFrontier(world, outcome.state),
     done: true,
     report: outcome.report,
     raid: outcome.raid ?? null,
+    dragon: outcome.dragon ?? null,
   };
 }
 
@@ -520,8 +534,7 @@ export function campWorldOf(state: FrontierState): CampWorld {
  * - 'flooded': the square is flooded and no pump is held (hazards PR 2);
  * - 'pump': a pump was set on the flooded square, or picked up (`pump` says which);
  * - 'fire': the fire on the square was put out (hazards PR 3);
- * - 'dragon': the dragon on the square was driven off with a sword (hazards PR 4);
- * - 'needsSword': a dragon is on the square and no sword is held;
+ * - 'dragon': a dragon is on the square: a tap does nothing to it (only troops beat one);
  * - 'noTaps': the shift has no taps left (A4);
  * - 'over': the run has ended (A4).
  */
@@ -540,7 +553,6 @@ export type CampTapKind =
   | 'pump'
   | 'fire'
   | 'dragon'
-  | 'needsSword'
   | 'noTaps'
   | 'over';
 
@@ -575,7 +587,6 @@ export interface CampTap {
  */
 export function campTap(world: CampWorld, x: number, y: number): CampTap {
   const outcome = frontierAct(toFrontier(world), { kind: 'tap', x, y });
-  if (outcome.done) dragonNews = [...dragonNews, ...(outcome.attacks ?? [])];
   const tap = outcome.tap;
   const answer = (kind: CampTapKind): CampTap => ({
     kind,
@@ -606,13 +617,13 @@ export function campTap(world: CampWorld, x: number, y: number): CampTap {
     return { ...answer('refused'), tap: { world: world.lab, result } };
   }
   if (!outcome.done) {
-    return answer(tap.kind); // 'fog', 'greyed', 'camp', 'building', 'growing', 'tooHard' or 'flooded': nothing changes
+    return answer(tap.kind); // 'fog', 'greyed', 'camp', 'building', 'growing', 'tooHard', 'dragon' or 'flooded': nothing changes
   }
   const after = fromFrontier(world, outcome.state);
   if (tap.kind === 'pump') {
     return { ...answer('pump'), world: after, pump: tap.pump };
   }
-  if (tap.kind === 'fire' || tap.kind === 'dragon' || tap.kind === 'uprooted') {
+  if (tap.kind === 'fire' || tap.kind === 'uprooted') {
     return { ...answer(tap.kind), world: after };
   }
   if (tap.kind === 'harvested') {
@@ -1053,9 +1064,13 @@ export function endShift(world: CampWorld): { world: CampWorld; report: ShiftRep
  * `raid` is what the raid came to, on the round that ends it. The very same
  * world if there is no encounter.
  */
-export function endRound(world: CampWorld): { world: CampWorld; raid: Raid | null } {
+export function endRound(world: CampWorld): {
+  world: CampWorld;
+  raid: Raid | null;
+  dragon: DragonMorning | null;
+} {
   const result = act(world, { kind: 'endRound' });
-  return { world: result.world, raid: result.raid };
+  return { world: result.world, raid: result.raid, dragon: result.dragon };
 }
 
 // ----- Troops (encounters PR 2) -----
@@ -1127,6 +1142,20 @@ export function strikeRefusal(world: CampWorld, troop: number, marauder: number)
 /** Troop `troop` strikes marauder `marauder`: no tap; the very same world if it cannot. */
 export function strikeWith(world: CampWorld, troop: number, marauder: number): CampWorld {
   return act(world, { kind: 'strikeMarauder', troop, marauder }).world;
+}
+
+/** Why troop `troop` cannot strike the dragon of a dragon encounter (the engine's reason), or `null` if it can. */
+export function dragonStrikeRefusal(world: CampWorld, troop: number): string | null {
+  return engineDragonStrikeRefusal(toFrontier(world), troop);
+}
+
+/** Troop `troop` strikes the dragon: no tap. `dragon` is what its morning came to if that beat it. */
+export function strikeDragonWith(
+  world: CampWorld,
+  troop: number,
+): { world: CampWorld; dragon: DragonMorning | null } {
+  const result = act(world, { kind: 'strikeDragon', troop });
+  return { world: result.world, dragon: result.dragon };
 }
 
 /** Close the mine: the run ends, kept as it is. */

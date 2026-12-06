@@ -4,12 +4,13 @@
 // --frontier` use it. Everything goes through the engine's public surface.
 
 import {
+  FRONTIER_BARRACKS,
+  FRONTIER_DRAGON,
   FRONTIER_AXE,
   FRONTIER_CROPS,
   FRONTIER_MINERS,
   FRONTIER_WORK_CAMPS,
   FRONTIER_DEEP_CAMP,
-  FRONTIER_DRAGON,
   FRONTIER_DRILL,
   FRONTIER_LANTERN,
   FRONTIER_MARKET,
@@ -178,6 +179,9 @@ export function actionOf(step: FrontierStep): FrontierAction {
   if (verb === 'moveTroop' && arg !== undefined && third !== undefined) {
     return { kind: 'moveTroop', troop: Number(arg), ...squareOf(third) };
   }
+  if (verb === 'strikeDragon' && arg !== undefined) {
+    return { kind: 'strikeDragon', troop: Number(arg) };
+  }
   if (verb === 'strikeMarauder' && arg !== undefined && third !== undefined) {
     return { kind: 'strikeMarauder', troop: Number(arg), marauder: Number(third) };
   }
@@ -340,14 +344,6 @@ const GATHERER_SELLS_ALL = [
  */
 export function marketStep(state: FrontierState): FrontierStep | null {
   if (!marketIsOpen(state)) return null;
-  // A sword while a dragon is on the map (hazards PR 4).
-  if (
-    state.hazards.dragons.length > 0 &&
-    (state.inventory.get(FRONTIER_DRAGON.sword) ?? 0) === 0 &&
-    tradeRefusal(state, 'buy', FRONTIER_DRAGON.sword, 1) === null
-  ) {
-    return `buy ${FRONTIER_DRAGON.sword} 1`;
-  }
   // A pump for a lit flood no pump drains (hazards PR 2).
   if (
     unpumpedFlood(state) !== null &&
@@ -483,20 +479,16 @@ export function unpumpedFlood(state: FrontierState): { x: number; y: number } | 
 }
 
 /**
- * Deal with the hazards: drive off a lit dragon with a sword, or make a sword
- * while a dragon is on the map (hazards PR 4); put out a lit fire (PR 3), the
+ * Deal with the hazards (a dragon is fought by the troops in its own
+ * encounter: frontierPolicies.ts): put out a lit fire (PR 3), the
  * first row by row; else set a pump from the store on a lit flood no pump
  * drains (PR 2). `null` if there is nothing to do.
  */
 export function hazardStep(state: FrontierState): FrontierStep | null {
   const width = state.cube.size.x;
-  const sword = (state.inventory.get(FRONTIER_DRAGON.sword) ?? 0) > 0;
   const dragons = state.hazards.dragons;
-  const litDragon = dragons.find((d) => sightAt(state, d.x, d.y) === 'shown');
-  if (litDragon !== undefined && sword) return `tap ${litDragon.x},${litDragon.y}`;
-  if (dragons.length > 0 && !sword && makeRefusal(state, 'sword') === null) return 'make sword';
-  // A tap on a square a dragon stands on meets the dragon first: without a
-  // sword it does nothing, so fires and floods under a dragon wait for it to go.
+  // A tap on a square a dragon stands on meets the dragon first and does
+  // nothing, so fires and floods under a dragon wait for it to go.
   const underDragon = (x: number, y: number): boolean =>
     dragons.some((d) => d.x === x && d.y === y);
   const fire = state.hazards.fires.findIndex(
@@ -540,18 +532,22 @@ function defendStep(state: FrontierState): FrontierStep | null {
 }
 
 /**
- * Troops (encounters PR 2): build a barracks where one can go, and hire a
- * guard while no dragon is on the map (a guard takes the sword that would
- * drive it off); `null` if neither can be done.
+ * Troops (encounters PR 2): build a barracks where one can go, hire an
+ * archer, then make a sword for a guard and hire the guard; `null` if none
+ * of these can be done.
  */
 function troopStep(state: FrontierState): FrontierStep | null {
+  const sword = (state.inventory.get(FRONTIER_DRAGON.sword) ?? 0) > 0;
   for (const camp of state.camps) {
     if (barracksRefusal(state, camp.id) === null) return `buildBarracks ${camp.id}`;
     // One archer first (it needs no sword), then guards.
     if (camp.archers === 0 && troopRefusal(state, camp.id, 'archer') === null)
       return `hireTroop ${camp.id} archer`;
-    if (state.hazards.dragons.length === 0 && guardRefusal(state, camp.id) === null)
-      return `hireGuard ${camp.id}`;
+    if (guardRefusal(state, camp.id) === null) return `hireGuard ${camp.id}`;
+    // A guard is hired with a sword: make one where a barracks has room for it.
+    const room =
+      camp.barracks && camp.guards + camp.archers + camp.knights < FRONTIER_BARRACKS.capacity;
+    if (room && !sword && makeRefusal(state, 'sword') === null) return 'make sword';
   }
   return null;
 }

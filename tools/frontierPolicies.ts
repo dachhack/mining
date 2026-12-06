@@ -53,6 +53,7 @@ import {
   deployRefusal,
   moveRefusal,
   strikeRefusal,
+  dragonStrikeRefusal,
   readyTroops,
   troopRefusal,
   deepUpgradeRefusal,
@@ -124,6 +125,7 @@ function withMarket(policy: FrontierPolicy): FrontierPolicy {
 function fightStep(state: FrontierState): FrontierStep {
   const e = state.hazards.encounter;
   if (e === null) return 'endRound';
+  if (e.dragon !== null) return dragonFightStep(state, e.dragon.target);
   const far = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
     Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   const nearest = (from: { x: number; y: number }): number =>
@@ -164,6 +166,41 @@ function fightStep(state: FrontierState): FrontierStep {
       const to = { x: troop.x + dx, y: troop.y + dy };
       if (nearest(to) < now && moveRefusal(state, troop.id, to.x, to.y) === null) {
         return `moveTroop ${troop.id} ${to.x},${to.y}`;
+      }
+    }
+  }
+  return 'endRound';
+}
+
+/**
+ * A step of a dragon's encounter, the same for every policy: strike it with
+ * a troop that can; else deploy a ready troop beside the square it is
+ * marked to land on (an archer 2 squares off, out of its breath); else end
+ * the round.
+ */
+function dragonFightStep(
+  state: FrontierState,
+  target: { x: number; y: number } | null,
+): FrontierStep {
+  const e = state.hazards.encounter;
+  if (e === null) return 'endRound';
+  for (const troop of e.troops) {
+    if (dragonStrikeRefusal(state, troop.id) === null) return `strikeDragon ${troop.id}`;
+  }
+  // No animal in the open: it has no target, and flies off by itself.
+  if (target === null) return 'endRound';
+  for (const camp of state.camps) {
+    const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
+    if (kind === undefined) continue;
+    const off = kind === 'archer' ? 2 : 1;
+    for (let dy = -off; dy <= off; dy += 1) {
+      for (let dx = -off; dx <= off; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== off) continue;
+        const x = target.x + dx;
+        const y = target.y + dy;
+        if (deployRefusal(state, camp.id, x, y, kind) !== null) continue;
+        const which = kind === 'guard' ? '' : ` ${kind}`;
+        return `deployTroop ${camp.id} ${x},${y}${which}`;
       }
     }
   }

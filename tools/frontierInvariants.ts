@@ -127,7 +127,7 @@ import {
   troopsOf,
 } from '../src/engine';
 import { animalsOnTaps } from '../src/engine/frontier/animals';
-import { dragonsOnTaps } from '../src/engine/frontier/dragons';
+import { dragonBait } from '../src/engine/frontier/dragons';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
 import { NO_FEATURE, cropOf, isTree } from '../src/engine/frontier/state';
 import { fullCrop } from '../src/engine/frontier/surface';
@@ -135,7 +135,7 @@ import type { FrontierStep } from './frontierRun';
 
 /** Every broken rule in going from `before` to `outcome.state` by `step`. Empty if none. */
 /** The orders to troops in an encounter (troops.ts): no tap, and allowed only while one is on. */
-const ORDERS = ['deployTroop', 'moveTroop', 'strikeMarauder'];
+const ORDERS = ['deployTroop', 'moveTroop', 'strikeMarauder', 'strikeDragon'];
 
 export function checkStep(
   before: FrontierState,
@@ -164,11 +164,10 @@ export function checkStep(
     if (plan.cost !== Math.min(most, acted)) say(`a dig cost ${plan.cost}`);
     if (after.tapsLeft !== before.tapsLeft - plan.cost)
       say(`taps went from ${before.tapsLeft} to ${after.tapsLeft} for a dig costing ${plan.cost}`);
-    // ...and then the animals' wandering and the dragons' turn for the taps it spent (dragons.ts).
-    const dragons = dragonsOnTaps(
-      animalsOnTaps({ ...plan.state, tapsLeft: after.tapsLeft }, plan.cost),
-      plan.cost,
-    );
+    // ...and then the animals' wandering for the taps it spent (animals.ts).
+    const dragons = {
+      state: animalsOnTaps({ ...plan.state, tapsLeft: after.tapsLeft }, plan.cost),
+    };
     // (The accomplishments it may have earned are checked on their own, below.)
     if (hashFrontier({ ...dragons.state, feats: after.feats }) !== hashFrontier(after))
       say('the dig is not the taps it stands for');
@@ -441,8 +440,12 @@ export function checkStep(
           const near =
             Math.abs(x - (tx ?? -99)) <= FRONTIER_GAS.fireRadius &&
             Math.abs(y - (ty ?? -99)) <= FRONTIER_GAS.fireRadius;
-          // A dragon's attack in the day sets fire to the square it lands on (dragons.ts).
-          const byDragon = (outcome.attacks ?? []).some(
+          // A dragon's breath in its encounter sets fire to the square it landed on (dragons.ts).
+          const breathed = [
+            ...(outcome.dragon?.attacks ?? []),
+            ...(after.hazards.encounter?.dragon?.attacks ?? []),
+          ];
+          const byDragon = breathed.some(
             (a) => (a.kind === 'burn' || a.kind === 'camp') && a.x === x && a.y === y,
           );
           if ((!exploded || !near) && !byDragon) say(`a fire started on ${x},${y} by "${step}"`);
@@ -477,26 +480,24 @@ export function checkStep(
         if (before.shift < FRONTIER_DRAGON.fromShift)
           say(`dragon ${d.id} came on shift ${before.shift}`);
       } else {
-        // Straight flights in 8 directions: at most `steps` squares each way.
-        const moved = Math.max(Math.abs(d.x - was.x), Math.abs(d.y - was.y));
-        // At night a flight; in the day an attack, only on a step that spent taps; else still.
-        const spent = !endsShift && after.tapsLeft < before.tapsLeft;
-        const most = endsShift ? FRONTIER_DRAGON.steps : spent ? Infinity : 0;
-        if (moved > most) say(`dragon ${d.id} flew ${moved} squares by "${step}"`);
-        if (Math.abs(d.dx) > 1 || Math.abs(d.dy) > 1 || (d.dx === 0 && d.dy === 0))
-          say(`dragon ${d.id} has heading ${d.dx},${d.dy}`);
-        const restHigh = FRONTIER_DRAGON.restTaps[1];
-        if (d.restTaps < 1 || d.restTaps > restHigh || !Number.isInteger(d.restTaps))
-          say(`dragon ${d.id} rests ${d.restTaps} taps`);
+        // It moves only in its own encounter: a round ended (it lands, or flies back to the edge).
+        const moved = d.x !== was.x || d.y !== was.y;
+        if (moved && !(verb === 'endRound' && before.hazards.encounter?.dragon != null))
+          say(`dragon ${d.id} moved by "${step}"`);
+        if (d.hits > was.hits) say(`dragon ${d.id} got hits back`);
+        if (d.hits < was.hits && verb !== 'strikeDragon')
+          say(`dragon ${d.id} was hurt by "${step}"`);
       }
+      if (d.hits < 1 || d.hits > FRONTIER_DRAGON.hits || !Number.isInteger(d.hits))
+        say(`dragon ${d.id} has ${d.hits} hits`);
     }
     for (const d of before.hazards.dragons) {
       if (after.hazards.dragons.some((a) => a.id === d.id)) continue;
-      const [tx, ty] = verb === 'tap' ? (step.split(' ')[1] ?? '').split(',').map(Number) : [];
-      const sword = (before.inventory.get(FRONTIER_DRAGON.sword) ?? 0) > 0;
-      if (!(outcome.tap?.kind === 'dragon' && tx === d.x && ty === d.y && sword))
-        say(`dragon ${d.id} left by "${step}"`);
-      if ((after.inventory.get(FRONTIER_DRAGON.sword) ?? 0) < 1) say('the sword was used up');
+      // Only the troops' last strike takes a dragon off the map, or the end
+      // of a round with no animal in the open to stay for (dragons.ts).
+      const beaten = verb === 'strikeDragon' && outcome.dragon?.beaten === true;
+      const flewOff = verb === 'endRound' && outcome.dragon?.left === true && !dragonBait(after);
+      if (!beaten && !flewOff) say(`dragon ${d.id} left by "${step}"`);
     }
   }
 
@@ -515,10 +516,8 @@ export function checkStep(
       !(verb === 'buildDefense' && camp.defense === was.defense + 1)
     )
       say(`camp ${camp.id}'s defenses went up by "${step}"`);
-    // In the day only a dragon's camp attack takes a level, and only one (dragons.ts).
-    const attacked = (outcome.attacks ?? []).filter(
-      (a) => a.kind === 'camp' && a.campId === camp.id,
-    ).length;
+    // A dragon's breath on a camp takes a level, at the end of a round of its encounter (dragons.ts).
+    const attacked = 0;
     // A marauder that gets in strips upgrades, in a round of an encounter (encounters.ts).
     if (camp.level < was.level - attacked && !endsShift && verb !== 'endRound')
       say(`camp ${camp.id} lost a level by "${step}"`);
@@ -563,8 +562,9 @@ export function checkStep(
     const e = after.hazards.encounter;
     if (e !== null && e.round > FRONTIER_ENCOUNTER.rounds)
       say(`the encounter is on round ${e.round}`);
-    if ((e === null) !== (outcome.raid !== undefined))
-      say('the raid summary and the encounter disagree');
+    // The round that ends an encounter says what it came to: a raid's or a dragon's morning.
+    if ((e === null) !== (outcome.raid !== undefined || outcome.dragon !== undefined))
+      say('the encounter summary and the encounter disagree');
   }
 
   // Shifts and health.
@@ -775,8 +775,7 @@ export function checkStep(
     const id = Number(step.split(' ')[1]);
     const pennedOf = (s: FrontierState): number => s.camps.find((c) => c.id === id)?.penned ?? 0;
     const sign = verb === 'penIn' ? 1 : -1;
-    // A dragon whose rest ran out on this tap may have torn the pen down (dragons.ts): its animals go with it.
-    const tornDown = (outcome.attacks ?? []).some((a) => a.kind === 'camp' && a.campId === id);
+    const tornDown = false;
     if (!tornDown && pennedOf(after) - pennedOf(before) !== sign)
       say(`the pen changed by ${pennedOf(after) - pennedOf(before)}`);
     const held = (s: FrontierState): number => s.inventory.get('animal') ?? 0;

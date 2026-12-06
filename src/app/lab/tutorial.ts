@@ -125,7 +125,7 @@ export interface TutorialTipDef {
 export const TUTORIAL_TIPS: TutorialTipDef[] = [
   {
     id: 'dragon',
-    text: '🐉 A dragon! It burns and eats what your camps light. Make a sword at a smelter, or buy one, and tap the dragon to drive it off.',
+    text: '🐉 A dragon! It comes for animals in the open: each morning it marks a square, lands, and eats or burns. Troops from a barracks can beat it. With your animals penned and the camp defended, it soon loses interest.',
     when: (f) => f.dragon,
   },
   {
@@ -171,7 +171,7 @@ export const ROTATING_TIPS: string[] = [
   'Apple trees and maples fill again a few shifts after you pick them bare. Leave them standing.',
   'Put spare animals in a pen: with 2 or more and some hay, they breed.',
   'Rain fills low spots with dirt and clay, and brings mushrooms up under trees a few nights later.',
-  'A dragon only attacks what your camps light. A sword drives it off for good.',
+  'A dragon stays for animals in the open. Pen them and defend the camp, and it loses interest after one fire; troops can beat it for good.',
   'Marauders come 1 to 4 strong. Each level of defenses takes a point off what they do; a fortress stops them all.',
   'A deep camp can stand at the bottom of a pit, 3 or more down. It needs a camp kit from the market.',
   'The family’s 8 heirlooms and the hall’s 2 keystones lie deep. Bringing them all up is worth the most glory.',

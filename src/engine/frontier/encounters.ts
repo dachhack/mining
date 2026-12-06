@@ -194,6 +194,7 @@ export function startRaid(
   }
   const encounter: FrontierEncounter = {
     kind: 'raid',
+    dragon: null,
     round: 1,
     campId,
     strength: marauders.length,

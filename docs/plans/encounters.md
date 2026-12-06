@@ -65,10 +65,28 @@ we add new resources you build for the battles like guards and knights."
 
 ## 4. The dragon (PR 4)
 
-It circles at the edge for a round with its target marked, flies in a
-straight line, lands and burns or eats for a round, and can be struck on the
-ground (archers: in the air too). An animal in the open is bait. This
-replaces its attack every 1 to 3 taps of the day.
+As built (engine 0.43.0, decision note 0112). The owner chose, asked: one
+encounter "Each morning" a dragon is on the map, beaten by "Troops only",
+"3 attacks" a morning.
+
+- Each attack is two rounds: it **circles** at the edge with its target
+  ringed (deploy troops beside the ring), then **lands** there (strike it
+  with a tap), and at the end of that round breathes: eats, burns, or fires
+  a camp, and scorches every troop on or beside the square for 1 hit.
+- It comes for animals (owner: "It's there to eat all your sheep"): the
+  nearest one roaming in the light. With none, it may go for the least
+  protected pen: chance 0.4 / (1 + defense levels and troops at home).
+  1 such attack in 20 is the nearest camp itself.
+- Otherwise it has lost interest (owner: "it should still cause other
+  mischief, it just loses interest after a bit"): one last fire on a tree
+  or grass, and it flies off the map, not beaten.
+- 6 hits beat it, kept from morning to morning. Beaten, it is gone for
+  good. The sword no longer drives it off; a tap on it does nothing.
+- Whether it stays is asked after every breath. With nothing at all to
+  attack it circles 2 rounds and flies off.
+- Troops deploy anywhere in the camps' light against a dragon.
+- A morning with a raid has no dragon encounter: it waits a day.
+- This replaces its night flight and its attack every 1 to 3 taps.
 
 ## 5. The pull requests
 

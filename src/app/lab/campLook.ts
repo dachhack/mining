@@ -32,6 +32,8 @@ export const CAMP_LOOK = {
   animalSlideMs: 400,
   /** How long a dragon takes to glide, in the morning, along its night's flight (hazards PR 4). */
   dragonFlightMs: 1400,
+  /** The ring on the square a dragon will land on (encounters PR 4). */
+  dragonMark: '#ff7a3d',
   /** How long a dragon takes to glide the square it flies on each mining tap. */
   dragonStepMs: 350,
   /** How long each frame of a dragon's wing beat shows. */

@@ -372,12 +372,12 @@ const FRONTIER_RUNS: {
       'The random policy on another seed, for 42 shifts: it upgrades its camp to level 2, builds a smelter and a pen, moves animals in and out, makes hay, and buys hay at the market',
   },
   {
-    name: 'random-seed-23-fire',
-    seed: 23,
-    policy: 'random',
-    maxShifts: 25,
+    name: 'digger-seed-7-fire',
+    seed: 7,
+    policy: 'digger',
+    maxShifts: 30,
     description:
-      'The random policy on seed 23 for 25 shifts: it leaves a fire burning overnight, which burns its square out (hazards PR 4: the other runs put every fire out; it has moved between seeds 1, 3, 2, 9, 7 and 23 as the rules changed;)',
+      'The digger on seed 7 for 30 shifts: gas sets a fire and it is left burning overnight, which burns its square out (the random policy on seed 23 until engine 0.43.0, when dragons became a morning encounter and set far fewer fires; before that it moved between seeds 1, 3, 2, 9 and 7)',
   },
   {
     name: 'random-seed-9-cider',
@@ -396,20 +396,20 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 79 for 17 shifts: it builds defenses, and a camp turns two marauders away (seed 12 for 25 shifts on engine 0.39.0; seed 1 before that)',
   },
   {
-    name: 'careful-seed-4-blast',
-    seed: 4,
+    name: 'careful-seed-8-blast',
+    seed: 8,
     policy: 'careful',
-    maxShifts: 45,
+    maxShifts: 53,
     description:
-      'The careful policy on seed 4 for 45 shifts: a 3 x 3 dig with miners sets off a gas blast (added with engine 0.39.0: the full run on seed 10 no longer meets one)',
+      'The careful policy on seed 8 for 53 shifts: a 3 x 3 dig with miners sets off a gas blast (seed 4 for 45 shifts until engine 0.43.0; added with engine 0.39.0: the full run on seed 10 no longer meets one)',
   },
   {
-    name: 'careful-seed-18-fire-out',
-    seed: 18,
+    name: 'careful-seed-22-fire-out',
+    seed: 22,
     policy: 'careful',
-    maxShifts: 22,
+    maxShifts: 26,
     description:
-      'The careful policy on seed 18 for 22 shifts: gas sets a fire and it puts the fire out (added with engine 0.38.0, when raids became encounters and no other run put one out any more)',
+      'The careful policy on seed 22 for 26 shifts: gas sets a fire and it puts the fire out (seed 18 for 22 shifts until engine 0.43.0; added with engine 0.38.0, when raids became encounters and no other run put one out any more)',
   },
   {
     name: 'careful-seed-28-guards',

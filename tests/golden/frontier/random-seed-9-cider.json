@@ -1,10 +1,10 @@
 {
   "description": "The random policy on seed 9 for 16 shifts: it saws lumber, builds a cider house and presses cider, and builds a barricade and a trench (seed 15 for 25 shifts until engine 0.42.0, when the fieldworks came; seed 34 before 0.37.0)",
   "recordedWith": "random",
-  "engineVersion": "0.42.0",
+  "engineVersion": "0.43.0",
   "seed": 9,
   "stepCount": 1026,
-  "expectedHash": "d9e6f403c1b2f8bb",
+  "expectedHash": "c903003676f330bc",
   "steps": [
     "tap 10,9",
     "tap 7,9",

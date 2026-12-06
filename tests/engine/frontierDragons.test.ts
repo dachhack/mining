@@ -1,148 +1,92 @@
-// Hazards PR 4 (docs/plans/hazards.md, section 4): dragons and the sword.
-// The owner: "Wandering dragons can eat your sheep and apples and set fire to
-// things. They don't go away until you get a sword and drive them away."
+// Dragons as an encounter (docs/plans/encounters.md, section 4; decision note
+// 0112). The owner, asked on build 330: a dragon attacks "Each morning", is
+// beaten by "Troops only", and makes "3 attacks". Before engine 0.43.0 it
+// attacked every 1 to 3 taps and at night, and a sword drove it off
+// (hazards PR 4).
 import { describe, expect, it } from 'vitest';
-import { FRONTIER_DRAGON, FRONTIER_MARKET, FRONTIER_RECIPES } from '../../src/data/frontier';
-import { coverLevelAt, frontierAct, previewTap } from '../../src/engine';
+import {
+  FRONTIER_ARCHER,
+  FRONTIER_DRAGON,
+  FRONTIER_GUARD,
+  FRONTIER_MARKET,
+  FRONTIER_RECIPES,
+} from '../../src/data/frontier';
+import { frontierAct, previewTap, startDragonFight, startRaid } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { nightOfDragons } from '../../src/engine/frontier/dragons';
-import { APPLE_TREE, GRASS } from '../../src/engine/frontier/state';
-import type { Feature, FrontierAnimal } from '../../src/engine/frontier/state';
+import { GRASS } from '../../src/engine/frontier/state';
+import type { FrontierTroop } from '../../src/engine/frontier/state';
 import { createRng } from '../../src/engine/rng';
 import { MID, SIDE, world } from './frontierHelpers';
 
-/** `state` with a dragon on (x, y). */
-function withDragon(state: FrontierState, x: number, y: number): FrontierState {
+/** The dragon's edge square in these tests, and the sheep it goes for: east of the camp. */
+const EDGE = { x: SIDE - 1, y: MID };
+const BAIT_AT = { x: MID + 4, y: MID };
+
+/** `state` with a dragon on (x, y) with `hits` hits left. */
+function withDragon(
+  state: FrontierState,
+  x = EDGE.x,
+  y = EDGE.y,
+  hits: number = FRONTIER_DRAGON.hits,
+): FrontierState {
   return {
     ...state,
-    hazards: {
-      ...state.hazards,
-      dragons: [{ id: 1, x, y, dx: 1, dy: 0, restTaps: 1 }],
-      nextDragonId: 2,
-    },
+    hazards: { ...state.hazards, dragons: [{ id: 1, x, y, hits }], nextDragonId: 2 },
   };
 }
 
-const near = (a: { x: number; y: number }, b: { x: number; y: number }): boolean =>
-  Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1;
+/** A world with one animal in the open (BAIT_AT), a barracks with `guards` guards and `archers` archers, and a dragon on EDGE. */
+function field(guards = 0, archers = 0, hits: number = FRONTIER_DRAGON.hits): FrontierState {
+  const w = world({ animals: [{ id: 1, ...BAIT_AT, restTaps: 3 }] });
+  const camps = w.camps.map((c) => ({ ...c, level: 2, barracks: true, guards, archers }));
+  return withDragon({ ...w, camps }, EDGE.x, EDGE.y, hits);
+}
 
-describe('a dragon at night (hazards plan, section 4)', () => {
-  it('flies FRONTIER_DRAGON.steps squares in a straight line, so it is seen to move', () => {
-    // Owner, on the hazards build: "Dragon doesn't seem to move."
-    const lands = new Set<string>();
-    for (let seed = 1; seed <= 100; seed += 1) {
-      const w = withDragon(world(), MID, MID);
-      const night = nightOfDragons(w, createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      const dx = d.x - MID;
-      const dy = d.y - MID;
-      // Away from the edge it always lands its full flight away, in a straight line.
-      expect(Math.max(Math.abs(dx), Math.abs(dy))).toBe(FRONTIER_DRAGON.steps);
-      expect(dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)).toBe(true);
-      lands.add(`${dx},${dy}`);
-    }
-    expect(lands.size).toBe(8); // all 8 directions come up
-  });
+/**
+ * `w` with its dragon's morning begun, on a seed whose first target is not a
+ * camp (1 time in 20 it is).
+ */
+function morning(w: FrontierState): FrontierState {
+  for (let seed = 1; seed < 50; seed += 1) {
+    const begun = startDragonFight(w, createRng(seed));
+    if (begun.hazards.encounter?.dragon?.target?.campId === 0) return begun;
+  }
+  throw new Error('no seed');
+}
 
-  it('bounces off the edge of the map', () => {
-    for (let seed = 1; seed <= 100; seed += 1) {
-      const night = nightOfDragons(withDragon(world(), 0, 0), createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      expect(d.x).toBeGreaterThanOrEqual(0);
-      expect(d.y).toBeGreaterThanOrEqual(0);
-      expect(Math.max(d.x, d.y)).toBeLessThanOrEqual(FRONTIER_DRAGON.steps);
-    }
-  });
+/** Do `action` and expect it done. */
+function must(state: FrontierState, action: Parameters<typeof frontierAct>[1]): FrontierState {
+  const out = frontierAct(state, action);
+  expect(out.done, `${action.kind}: ${out.refusal ?? ''}`).toBe(true);
+  return out.state;
+}
 
-  it('eats one animal beside where it lands, the lowest id first', () => {
-    // Animals on every square round the start, so it always lands by some.
-    const animals: FrontierAnimal[] = [];
-    let id = 1;
-    for (let y = MID - 6; y <= MID - 2; y += 1) {
-      for (let x = MID - 6; x <= MID + 6; x += 1) animals.push({ id: id++, x, y, restTaps: 99 });
-    }
-    for (let seed = 1; seed <= 50; seed += 1) {
-      const w = withDragon(world({ animals }), MID, MID - 4);
-      const night = nightOfDragons(w, createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      const eaten = animals.filter((a) => !night.state.animals.some((b) => b.id === a.id));
-      const reachable = animals.filter((a) => near(a, d));
-      expect(night.animalsEaten).toBe(reachable.length > 0 ? 1 : 0);
-      if (reachable.length > 0) {
-        expect(eaten).toEqual([reachable.sort((a, b) => a.id - b.id)[0]]);
-      }
-    }
-  });
+const end = (w: FrontierState): FrontierState => must(w, { kind: 'endRound' });
 
-  it("eats one from a pen when it lands on a camp's ground with no animal beside it", () => {
-    const base = world();
-    const camp = base.camps[0];
-    if (camp === undefined) throw new Error('the test world has a camp');
-    let ateFromPen = false;
-    for (let seed = 1; seed <= 200 && !ateFromPen; seed += 1) {
-      // A flight's length west of the camp: flying east, it lands on it.
-      const w = withDragon(
-        { ...base, camps: [{ ...camp, level: 2, pen: true, penned: 3, breedIn: 2 }] },
-        MID - FRONTIER_DRAGON.steps,
-        MID,
-      );
-      const night = nightOfDragons(w, createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      const onCamp = Math.abs(d.x - MID) <= 1 && Math.abs(d.y - MID) <= 1;
-      expect(night.state.camps[0]?.penned).toBe(onCamp ? 2 : 3);
-      if (onCamp) ateFromPen = true;
-    }
-    expect(ateFromPen).toBe(true);
-  });
+/** `w` with `troops` on the map in its encounter. */
+function withTroops(w: FrontierState, troops: Partial<FrontierTroop>[]): FrontierState {
+  const e = w.hazards.encounter;
+  if (e === null) throw new Error('no encounter');
+  const made = troops.map((t, i) => ({
+    id: i + 1,
+    kind: 'guard' as const,
+    campId: 1,
+    x: 0,
+    y: 0,
+    hits: FRONTIER_GUARD.hits,
+    stepsLeft: 0,
+    struck: false,
+    ...t,
+  }));
+  return {
+    ...w,
+    hazards: { ...w.hazards, encounter: { ...e, troops: made, nextTroopId: made.length + 1 } },
+  };
+}
 
-  it('eats every apple on the apple trees round where it lands; they come back as if picked', () => {
-    const features: { x: number; y: number; feature: Feature; apples: number }[] = [];
-    for (let y = MID - 8; y <= MID - 2; y += 1) {
-      for (let x = MID - 6; x <= MID + 6; x += 1) {
-        features.push({ x, y, feature: APPLE_TREE, apples: 3 });
-      }
-    }
-    let ate = 0;
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const w = withDragon(world({ features }), MID, MID - 5);
-      const night = nightOfDragons(w, createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      let expected = 0;
-      for (const f of features) {
-        const i = f.x + SIDE * f.y;
-        expect(night.state.apples[i]).toBe(near(f, d) ? 0 : 3);
-        if (near(f, d)) {
-          expect(night.state.regrowIn[i]).toBeGreaterThan(0);
-          expected += 3;
-        }
-      }
-      expect(night.applesEaten).toBe(expected);
-      ate += night.applesEaten;
-    }
-    expect(ate).toBeGreaterThan(0);
-  });
-
-  it('sometimes sets fire to something that can burn beside it, never further', () => {
-    const w = withDragon(world({ everywhere: GRASS }), MID + 6, MID + 6);
-    let set = 0;
-    for (let seed = 1; seed <= 200; seed += 1) {
-      const night = nightOfDragons(w, createRng(seed));
-      const d = night.state.hazards.dragons[0];
-      if (d === undefined) throw new Error('the dragon is still there');
-      for (const f of night.fires) expect(near(f, d)).toBe(true);
-      set += night.fires.length;
-    }
-    // About FRONTIER_DRAGON.fireChance of the nights.
-    expect(set / 200).toBeGreaterThan(FRONTIER_DRAGON.fireChance - 0.1);
-    expect(set / 200).toBeLessThan(FRONTIER_DRAGON.fireChance + 0.1);
-  });
-
-  it(`comes only from shift ${FRONTIER_DRAGON.fromShift}, at the edge, at most ${FRONTIER_DRAGON.most} at a time`, () => {
+describe('a dragon comes at night', () => {
+  it(`only from shift ${FRONTIER_DRAGON.fromShift}, at the edge, at most ${FRONTIER_DRAGON.most} at a time, with all its hits`, () => {
     let came = 0;
     for (let seed = 1; seed <= 300; seed += 1) {
       const early = nightOfDragons(
@@ -159,6 +103,7 @@ describe('a dragon at night (hazards plan, section 4)', () => {
         const d = late.state.hazards.dragons[0];
         if (d === undefined) throw new Error('it came');
         expect(d.x === 0 || d.y === 0 || d.x === SIDE - 1 || d.y === SIDE - 1).toBe(true);
+        expect(d.hits).toBe(FRONTIER_DRAGON.hits);
       }
       const full = nightOfDragons(
         { ...withDragon(world(), MID, MID), shift: FRONTIER_DRAGON.fromShift },
@@ -170,31 +115,341 @@ describe('a dragon at night (hazards plan, section 4)', () => {
     expect(came / 300).toBeLessThan(FRONTIER_DRAGON.chance + 0.05);
   });
 
-  it('is part of End shift, and the report says what it did', () => {
-    const w = withDragon(world({ inventory: { wood: 9 } }), MID + 5, MID);
-    const out = frontierAct(w, { kind: 'endShift' });
-    expect(out.report).not.toBe(null);
-    expect(out.state.hazards.dragons).toHaveLength(1);
+  it('does nothing in the night itself, and nothing between taps', () => {
+    const w = field();
+    const tapped = must(
+      { ...w, inventory: new Map([['wood', 9]]) },
+      {
+        kind: 'tap',
+        x: MID + 2,
+        y: MID + 2,
+      },
+    );
+    expect(tapped.hazards.dragons).toEqual(w.hazards.dragons);
+    expect(tapped.hazards.fires.some((f) => f)).toBe(false);
   });
 });
 
-describe('the sword (hazards plan, section 4)', () => {
-  it('drives a dragon off with one tap, and is kept', () => {
-    const w = withDragon(world({ inventory: { sword: 1 } }), MID + 4, MID);
-    expect(previewTap(w, MID + 4, MID).kind).toBe('dragon');
-    const out = frontierAct(w, { kind: 'tap', x: MID + 4, y: MID });
-    expect(out.done).toBe(true);
-    expect(out.state.hazards.dragons).toEqual([]);
-    expect(out.state.inventory.get('sword')).toBe(1);
-    expect(out.state.tapsLeft).toBe(w.tapsLeft - 1);
+describe('a dragon attacks in the morning, as an encounter', () => {
+  it('End shift starts it: the shift is paused with its target marked', () => {
+    const out = frontierAct(
+      { ...field(), inventory: new Map([['wood', 9]]) },
+      { kind: 'endShift' },
+    );
+    expect(out.report?.dragonAttacks).toBe(true);
+    const e = out.state.hazards.encounter;
+    expect(e?.kind).toBe('dragon');
+    expect(e?.dragon).toMatchObject({ phase: 'circling', passesLeft: FRONTIER_DRAGON.passes });
+    expect(frontierAct(out.state, { kind: 'tap', x: MID + 2, y: MID }).refusal).toBe('encounter');
   });
 
-  it('without one, a tap on a dragon does nothing and costs nothing', () => {
-    const w = withDragon(world(), MID + 4, MID);
-    const out = frontierAct(w, { kind: 'tap', x: MID + 4, y: MID });
+  it('does not start while a raid is on', () => {
+    const raided = startRaid(field(), 1, 1, createRng(7));
+    expect(startDragonFight(raided, createRng(1))).toBe(raided);
+  });
+
+  it('each pass: a round circling, it lands on its target for a round, then it eats it', () => {
+    let w = morning(field());
+    expect(w.hazards.encounter?.dragon?.target).toEqual({ ...BAIT_AT, campId: 0, pen: false });
+    expect(w.hazards.dragons[0]).toMatchObject(EDGE);
+    w = end(w);
+    expect(w.hazards.encounter?.dragon?.phase).toBe('landed');
+    expect(w.hazards.dragons[0]).toMatchObject(BAIT_AT);
+    expect(w.animals).toHaveLength(1);
+    const out = frontierAct(w, { kind: 'endRound' });
+    expect(out.state.animals).toEqual([]);
+    expect(out.dragon?.attacks).toEqual([{ dragonId: 1, kind: 'eat', ...BAIT_AT }]);
+    // That was the last animal in the open: the morning is over, and it has flown off the map.
+    expect(out.state.hazards.encounter).toBe(null);
+    expect(out.dragon).toMatchObject({ beaten: false, left: true });
+  });
+
+  it(`makes ${FRONTIER_DRAGON.passes} attacks, then waits on the edge for the next morning`, () => {
+    // Animals enough in the open to keep it: with none it flies off (below).
+    const herd = [0, 1, 2, 3, 4].map((i) => ({
+      id: i + 1,
+      x: MID - 4 + 2 * i,
+      y: MID + 4,
+      restTaps: 3,
+    }));
+    const many = world({ everywhere: GRASS, animals: herd });
+    let w = morning(withDragon(many));
+    let last = frontierAct(w, { kind: 'endRound' });
+    let rounds = 1;
+    while (last.state.hazards.encounter !== null) {
+      w = last.state;
+      last = frontierAct(w, { kind: 'endRound' });
+      rounds += 1;
+    }
+    expect(rounds).toBe(2 * FRONTIER_DRAGON.passes);
+    expect(last.dragon?.attacks).toHaveLength(FRONTIER_DRAGON.passes);
+    expect(last.dragon?.left).toBe(false);
+    const d = last.state.hazards.dragons[0];
+    expect(d?.x === 0 || d?.y === 0 || d?.x === SIDE - 1 || d?.y === SIDE - 1).toBe(true);
+  });
+
+  it('an animal in the open is bait: it goes for one before any grass, and eats it', () => {
+    const w = world({
+      everywhere: GRASS,
+      animals: [{ id: 5, x: MID - 4, y: MID, restTaps: 3 }],
+    });
+    let begun = morning(withDragon(w));
+    expect(begun.hazards.encounter?.dragon?.target).toEqual({
+      x: MID - 4,
+      y: MID,
+      campId: 0,
+      pen: false,
+    });
+    begun = end(end(begun));
+    expect(begun.animals).toEqual([]);
+    expect(begun.hazards.fires[MID - 4 + SIDE * MID]).not.toBe(true);
+  });
+
+  // Owner, on the build of pull request 205: "The dragon should fly off after
+  // only a few rounds if there are no animals or animals in pens"; "It's
+  // there to eat all your sheep"; and then: "it should still cause other
+  // mischief, it just loses interest after a bit if there are no animals
+  // wandering or the animals in camps are heavily protected. Sometimes it
+  // still goes for protected animals, but the chance is a lot less."
+  it('with no animal it wants it has lost interest: one last fire on a tree or grass, then it flies off the map, not beaten', () => {
+    const w = startDragonFight(withDragon(world({ everywhere: GRASS })), createRng(1));
+    const fight = w.hazards.encounter?.dragon;
+    expect(fight).toMatchObject({ phase: 'circling', bored: true });
+    const mark = fight?.target ?? { x: -1, y: -1 };
+    expect(w.features[mark.x + SIDE * mark.y]).toBe(GRASS);
+    const out = frontierAct(end(w), { kind: 'endRound' });
+    expect(out.state.hazards.fires[mark.x + SIDE * mark.y]).toBe(true);
+    expect(out.dragon?.attacks).toEqual([{ dragonId: 1, kind: 'burn', x: mark.x, y: mark.y }]);
+    expect(out.state.hazards.encounter).toBe(null);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon).toMatchObject({ beaten: false, left: true });
+    expect(out.feats ?? []).not.toContain('dragon-slayer');
+  });
+
+  it(`with nothing at all to attack it circles ${FRONTIER_DRAGON.searchRounds} rounds and flies off`, () => {
+    let w = startDragonFight(withDragon(world()), createRng(1));
+    expect(w.hazards.encounter?.dragon).toMatchObject({
+      target: null,
+      searchLeft: FRONTIER_DRAGON.searchRounds,
+    });
+    for (let round = 1; round < FRONTIER_DRAGON.searchRounds; round += 1) w = end(w);
+    expect(w.hazards.dragons).toHaveLength(1);
+    const out = frontierAct(w, { kind: 'endRound' });
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon).toMatchObject({ beaten: false, left: true, attacks: [] });
+  });
+
+  /** Of 400 mornings with no animal in the open, the share that go for the pen of a camp with `defense` and `guards`. */
+  function penShare(defense: number, guards: number): number {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3, defense, guards }));
+    let pens = 0;
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const t = startDragonFight(withDragon({ ...base, camps }), createRng(seed)).hazards.encounter
+        ?.dragon?.target;
+      if (t?.pen === true) pens += 1;
+    }
+    return pens / 400;
+  }
+
+  it('with none in the open it sometimes goes for the animals in a pen: a lot less often at a protected camp', () => {
+    const open = penShare(0, 0);
+    // 1 attack in 20 of those is the camp itself instead.
+    expect(open).toBeGreaterThan(FRONTIER_DRAGON.penChance - 0.1);
+    expect(open).toBeLessThan(FRONTIER_DRAGON.penChance + 0.06);
+    // Defenses at level 3 and 3 guards at home: a seventh of the chance.
+    const kept = penShare(3, 3);
+    expect(kept).toBeLessThan(FRONTIER_DRAGON.penChance / 7 + 0.04);
+    expect(kept).toBeLessThan(open / 3);
+  });
+
+  it('at a pen it eats one of the penned animals, and sets nothing on fire', () => {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3 }));
+    let begun: FrontierState | null = null;
+    for (let seed = 1; seed <= 60 && begun === null; seed += 1) {
+      const s = startDragonFight(withDragon({ ...base, camps }), createRng(seed));
+      if (s.hazards.encounter?.dragon?.target?.pen === true) begun = s;
+    }
+    if (begun === null) throw new Error('never a pen');
+    expect(begun.hazards.encounter?.dragon).toMatchObject({
+      bored: false,
+      target: { x: MID, y: MID, campId: 1, pen: true },
+    });
+    const out = frontierAct(end(begun), { kind: 'endRound' });
+    expect(out.state.camps[0]?.penned).toBe(2);
+    expect(out.state.hazards.fires.some((f) => f)).toBe(false);
+    const attacks = out.dragon?.attacks ?? out.state.hazards.encounter?.dragon?.attacks ?? [];
+    expect(attacks).toEqual([{ dragonId: 1, kind: 'pen', x: MID, y: MID, campId: 1 }]);
+  });
+
+  it('a pen left with one animal stops counting to breed (the acceptance sim found it still counting)', () => {
+    const base = world({ everywhere: GRASS });
+    const camps = base.camps.map((c) => ({ ...c, level: 2, pen: true, penned: 2, breedIn: 3 }));
+    let begun: FrontierState | null = null;
+    for (let seed = 1; seed <= 60 && begun === null; seed += 1) {
+      const s = startDragonFight(withDragon({ ...base, camps }), createRng(seed));
+      if (s.hazards.encounter?.dragon?.target?.pen === true) begun = s;
+    }
+    if (begun === null) throw new Error('never a pen');
+    const after = end(end(begun));
+    expect(after.camps[0]).toMatchObject({ penned: 1, breedIn: 0 });
+  });
+
+  it('while an animal roams it goes for that one, not for a pen or the grass', () => {
+    const base = world({
+      everywhere: GRASS,
+      animals: [{ id: 1, x: MID - 4, y: MID, restTaps: 3 }],
+    });
+    const camps = base.camps.map((c) => ({ ...c, pen: true, penned: 3 }));
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const fight = startDragonFight(withDragon({ ...base, camps }), createRng(seed)).hazards
+        .encounter?.dragon;
+      const t = fight?.target;
+      expect(fight?.bored).toBe(false);
+      expect(t?.pen).toBe(false);
+      expect(t?.campId === 1 || (t?.x === MID - 4 && t?.y === MID)).toBe(true);
+    }
+  });
+
+  it('it stays while there is an animal in the open, and flies off once it has eaten the last', () => {
+    const w = world({
+      everywhere: GRASS,
+      animals: [
+        { id: 1, x: MID - 4, y: MID, restTaps: 3 },
+        { id: 2, x: MID + 4, y: MID, restTaps: 3 },
+      ],
+    });
+    const first = end(end(morning(withDragon(w))));
+    expect(first.animals).toHaveLength(1);
+    expect(first.hazards.encounter?.dragon?.phase).toBe('circling');
+    const out = frontierAct(end(first), { kind: 'endRound' });
+    expect(out.state.animals).toEqual([]);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon?.left).toBe(true);
+  });
+
+  it('1 time in 20 the target is the nearest camp: it is set on fire and loses an upgrade', () => {
+    const w = field();
+    let begun: FrontierState | null = null;
+    let camps = 0;
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const s = startDragonFight(w, createRng(seed));
+      if (s.hazards.encounter?.dragon?.target?.campId === 1) {
+        camps += 1;
+        begun = begun ?? s;
+      }
+    }
+    expect(camps / 400).toBeGreaterThan(FRONTIER_DRAGON.campChance - 0.04);
+    expect(camps / 400).toBeLessThan(FRONTIER_DRAGON.campChance + 0.04);
+    if (begun === null) throw new Error('never a camp');
+    const out = frontierAct(end(begun), { kind: 'endRound' });
+    expect(out.state.hazards.fires[MID + SIDE * MID]).toBe(true);
+    expect(out.state.camps[0]?.barracks).toBe(false);
+  });
+});
+
+describe('troops against a dragon', () => {
+  it('a guard strikes it beside it when it has landed, not while it circles', () => {
+    let w = must(morning(field(1)), {
+      kind: 'deployTroop',
+      id: 1,
+      x: BAIT_AT.x - 1,
+      y: BAIT_AT.y,
+    });
+    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('flying');
+    w = end(w);
+    w = must(w, { kind: 'strikeDragon', troop: 1 });
+    expect(w.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
+    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('struck');
+  });
+
+  it('troops are deployed anywhere the camps light, not only near their camp', () => {
+    const w = morning(field(1));
+    // 6 squares from the camp's middle: too far in a raid, lit by the camp.
+    const out = frontierAct(w, { kind: 'deployTroop', id: 1, x: MID + 6, y: MID });
+    expect(out.done).toBe(true);
+    // Past the light (a level-2 camp's reaches 12): refused.
+    expect(frontierAct(w, { kind: 'deployTroop', id: 1, x: 0, y: 0 }).refusal).toBe('far');
+  });
+
+  it('an archer reaches it from afar, and in the air too', () => {
+    const circling = withTroops(morning(field()), [
+      { kind: 'archer', hits: FRONTIER_ARCHER.hits, x: EDGE.x - FRONTIER_ARCHER.range, y: EDGE.y },
+      {
+        id: 2,
+        kind: 'archer',
+        hits: FRONTIER_ARCHER.hits,
+        x: EDGE.x - FRONTIER_ARCHER.range - 1,
+        y: EDGE.y,
+      },
+    ]);
+    expect(frontierAct(circling, { kind: 'strikeDragon', troop: 2 }).refusal).toBe('notBeside');
+    const shot = must(circling, { kind: 'strikeDragon', troop: 1 });
+    expect(shot.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_ARCHER.strike);
+  });
+
+  it('its breath scorches every troop on its square or beside it', () => {
+    const landed = end(morning(field(1, 1)));
+    const w = withTroops(landed, [
+      { x: BAIT_AT.x + 1, y: BAIT_AT.y },
+      { id: 2, kind: 'archer', hits: FRONTIER_ARCHER.hits, x: BAIT_AT.x, y: BAIT_AT.y + 1 },
+      { id: 3, x: BAIT_AT.x + 2, y: BAIT_AT.y },
+    ]);
+    // A second animal in the open, so the morning goes on and the troops are still on the map.
+    const more: FrontierState = {
+      ...w,
+      animals: [...w.animals, { id: 2, x: MID - 4, y: MID, restTaps: 3 }],
+      nextAnimalId: 3,
+    };
+    const out = frontierAct(more, { kind: 'endRound' });
+    const troops = out.state.hazards.encounter?.troops ?? [];
+    // The guard beside it lost a hit; the archer (1 hit) is wounded; the guard 2 away is whole.
+    expect(troops.map((t) => [t.id, t.hits])).toEqual([
+      [1, FRONTIER_GUARD.hits - FRONTIER_DRAGON.strike],
+      [3, FRONTIER_GUARD.hits],
+    ]);
+    expect(out.state.camps[0]?.archersHealing).toHaveLength(1);
+    expect(out.state.hazards.encounter?.wounded).toBe(1);
+  });
+
+  it('with no hits left it is beaten: gone for good, the morning over at once, an accomplishment', () => {
+    const landed = end(morning(field(0, 0, 1)));
+    const w = withTroops(landed, [{ x: BAIT_AT.x + 1, y: BAIT_AT.y }]);
+    const out = frontierAct(w, { kind: 'strikeDragon', troop: 1 });
+    expect(out.done).toBe(true);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.state.hazards.encounter).toBe(null);
+    expect(out.dragon).toMatchObject({ beaten: true, hitsLeft: 0 });
+    expect(out.feats).toContain('dragon-slayer');
+    // The animal it had landed on is not eaten.
+    expect(out.state.animals).toHaveLength(1);
+  });
+
+  it('keeps the hits it has lost from one morning to the next', () => {
+    // Two animals in the open, so it does not fly off after the first.
+    const f = field();
+    const herd = [
+      { id: 1, ...BAIT_AT, restTaps: 3 },
+      { id: 2, x: MID - 4, y: MID, restTaps: 3 },
+    ];
+    const landed = end(morning({ ...f, animals: herd, nextAnimalId: 3 }));
+    const w = withTroops(landed, [{ x: BAIT_AT.x + 1, y: BAIT_AT.y }]);
+    let over = end(must(w, { kind: 'strikeDragon', troop: 1 }));
+    while (over.hazards.encounter !== null && over.animals.length > 1) over = end(over);
+    expect(over.animals).toHaveLength(1);
+    expect(over.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
+  });
+});
+
+describe('the sword', () => {
+  it('no longer drives a dragon off: a tap on one does nothing and costs nothing', () => {
+    const w = withDragon(world({ inventory: { sword: 1 } }), MID + 3, MID);
+    expect(previewTap(w, MID + 3, MID).kind).toBe('dragon');
+    const out = frontierAct(w, { kind: 'tap', x: MID + 3, y: MID });
     expect(out.done).toBe(false);
-    expect(out.refusal).toBe('needsSword');
-    expect(out.state).toBe(w);
+    expect(out.state.hazards.dragons).toHaveLength(1);
+    expect(out.state.tapsLeft).toBe(w.tapsLeft);
   });
 
   it('is made at a smelter from 3 iron ingots and 2 wood, or bought from a level-3 camp', () => {
@@ -206,142 +461,5 @@ describe('the sword (hazards plan, section 4)', () => {
     ]);
     const lot = FRONTIER_MARKET.buyPrices.find((l) => l.item === 'sword');
     expect(lot).toMatchObject({ coins: 60, fromLevel: 3 });
-  });
-});
-
-describe('a dragon in the day (owner, after the 0.25.0 build: "Let\'s make dragons more dangerous")', () => {
-  // "They fly to trees, grass, or animals and set them on fire or eat them on
-  // every 1-3 taps. 1 of 20 attacks will be your camp." Asked: the nearest
-  // to it; a camp attack sets the camp on fire and takes an upgrade at once.
-  /** `state` with its dragon about to attack (1 tap of rest left) on (x, y), and generator seed `s`. */
-  const ready = (state: FrontierState, x: number, y: number, s = 1): FrontierState => {
-    const w = withDragon(state, x, y);
-    return { ...w, rng: { s } };
-  };
-
-  it('rests 1 to 3 taps, and attacks 1 time in 20 a camp', () => {
-    expect(FRONTIER_DRAGON.restTaps).toEqual([1, 3]);
-    expect(FRONTIER_DRAGON.campChance).toBe(1 / 20);
-  });
-
-  it("flies to the nearest grass or tree in the camps' light and sets it on fire, after any tap", () => {
-    // Owner, after the 0.26.0 build: "The dragon showed up but I couldn't see
-    // it." Asked: it attacks only inside the camps' light. The grass at 6,3
-    // is nearer but out of the light: it is left alone.
-    const grass = { x: 9, y: 3 };
-    expect(coverLevelAt(world().camps, 6, 3)).toBe(0);
-    expect(coverLevelAt(world().camps, grass.x, grass.y)).toBeGreaterThan(0);
-    const base = world({
-      inventory: { grass: 9 },
-      features: [
-        { x: 6, y: 3, feature: GRASS },
-        { ...grass, feature: GRASS },
-        { x: 3, y: 12, feature: GRASS },
-      ],
-    });
-    let burns = 0;
-    let camps = 0;
-    for (let seed = 1; seed <= 400; seed += 1) {
-      // Making hay is a tap too: not only mining.
-      const out = frontierAct(ready(base, 3, 3, seed), { kind: 'make', recipe: 'hay' });
-      expect(out.done).toBe(true);
-      const attack = out.attacks?.[0];
-      if (attack === undefined) throw new Error('the dragon attacked');
-      if (attack.kind === 'camp') {
-        camps += 1;
-        continue;
-      }
-      burns += 1;
-      expect(attack).toMatchObject({ kind: 'burn', ...grass });
-      expect(out.state.hazards.fires[grass.x + SIDE * grass.y]).toBe(true);
-      expect(out.state.hazards.dragons[0]).toMatchObject(grass);
-      const rest = out.state.hazards.dragons[0]?.restTaps ?? 0;
-      expect(rest).toBeGreaterThanOrEqual(1);
-      expect(rest).toBeLessThanOrEqual(3);
-    }
-    // About 1 in 20 goes for a camp.
-    expect(camps).toBeGreaterThan(400 * 0.02);
-    expect(camps).toBeLessThan(400 * 0.1);
-    expect(burns + camps).toBe(400);
-  });
-
-  it('eats the nearest animal, if one is nearer than any grass or tree', () => {
-    const animal: FrontierAnimal = { id: 7, x: 8, y: 10, restTaps: 99 };
-    const base = {
-      ...world({ inventory: { grass: 9 }, features: [{ x: 9, y: 3, feature: GRASS }] }),
-      animals: [animal],
-    };
-    for (let seed = 1; seed <= 40; seed += 1) {
-      const out = frontierAct(ready(base, 8, 8, seed), { kind: 'make', recipe: 'hay' });
-      const attack = out.attacks?.[0];
-      if (attack?.kind === 'camp') continue;
-      expect(attack).toMatchObject({ kind: 'eat', x: 8, y: 10 });
-      expect(out.state.animals).toEqual([]);
-    }
-  });
-
-  it('on a camp attack sets the camp on fire and takes an upgrade at once', () => {
-    const base = {
-      ...world({ inventory: { grass: 9 } }),
-      camps: world().camps.map((c) => ({ ...c, level: 2 })),
-    };
-    let seen = false;
-    for (let seed = 1; seed <= 400 && !seen; seed += 1) {
-      const out = frontierAct(ready(base, 3, 3, seed), { kind: 'make', recipe: 'hay' });
-      const attack = out.attacks?.[0];
-      if (attack?.kind !== 'camp') continue;
-      seen = true;
-      expect(attack).toMatchObject({ campId: 1, x: MID, y: MID, upgradesLost: 1 });
-      expect(out.state.camps[0]?.level).toBe(1);
-      expect(out.state.hazards.fires[MID + SIDE * MID]).toBe(true);
-      expect(out.state.hazards.dragons[0]).toMatchObject({ x: MID, y: MID });
-    }
-    expect(seen).toBe(true);
-  });
-
-  it('with nothing in the light to attack, stays put', () => {
-    const base = world({ inventory: { grass: 9 }, features: [{ x: 1, y: 1, feature: GRASS }] });
-    for (let seed = 1; seed <= 40; seed += 1) {
-      const out = frontierAct(ready(base, 3, 3, seed), { kind: 'make', recipe: 'hay' });
-      const attack = out.attacks?.[0];
-      if (attack?.kind === 'camp') continue;
-      expect(attack).toBeUndefined();
-      expect(out.state.hazards.dragons[0]).toMatchObject({ x: 3, y: 3 });
-    }
-  });
-
-  it('counts down 1 a tap, and not on what costs no tap', () => {
-    const base = world({ inventory: { grass: 9 } });
-    const waiting = {
-      ...withDragon(base, 3, 3),
-      hazards: {
-        ...withDragon(base, 3, 3).hazards,
-        dragons: [{ id: 1, x: 3, y: 3, dx: 1, dy: 0, restTaps: 3 }],
-      },
-    };
-    const once = frontierAct(waiting, { kind: 'make', recipe: 'hay' });
-    expect(once.attacks ?? []).toEqual([]);
-    expect(once.state.hazards.dragons[0]?.restTaps).toBe(2);
-    // Dropping nothing, or a refused action: no tap, no count.
-    const refused = frontierAct(once.state, { kind: 'make', recipe: 'nothing' });
-    expect(refused.done).toBe(false);
-  });
-
-  it('comes in at the edge heading across the map', () => {
-    for (let seed = 1; seed <= 300; seed += 1) {
-      const night = nightOfDragons(
-        { ...world(), shift: FRONTIER_DRAGON.fromShift },
-        createRng(seed),
-      );
-      const d = night.state.hazards.dragons[0];
-      if (!night.came || d === undefined) continue;
-      if (d.x === 0) expect(d.dx).toBe(1);
-      if (d.x === SIDE - 1) expect(d.dx).toBe(-1);
-      if (d.y === 0) expect(d.dy).toBe(1);
-      if (d.y === SIDE - 1) expect(d.dy).toBe(-1);
-      expect(d.dx !== 0 || d.dy !== 0).toBe(true);
-      expect(d.restTaps).toBeGreaterThanOrEqual(1);
-      expect(d.restTaps).toBeLessThanOrEqual(3);
-    }
   });
 });

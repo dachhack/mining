@@ -2,7 +2,15 @@
 // accomplishment system." Asked: per run, each worth family glory).
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_FEATS, FRONTIER_STANDINGS } from '../../src/data/frontier';
-import { createFrontier, frontierAct, gloryOf, standingOf, startRaid } from '../../src/engine';
+import {
+  createFrontier,
+  frontierAct,
+  gloryOf,
+  standingOf,
+  startDragonFight,
+  startRaid,
+} from '../../src/engine';
+import { createRng } from '../../src/engine/rng';
 import type { FrontierState } from '../../src/engine';
 import { GRASS } from '../../src/engine/frontier/state';
 import { MID, world } from './frontierHelpers';
@@ -61,15 +69,30 @@ describe('accomplishments', () => {
       id: 1,
     });
     expect(up.feats).toContain('level-2');
-    // A dragon driven off.
-    const dragon = {
-      ...world({ inventory: { sword: 1 } }),
-      hazards: {
-        ...world().hazards,
-        dragons: [{ id: 1, x: MID + 3, y: MID, dx: 1, dy: 0, restTaps: 3 }],
+    // A dragon beaten by a troop (engine 0.43.0: it was driven off with a sword).
+    // A sheep in the open is what it comes for.
+    const lair = world({
+      everywhere: GRASS,
+      animals: [{ id: 1, x: MID + 4, y: MID, restTaps: 3 }],
+    });
+    const dragon = startDragonFight(
+      {
+        ...lair,
+        camps: lair.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
+        hazards: { ...lair.hazards, dragons: [{ id: 1, x: 0, y: MID, hits: 1 }] },
       },
-    };
-    expect(act(dragon, { kind: 'tap', x: MID + 3, y: MID }).feats).toContain('dragon-slayer');
+      createRng(3),
+    );
+    const mark = dragon.hazards.encounter?.dragon?.target ?? { x: 0, y: 0 };
+    // A free square beside the mark, off the camp's ground if the mark is the camp.
+    const beside =
+      [-2, 2]
+        .map((d) => ({ x: mark.x + (mark.x === MID ? d : Math.sign(d)), y: mark.y }))
+        .find((p) => frontierAct(dragon, { kind: 'deployTroop', id: 1, x: p.x, y: p.y }).done) ??
+      mark;
+    const sent = act(dragon, { kind: 'deployTroop', id: 1, x: beside.x, y: beside.y }).state;
+    const landed = act(sent, { kind: 'endRound' }).state;
+    expect(act(landed, { kind: 'strikeDragon', troop: 1 }).feats).toContain('dragon-slayer');
     // A relic in the store: the first heirloom home.
     const relic = world({ inventory: { relic: 1, wood: 9, apple: 9 } });
     expect(act(relic, { kind: 'endShift' }).feats).toContain('first-relic');
