@@ -32,6 +32,11 @@
 //   too. Its hits are kept from one morning to the next. With none left it
 //   is beaten: gone for good, and the encounter is over at once.
 // - After its last attack it stays on its edge square until the next morning.
+// - It stays for the animals (owner, on the build of pull request 205: "The
+//   dragon should fly off after only a few rounds if there are no animals or
+//   animals in pens"): after a breath, with no roaming animal left in the
+//   camps' light, it flies off the map. It is not beaten, and another may
+//   come as the first did. Animals in a pen are not bait.
 //
 // The rolls use the night's generator (the first target) and the state's own
 // (the later ones). The numbers are in src/data/frontier.ts.
@@ -62,6 +67,8 @@ export interface DragonMorning {
   attacks: DragonAttack[];
   /** True if the troops beat it: it is gone for good. */
   beaten: boolean;
+  /** True if it flew off the map, with no animal in the open to stay for. */
+  left: boolean;
   /** Hits it can still take (0 if beaten). */
   hitsLeft: number;
   /** Troops it wounded. */
@@ -99,6 +106,15 @@ function nearestSquare(
   }
   if (best.length === 0) return null;
   return best[best.length === 1 ? 0 : nextInt(rng, best.length)] ?? null;
+}
+
+/** True if a roaming animal stands in the camps' light, not on a burning square: what a dragon stays for. */
+export function dragonBait(state: FrontierState): boolean {
+  const width = state.cube.size.x;
+  const lit = coverLevels(state.camps, width, state.cube.size.y);
+  return state.animals.some(
+    (a) => state.hazards.fires[a.x + width * a.y] !== true && (lit[a.x + width * a.y] ?? 0) > 0,
+  );
 }
 
 /** What `dragon` goes for next on `state` (see the top of this file), drawn with `rng`; `null`: nothing to attack. */
@@ -212,12 +228,18 @@ function withDragon(
 }
 
 /** What the morning came to. */
-function morningOf(state: FrontierState, e: FrontierEncounter, fight: DragonFight): DragonMorning {
+function morningOf(
+  state: FrontierState,
+  e: FrontierEncounter,
+  fight: DragonFight,
+  left = false,
+): DragonMorning {
   const dragon = state.hazards.dragons.find((d) => d.id === fight.dragonId);
   return {
     dragonId: fight.dragonId,
     attacks: fight.attacks,
-    beaten: dragon === undefined,
+    beaten: dragon === undefined && !left,
+    left,
     hitsLeft: dragon?.hits ?? 0,
     wounded: e.wounded,
   };
@@ -314,6 +336,15 @@ export function endDragonRound(state: FrontierState): {
   const attacks = attack === null ? fight.attacks : [...fight.attacks, attack];
   const after: FrontierEncounter = { ...e, troops: fresh(troops), wounded: e.wounded + wounded };
   const passesLeft = fight.passesLeft - 1;
+  // With no animal in the open to stay for, it flies off the map.
+  if (!dragonBait(next)) {
+    const dragons = next.hazards.dragons.filter((d) => d.id !== dragon.id);
+    const gone = { ...next, hazards: { ...next.hazards, dragons, encounter: null } };
+    return {
+      state: gone,
+      morning: morningOf(gone, after, { ...fight, passesLeft, attacks }, true),
+    };
+  }
   const rng = { ...next.rng };
   const moved = next.hazards.dragons.find((d) => d.id === dragon.id) ?? dragon;
   const again = passesLeft > 0 ? dragonTarget(next, moved, rng) : null;

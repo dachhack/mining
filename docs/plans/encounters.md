@@ -77,6 +77,9 @@ encounter "Each morning" a dragon is on the map, beaten by "Troops only",
   any tree or grass. 1 attack in 20 is the nearest camp.
 - 6 hits beat it, kept from morning to morning. Beaten, it is gone for
   good. The sword no longer drives it off; a tap on it does nothing.
+- It stays for the animals: after a breath with no roaming animal left in
+  the light it flies off the map, not beaten (owner, on the build of pull
+  request 205). Penned animals are not bait.
 - Troops deploy anywhere in the camps' light against a dragon.
 - A morning with a raid has no dragon encounter: it waits a day.
 - This replaces its night flight and its attack every 1 to 3 taps.

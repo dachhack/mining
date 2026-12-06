@@ -160,15 +160,21 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     expect(w.hazards.fires[GRASS_AT.x + SIDE * GRASS_AT.y]).not.toBe(true);
     const out = frontierAct(w, { kind: 'endRound' });
     expect(out.state.hazards.fires[GRASS_AT.x + SIDE * GRASS_AT.y]).toBe(true);
-    expect(out.state.hazards.dragons[0]).toMatchObject(EDGE);
-    // The one grass is burning: nothing is left to attack, so the morning is over.
+    // No animal to eat: the morning is over, and it has flown off the map.
     expect(out.state.hazards.encounter).toBe(null);
-    expect(out.dragon).toMatchObject({ beaten: false, hitsLeft: FRONTIER_DRAGON.hits });
+    expect(out.dragon).toMatchObject({ beaten: false, left: true });
     expect(out.dragon?.attacks).toEqual([{ dragonId: 1, kind: 'burn', ...GRASS_AT }]);
   });
 
   it(`makes ${FRONTIER_DRAGON.passes} attacks, then waits on the edge for the next morning`, () => {
-    const many = world({ everywhere: GRASS });
+    // Animals enough in the open to keep it: with none it flies off (below).
+    const herd = [0, 1, 2, 3, 4].map((i) => ({
+      id: i + 1,
+      x: MID - 4 + 2 * i,
+      y: MID + 4,
+      restTaps: 3,
+    }));
+    const many = world({ everywhere: GRASS, animals: herd });
     let w = morning(withDragon(many));
     let last = frontierAct(w, { kind: 'endRound' });
     let rounds = 1;
@@ -179,6 +185,7 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     }
     expect(rounds).toBe(2 * FRONTIER_DRAGON.passes);
     expect(last.dragon?.attacks).toHaveLength(FRONTIER_DRAGON.passes);
+    expect(last.dragon?.left).toBe(false);
     const d = last.state.hazards.dragons[0];
     expect(d?.x === 0 || d?.y === 0 || d?.x === SIDE - 1 || d?.y === SIDE - 1).toBe(true);
   });
@@ -193,6 +200,38 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     begun = end(end(begun));
     expect(begun.animals).toEqual([]);
     expect(begun.hazards.fires[MID - 4 + SIDE * MID]).not.toBe(true);
+  });
+
+  // Owner, on the build of pull request 205: "The dragon should fly off after
+  // only a few rounds if there are no animals or animals in pens".
+  it('with no animal in the open it makes one attack and flies off the map: not beaten, no accomplishment', () => {
+    const penned = world({ everywhere: GRASS });
+    const w = morning(
+      withDragon({ ...penned, camps: penned.camps.map((c) => ({ ...c, level: 2 })) }),
+    );
+    const out = frontierAct(end(w), { kind: 'endRound' });
+    expect(out.state.hazards.encounter).toBe(null);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon).toMatchObject({ beaten: false, left: true });
+    expect(out.dragon?.attacks).toHaveLength(1);
+    expect(out.feats ?? []).not.toContain('dragon-slayer');
+  });
+
+  it('it stays while there is an animal in the open, and flies off once it has eaten the last', () => {
+    const w = world({
+      everywhere: GRASS,
+      animals: [
+        { id: 1, x: MID - 4, y: MID, restTaps: 3 },
+        { id: 2, x: MID + 4, y: MID, restTaps: 3 },
+      ],
+    });
+    const first = end(end(morning(withDragon(w))));
+    expect(first.animals).toHaveLength(1);
+    expect(first.hazards.encounter?.dragon?.phase).toBe('circling');
+    const out = frontierAct(end(first), { kind: 'endRound' });
+    expect(out.state.animals).toEqual([]);
+    expect(out.state.hazards.dragons).toEqual([]);
+    expect(out.dragon?.left).toBe(true);
   });
 
   it('1 time in 20 the target is the nearest camp: it is set on fire and loses an upgrade', () => {
@@ -262,10 +301,11 @@ describe('troops against a dragon', () => {
       { id: 2, kind: 'archer', hits: FRONTIER_ARCHER.hits, x: GRASS_AT.x, y: GRASS_AT.y + 1 },
       { id: 3, x: GRASS_AT.x + 2, y: GRASS_AT.y },
     ]);
-    // More grass, so the morning goes on and the troops are still on the map.
+    // An animal in the open, so the morning goes on and the troops are still on the map.
     const more: FrontierState = {
       ...w,
-      features: w.features.map((f, i) => (i === MID + 4 + SIDE * (MID + 4) ? GRASS : f)),
+      animals: [{ id: 1, x: MID - 4, y: MID, restTaps: 3 }],
+      nextAnimalId: 2,
     };
     const out = frontierAct(more, { kind: 'endRound' });
     const troops = out.state.hazards.encounter?.troops ?? [];
@@ -292,10 +332,17 @@ describe('troops against a dragon', () => {
   });
 
   it('keeps the hits it has lost from one morning to the next', () => {
-    const landed = end(morning(field()));
+    // Two animals in the open, so it does not fly off after the first.
+    const f = field();
+    const herd = [
+      { id: 1, ...GRASS_AT, restTaps: 3 },
+      { id: 2, x: MID - 4, y: MID, restTaps: 3 },
+    ];
+    const landed = end(morning({ ...f, animals: herd, nextAnimalId: 3 }));
     const w = withTroops(landed, [{ x: GRASS_AT.x + 1, y: GRASS_AT.y }]);
-    const over = end(must(w, { kind: 'strikeDragon', troop: 1 }));
-    expect(over.hazards.encounter).toBe(null);
+    let over = end(must(w, { kind: 'strikeDragon', troop: 1 }));
+    while (over.hazards.encounter !== null && over.animals.length > 1) over = end(over);
+    expect(over.animals).toHaveLength(1);
     expect(over.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
   });
 });

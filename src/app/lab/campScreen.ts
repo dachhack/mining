@@ -5924,6 +5924,12 @@ export function mountCampLab(
         return;
       }
       const m = result.dragon;
+      if (m.left) {
+        setHint('🐉 No animals in the open: the dragon has flown off.', true);
+        showTutorial();
+        openMarket();
+        return;
+      }
       setHint(
         `🐉 The dragon is done for today${m.wounded > 0 ? `; ${m.wounded} wounded` : ''}. ${m.hitsLeft} more ${m.hitsLeft === 1 ? 'hit beats' : 'hits beat'} it.`,
         true,

@@ -127,6 +127,7 @@ import {
   troopsOf,
 } from '../src/engine';
 import { animalsOnTaps } from '../src/engine/frontier/animals';
+import { dragonBait } from '../src/engine/frontier/dragons';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
 import { NO_FEATURE, cropOf, isTree } from '../src/engine/frontier/state';
 import { fullCrop } from '../src/engine/frontier/surface';
@@ -492,9 +493,11 @@ export function checkStep(
     }
     for (const d of before.hazards.dragons) {
       if (after.hazards.dragons.some((a) => a.id === d.id)) continue;
-      // Only the troops' last strike takes a dragon off the map (dragons.ts).
-      if (!(verb === 'strikeDragon' && outcome.dragon?.beaten === true))
-        say(`dragon ${d.id} left by "${step}"`);
+      // Only the troops' last strike takes a dragon off the map, or the end
+      // of a round with no animal in the open to stay for (dragons.ts).
+      const beaten = verb === 'strikeDragon' && outcome.dragon?.beaten === true;
+      const flewOff = verb === 'endRound' && outcome.dragon?.left === true && !dragonBait(after);
+      if (!beaten && !flewOff) say(`dragon ${d.id} left by "${step}"`);
     }
   }
 

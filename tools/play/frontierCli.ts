@@ -396,7 +396,7 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         )
         .join('; ');
       lines.push(
-        `The dragon's morning is over: it ${did || 'did nothing'}. ${morning.wounded} troop(s) wounded. It can take ${morning.hitsLeft} more hit(s) and waits on the edge. The day can start.`,
+        `The dragon's morning is over: it ${did || 'did nothing'}. ${morning.wounded} troop(s) wounded. ${morning.left ? 'With no animal in the open to stay for, it flew off the map.' : `It can take ${morning.hitsLeft} more hit(s) and waits on the edge.`} The day can start.`,
       );
     } else if (e?.dragon != null) {
       const d = outcome.state.hazards.dragons.find((x) => x.id === e.dragon?.dragonId);

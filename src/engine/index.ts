@@ -697,6 +697,7 @@ export type { TradeRefusal, TradeSide } from './frontier/market';
 export { endFrontierShift, frontierAct, upkeepDue } from './frontier/shift';
 export type { FrontierAction, FrontierOutcome, ShiftReport } from './frontier/shift';
 export {
+  dragonBait,
   dragonStrikeRefusal,
   dragonTarget,
   endDragonRound,

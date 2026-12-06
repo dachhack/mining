@@ -95,7 +95,7 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   const guarded: FrontierState = {
     ...start,
     camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
-    // No animals to bait it away: it marks the nearest grass or tree.
+    // No animals to bait it away: it marks the nearest grass or tree, and leaves after one attack.
     animals: [],
     hazards: {
       ...start.hazards,
@@ -148,10 +148,13 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   await expect(page.getByTestId('lab-hint')).toContainText(
     `${FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike} more will beat it`,
   );
-  // It breathes (its breath is a sprite of its own), and marks the next square.
+  // It breathes (its breath is a sprite of its own). With no animal in the
+  // open to stay for, it then flies off the map (owner, on the build of pull
+  // request 205).
   await page.getByTestId('lab2-end-shift').click();
   await expect(canvas).toHaveAttribute('data-breaths', '1');
-  await expect(canvas).toHaveAttribute('data-dragon-fight', /^circling \d+,\d+ 2$/);
+  await expect(page.getByTestId('lab-hint')).toContainText('the dragon has flown off');
+  await expect(canvas).toHaveAttribute('data-dragons', '');
 });
 
 test('making in the recipe book: the row says how many you have, and shows what was just made', async ({

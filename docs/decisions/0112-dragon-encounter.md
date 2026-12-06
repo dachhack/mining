@@ -22,6 +22,16 @@ state version 39. The owner chose, asked on 2026-12-06:
   count are gone from the state.
 - The feat "Dragon-slayer" is earned by beating one with troops.
 
+## It flies off with nothing to eat
+
+The owner, on the build of pull request 205: "The dragon should fly off
+after only a few rounds if there are no animals or animals in pens". After a
+breath, with no roaming animal left in the camps' light, the dragon is taken
+off the map and the morning is over (`dragonBait`; `DragonMorning.left`). So
+with the animals penned it makes one attack (two rounds) and goes. It is not
+beaten, earns no feat, and another may come by the same nightly roll
+(question 223).
+
 ## Defaults chosen here (question 222)
 
 - 6 hits to beat it; its breath scorches troops on or beside the square for
