@@ -41,6 +41,7 @@ export function hashFrontier(state: FrontierState): string {
       boardUsed: state.boardUsed,
       feats: state.feats,
       marketOpen: state.marketOpen,
+      trends: state.trends,
       hazards: state.hazards,
       buildings: state.buildings,
       mushrooms: state.mushrooms,

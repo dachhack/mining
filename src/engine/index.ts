@@ -43,6 +43,8 @@ import type { GameState } from './state';
  * of such changes between two playtest rounds (CLAUDE.md).
  * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
+ * 0.44.0: after the 339 build: price trends: a resource's demand goes up or down for 1 to 7
+ *        days, changing what the market pays and sells and what contracts pay; state version 40.
  * 0.43.0: after the 330 build: a dragon attacks in a morning encounter (3 passes: mark, land,
  *        breathe), not on taps or at night; only troops beat it, a sword no longer drives it
  *        off (encounters PR 4); state version 39.
@@ -109,7 +111,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.43.0';
+export const ENGINE_VERSION = '0.44.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -621,6 +623,7 @@ export {
   contractPay,
   marketCanFill,
   contractPayPercent,
+  contractTrendPercent,
   deliverContract,
   deliverRefusal,
   dropContract,
@@ -691,8 +694,12 @@ export {
   nextMarketShift,
   trade,
   tradeRefusal,
+  lotNow,
 } from './frontier/market';
 export type { TradeRefusal, TradeSide } from './frontier/market';
+// Price trends (decision note 0113).
+export { nightOfTrends, trendOf, trendsNow } from './frontier/trends';
+export type { TrendNight } from './frontier/trends';
 // Shifts (plan A4).
 export { endFrontierShift, frontierAct, upkeepDue } from './frontier/shift';
 export type { FrontierAction, FrontierOutcome, ShiftReport } from './frontier/shift';
@@ -731,6 +738,7 @@ export type {
   FrontierBuilding,
   BuildingKind,
   FrontierHeldContract,
+  FrontierTrend,
   FrontierPump,
   FrontierState,
 } from './frontier/state';

@@ -93,6 +93,7 @@ import type {
   FrontierCamp,
   FrontierHazards,
   FrontierHeldContract,
+  FrontierTrend,
   FrontierState,
   FrontierStatus,
   GameState,
@@ -157,6 +158,8 @@ export interface CampTurn {
   feats: string[];
   /** True while the market is open, after a market day's night (progression, market scene). */
   marketOpen: boolean;
+  /** The price trends running (the engine's trends.ts). */
+  trends: FrontierTrend[];
 }
 
 /** A fresh run: shift 1, a full shift of taps. */
@@ -170,6 +173,7 @@ export function firstTurn(): CampTurn {
     boardUsed: [],
     feats: [],
     marketOpen: false,
+    trends: [],
   };
 }
 
@@ -253,6 +257,7 @@ export function toFrontier(world: CampWorld): FrontierState {
     boardUsed: world.turn.boardUsed,
     feats: world.turn.feats,
     marketOpen: world.turn.marketOpen,
+    trends: world.turn.trends,
     hazards: world.hazards,
     buildings: world.buildings,
     mushrooms: world.mushrooms,
@@ -301,6 +306,7 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
       boardUsed: state.boardUsed,
       feats: state.feats,
       marketOpen: state.marketOpen,
+      trends: state.trends,
     },
     hazards: state.hazards,
     buildings: state.buildings,

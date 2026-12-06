@@ -594,6 +594,7 @@ export function createFrontier(seed: number): FrontierState {
     boardUsed: [],
     feats: [],
     marketOpen: false,
+    trends: [],
     hazards: noHazards(cube.size.x * cube.size.y),
     buildings: [],
     mushrooms: new Array<boolean>(cube.size.x * cube.size.y).fill(false),

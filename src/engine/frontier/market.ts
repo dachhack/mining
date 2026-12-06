@@ -19,13 +19,14 @@
 // The numbers are in src/data/frontier.ts.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_MARKET, FRONTIER_MINERS } from '../../data/frontier';
+import { FRONTIER_MARKET, FRONTIER_MINERS, FRONTIER_TRENDS } from '../../data/frontier';
 import type { FrontierLot } from '../../data/frontier';
 import { canAfford, pay } from './camps';
 import { tapsPerShift } from './crew';
 import { gained } from './surface';
 import { contractStage } from './contracts';
 import type { FrontierState } from './state';
+import { trendOf } from './trends';
 
 /** The highest level of any camp standing; 1 if none stands. */
 export function bestCampLevel(state: FrontierState): number {
@@ -77,6 +78,22 @@ export function marketLot(side: TradeSide, item: string): FrontierLot | null {
 }
 
 /**
+ * The lot of `item` the market trades on `side` this shift, with its price
+ * trend (trends.ts): selling, demand up pays FRONTIER_TRENDS.upSellTimes
+ * times the coins, and demand down takes downSellTimes times the goods for
+ * the same coins. Buying is at the usual price (and not at all while demand
+ * is up: `tradeRefusal`, 'scarce'). `null` if the market does not trade it.
+ */
+export function lotNow(state: FrontierState, side: TradeSide, item: string): FrontierLot | null {
+  const lot = marketLot(side, item);
+  if (lot === null || side === 'buy') return lot;
+  const trend = trendOf(state, item);
+  if (trend === 'up') return { ...lot, coins: lot.coins * FRONTIER_TRENDS.upSellTimes };
+  if (trend === 'down') return { ...lot, count: lot.count * FRONTIER_TRENDS.downSellTimes };
+  return lot;
+}
+
+/**
  * Why `lots` lots of `item` cannot be traded on `side` now, or `null` if they can:
  * - 'closed': the market is not open;
  * - 'unknown': the market does not trade that item that way;
@@ -87,10 +104,12 @@ export function marketLot(side: TradeSide, item: string): FrontierLot | null {
  *   item a second of which adds nothing (FRONTIER_MARKET.uselessWhenHeld);
  * - 'owned': buying, the store already holds an item that makes another of
  *   it useless (FRONTIER_MARKET.uselessWhenHeld: a tool, the sword);
+ * - 'scarce': buying, demand for the item is up (trends.ts): the market
+ *   has none to sell;
  * - 'cost': the store does not hold what the trade takes (the items to
  *   sell, or the coins to buy).
  */
-export type TradeRefusal = 'closed' | 'unknown' | 'notYet' | 'lots' | 'owned' | 'cost';
+export type TradeRefusal = 'closed' | 'unknown' | 'notYet' | 'lots' | 'owned' | 'scarce' | 'cost';
 
 export function tradeRefusal(
   state: FrontierState,
@@ -99,13 +118,14 @@ export function tradeRefusal(
   lots: number,
 ): TradeRefusal | null {
   if (!marketIsOpen(state)) return 'closed';
-  const lot = marketLot(side, item);
+  const lot = lotNow(state, side, item);
   if (lot === null) return 'unknown';
   if (bestCampLevel(state) < (lot.fromLevel ?? 1)) return 'notYet';
   if (lot.afterTier1 === true && (state.contractsDone[0] ?? 0) === 0) return 'notYet';
   if (contractStage(state) < (lot.fromStage ?? 1)) return 'notYet';
   if (!Number.isInteger(lots) || lots < 1) return 'lots';
   if (side === 'buy' && ownsUseful(state, item)) return 'owned';
+  if (side === 'buy' && trendOf(state, item) === 'up') return 'scarce';
   if (side === 'buy' && item in FRONTIER_MARKET.uselessWhenHeld && lots > 1) return 'lots';
   // No more miners than the crew holds (FRONTIER_MINERS.most).
   if (
@@ -155,7 +175,7 @@ export function trade(
   item: string,
   lots: number,
 ): FrontierState {
-  const lot = marketLot(side, item);
+  const lot = lotNow(state, side, item);
   if (lot === null || tradeRefusal(state, side, item, lots) !== null) {
     return state;
   }
@@ -174,8 +194,10 @@ export function trade(
  * day or the lot is open yet.
  */
 export function mostLots(state: FrontierState, side: TradeSide, item: string): number {
-  const lot = marketLot(side, item);
+  const lot = lotNow(state, side, item);
   if (lot === null) return 0;
+  // Demand is up: the market has none to sell.
+  if (side === 'buy' && trendOf(state, item) === 'up') return 0;
   const per = side === 'sell' ? lot.count : lot.coins;
   const held = side === 'sell' ? (state.inventory.get(item) ?? 0) : coinsHeld(state);
   const most = Math.floor(held / per);

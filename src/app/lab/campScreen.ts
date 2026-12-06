@@ -39,6 +39,7 @@ import {
   FRONTIER_LANTERN,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARKET,
+  FRONTIER_TRENDS,
   FRONTIER_PEN,
   FRONTIER_PHASES,
   FRONTIER_PICKAXE,
@@ -74,6 +75,9 @@ import {
   anyDeliverable,
   contractLimit,
   contractPay,
+  lotNow,
+  trendOf,
+  trendsNow,
   contractStage,
   contractsDelivered,
   gloryOf,
@@ -207,7 +211,7 @@ import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
 import type { Animal } from './surface';
 import { healingOf, readyTroops, troopsAt, troopsOf } from '../../engine';
-import type { FrontierDragon, FrontierTroop } from '../../engine';
+import type { FrontierDragon, FrontierTrend, FrontierTroop } from '../../engine';
 import {
   clayTexture,
   drawAnimal,
@@ -618,7 +622,15 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     // Which camp, what it needs, and what was short (unfedText.ts).
     unfedText(report.workCampsUnfed),
   ].join('');
-  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
+  // Price trends (owner, after the 339 build: "you hear a resource demand is
+  // trending up or down").
+  const trends = [
+    report.trendStarted === null ? '' : ` ${trendNews(report.trendStarted, turn.shift)}`,
+    ...report.trendsEnded.map(
+      (t) => ` Demand for ${itemName(t.item).toLowerCase()} is back to normal.`,
+    ),
+  ].join('');
+  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${trends}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
     return `${start}. That was the last shift: the run is over.`;
   }
@@ -628,6 +640,28 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     return `${start}: ${part}no ${lacking}, so this shift has ${report.tapsLost} fewer taps.${market}`;
   }
   return `${start}: ${paid === '' ? 'nothing due' : `paid ${paid}`}.${market}`;
+}
+
+/** "N days" a trend has left on `shift`, today counted. */
+function trendDays(trend: FrontierTrend, shift: number): string {
+  const days = trend.until - shift + 1;
+  return days === 1 ? 'today only' : `${days} days`;
+}
+
+/** The word of a price trend, as heard in the morning of `shift`. */
+function trendNews(trend: FrontierTrend, shift: number): string {
+  const name = itemName(trend.item).toLowerCase();
+  return trend.up
+    ? `📈 Word is, demand for ${name} is up (${trendDays(trend, shift)}): it sells and pays for more.`
+    : `📉 Word is, demand for ${name} is down (${trendDays(trend, shift)}): it sells and pays for less.`;
+}
+
+/** A price trend in one line, for the market and goals cards. */
+function trendLine(trend: FrontierTrend, shift: number): string {
+  const name = itemName(trend.item);
+  return trend.up
+    ? `📈 ${name}: demand up · ${trendDays(trend, shift)} · sells ×${FRONTIER_TRENDS.upSellTimes}, none to buy, contracts +${FRONTIER_TRENDS.contractUpPercent}%`
+    : `📉 ${name}: demand down · ${trendDays(trend, shift)} · sells for 1/${FRONTIER_TRENDS.downSellTimes}, contracts ${FRONTIER_TRENDS.contractDownPercent}%`;
 }
 
 /** What the place-camp tool says about a target the rules refuse. */
@@ -3630,8 +3664,20 @@ export function mountCampLab(
       section(`Contract board · you hold ${held.length} of ${contractLimit(state)}`);
       for (const offer of board) list.append(contractRow(offer, 'offer'));
     }
+    // The word at the market: what is in demand, and what is not (trends).
+    const trends = trendsNow(state);
+    if (trends.length > 0) {
+      section('Word at the market');
+      for (const trend of trends) {
+        const line = element('p', 'lab2-market-when', trendLine(trend, state.shift));
+        line.dataset['testid'] = `lab2-trend-${trend.item}`;
+        list.append(line);
+      }
+    }
     section('Sell');
-    for (const lot of FRONTIER_MARKET.sellPrices) {
+    for (const base of FRONTIER_MARKET.sellPrices) {
+      // Today's lot, with its price trend.
+      const lot = lotNow(state, 'sell', base.item) ?? base;
       if ((world.lab.counts.get(lot.item) ?? 0) > 0) list.append(marketRow('sell', lot));
     }
     section('Buy');
@@ -3771,6 +3817,16 @@ export function mountCampLab(
       );
     }
     // Accomplishments: this run's, with its glory and the family's standing.
+    // Price trends, so they are known between market days too.
+    const trends = trendsNow(state);
+    if (trends.length > 0) {
+      section('Prices');
+      for (const trend of trends) {
+        const line = element('p', 'lab2-market-when', trendLine(trend, state.shift));
+        line.dataset['testid'] = `lab2-goals-trend-${trend.item}`;
+        list.append(line);
+      }
+    }
     const glory = gloryOf(state);
     const featsHead = element(
       'span',
@@ -3939,12 +3995,18 @@ export function mountCampLab(
     have.dataset['testid'] = `lab2-${side}-have-${lot.item}`;
     // A lot not on sale yet says when it will be (owner: "I have 5 coins but I
     // can't buy the apples": the button was off with no reason given).
+    const refused = side === 'buy' ? tradeRefusal(world, side, lot.item, 1) : null;
     const locked =
-      side === 'buy' && tradeRefusal(world, side, lot.item, 1) === 'notYet'
+      refused === 'notYet'
         ? lot.afterTier1 === true
           ? 'Unlocks after your first tier-1 contract'
           : `Unlocks with a level-${lot.fromLevel ?? 1} camp`
-        : null;
+        : refused === 'scarce'
+          ? 'None to be had: demand is up 📈'
+          : null;
+    // A price trend marks the row.
+    const trend = trendOf(toFrontier(world), lot.item);
+    const mark = trend === 'up' ? ' 📈' : trend === 'down' ? ' 📉' : '';
     // The lab's own icon for the item, else the icon of the block that yields it.
     const block = resourceEntries(new Map([[lot.item, 1]]))[0]?.iconBlock;
     const icon =
@@ -3953,7 +4015,7 @@ export function mountCampLab(
     const name = element(
       'span',
       'lab2-recipe-name',
-      side === 'sell' ? `${goods} → ${coins}` : `${coins} → ${goods}`,
+      (side === 'sell' ? `${goods} → ${coins}` : `${coins} → ${goods}`) + mark,
     );
     // What it does, behind an info chip (owner: "Maybe do it in an info chip to save space").
     const info = itemInfo(lot.item);

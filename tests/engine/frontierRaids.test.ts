@@ -183,7 +183,8 @@ describe('marauders (hazards plan, section 5)', () => {
     for (let night = 0; night < 80 && !seen; night += 1) {
       const out = frontierAct(state, { kind: 'endShift' });
       const coming = out.report?.raidComing ?? null;
-      expect(out.state.hazards.encounter === null).toBe(coming === null);
+      // (A dragon's morning is an encounter too: only a raid's is looked at here.)
+      expect(out.state.hazards.encounter?.kind === 'raid').toBe(coming !== null);
       if (coming !== null) {
         seen = true;
         expect(coming.campId).toBe(1);
@@ -192,7 +193,7 @@ describe('marauders (hazards plan, section 5)', () => {
       state = {
         ...out.state,
         marketOpen: false,
-        hazards: { ...out.state.hazards, encounter: null },
+        hazards: { ...out.state.hazards, encounter: null, dragons: [] },
       };
     }
     expect(seen).toBe(true);

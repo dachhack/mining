@@ -5,6 +5,7 @@
 import { campRadius } from '../../src/engine';
 import {
   FRONTIER_AXE,
+  FRONTIER_TRENDS,
   FRONTIER_CROPS,
   FRONTIER_SAW_HOUSE,
   FRONTIER_MINERS,
@@ -155,6 +156,9 @@ export function frontierHelpText(): string {
     '  (on the shifts that are multiples of that), after the night and before the day. "sell ITEM N" sells N lots',
     '  for coins, "buy ITEM N" buys N lots, "take ID" takes a contract; none costs a tap. "leave" closes the market',
     '  and the day starts. Nothing else can be done while it is open, and it does not open again until the next market day.',
+    `- Price trends: each night there is a ${Math.round(FRONTIER_TRENDS.chance * 100)}% chance you hear that demand for a resource is up or down, for ${FRONTIER_TRENDS.minDays} to ${FRONTIER_TRENDS.maxDays} days (at most ${FRONTIER_TRENDS.most} at once).`,
+    `  Demand up: the market pays ${FRONTIER_TRENDS.upSellTimes} times the coins for it and has none to sell, and a contract asking for it pays ${FRONTIER_TRENDS.contractUpPercent}% more.`,
+    `  Demand down: the market wants ${FRONTIER_TRENDS.downSellTimes} times as much of it for the same coins, and a contract asking for it pays ${-FRONTIER_TRENDS.contractDownPercent}% less. "look" lists them.`,
     `- Farming: cut grass grows back ${FRONTIER_SHIFT.grassRegrowShifts} shifts later if grass grows beside it (a patch cut bare stays bare).`,
     '  Saplings, apple saplings and maple saplings come only from the market.',
     `  "plant X,Y sapling" plants one on lit surface dirt or a stump (1 tap): a tree in ${FRONTIER_SAPLINGS.saplingGrowShifts} shifts,`,

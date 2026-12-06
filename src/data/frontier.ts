@@ -1039,6 +1039,52 @@ export const FRONTIER_MARKET = {
   ] as FrontierLot[],
 };
 
+/**
+ * Price trends (decision note 0113). The owner, after the 339 build: "Daily
+ * there is a chance that you hear a resource demand is trending up or down.
+ * The demand change is in effect for 1 to 7 days and effects contract prices
+ * and availability of goods in the market."
+ *
+ * Each night, with a chance of `chance`, one resource of `items` not already
+ * trending starts a trend, up or down alike, for `minDays` to `maxDays`
+ * shifts, while fewer than `most` are running.
+ * - Up: selling it pays `upSellTimes` times the coins; the market has none
+ *   to sell; a contract asking for it pays `contractUpPercent` percent more.
+ * - Down: a coin takes `downSellTimes` times the goods; a contract asking
+ *   for it pays `contractDownPercent` percent (less).
+ */
+export const FRONTIER_TRENDS = {
+  chance: 0.25,
+  most: 3,
+  minDays: 1,
+  maxDays: 7,
+  upSellTimes: 2,
+  downSellTimes: 2,
+  contractUpPercent: 50,
+  contractDownPercent: -25,
+  items: [
+    'wood',
+    'grass',
+    'apple',
+    'animal',
+    'clay',
+    'stone',
+    'coal',
+    'rawIronOre',
+    'rawCopperOre',
+    'ironIngot',
+    'copperIngot',
+    'lumber',
+    'mushroom',
+    'wheat',
+    'corn',
+    'carrot',
+    'potato',
+    'syrup',
+    'cider',
+  ] as ItemId[],
+};
+
 // ----- Contracts (docs/plans/progression-phases.md, section 5; PR 5) -----
 
 /** A contract: the items it asks for, all delivered at once, and the coins it pays then. */

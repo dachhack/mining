@@ -55,6 +55,7 @@ import {
   FRONTIER_CONTRACT_TIMING,
   FRONTIER_MARKET,
   FRONTIER_STAGES,
+  FRONTIER_TRENDS,
 } from '../../data/frontier';
 import type { ItemStack } from '../../data';
 import type { FrontierContractDef } from '../../data/frontier';
@@ -65,6 +66,7 @@ import { worldCanFill, worldStock } from './stock';
 import { gained } from './surface';
 import { deepestDug } from './raids';
 import type { FrontierHeldContract, FrontierState } from './state';
+import { trendOf } from './trends';
 
 /** True if `state` has reached the milestone `needs` names (FRONTIER_STAGES). */
 function milestoneReached(
@@ -344,13 +346,33 @@ export function contractPayPercent(state: FrontierState, id: string): number {
 
 /**
  * The coins contract `id` would pay if delivered on this shift: its pay,
- * with the tip or the cut of `contractPayPercent`, to the nearest coin. A
+ * with the tip or the cut of `contractPayPercent` and of the price trends
+ * (`contractTrendPercent`), to the nearest coin. A
  * contract not held (one on the board) pays its plain pay.
  */
 export function contractPay(state: FrontierState, id: string): number {
   const def = contractById(id);
   if (def === null) return 0;
-  return Math.round((def.pays * (100 + contractPayPercent(state, id))) / 100);
+  const percent = contractPayPercent(state, id) + contractTrendPercent(state, id);
+  return Math.round((def.pays * (100 + percent)) / 100);
+}
+
+/**
+ * How many percent more or less contract `id` pays this shift for the price
+ * trends on what it asks for (trends.ts): FRONTIER_TRENDS.contractUpPercent
+ * for each asked item in demand, contractDownPercent (less) for each out of
+ * demand, added up. 0 with no trend on any of them.
+ */
+export function contractTrendPercent(state: FrontierState, id: string): number {
+  const def = contractById(id);
+  if (def === null) return 0;
+  let percent = 0;
+  for (const item of new Set(def.asks.map((a) => a.item))) {
+    const trend = trendOf(state, item);
+    if (trend === 'up') percent += FRONTIER_TRENDS.contractUpPercent;
+    if (trend === 'down') percent += FRONTIER_TRENDS.contractDownPercent;
+  }
+  return percent;
 }
 
 /** Deliver held contract `id`: its items go, its coins come, and it counts as done for its tier. */
