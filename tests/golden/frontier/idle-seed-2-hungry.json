@@ -1,10 +1,10 @@
 {
   "description": "The idle policy: gathers nothing and ends every shift; once the store runs dry, unpaid upkeep costs taps of every next shift, to the end of the run",
   "recordedWith": "idle",
-  "engineVersion": "0.42.0",
+  "engineVersion": "0.43.0",
   "seed": 2,
   "stepCount": 64,
-  "expectedHash": "280c18b794318763",
+  "expectedHash": "72623b57ec644da0",
   "steps": [
     "endShift",
     "endShift",

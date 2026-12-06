@@ -125,7 +125,7 @@ export interface TutorialTipDef {
 export const TUTORIAL_TIPS: TutorialTipDef[] = [
   {
     id: 'dragon',
-    text: '🐉 A dragon! It burns and eats what your camps light. Make a sword at a smelter, or buy one, and tap the dragon to drive it off.',
+    text: '🐉 A dragon! Each morning it marks a square, lands on it, then burns or eats what is there. Only troops from a barracks can beat it: put them beside the ring and tap the dragon when it lands.',
     when: (f) => f.dragon,
   },
   {

@@ -30,7 +30,7 @@
 
 import { FRONTIER_BARRACKS, FRONTIER_ENCOUNTER, FRONTIER_TROOPS } from '../../data/frontier';
 import type { TroopKind } from '../../data/frontier';
-import { canAfford, pay } from './camps';
+import { canAfford, coverLevelAt, pay } from './camps';
 import { isTree } from './state';
 import type { FrontierCamp, FrontierEncounter, FrontierState, FrontierTroop } from './state';
 
@@ -224,7 +224,8 @@ function withEncounter(state: FrontierState, e: FrontierEncounter): FrontierStat
  * - 'noEncounter': there is no encounter;
  * - 'missing': there is no such camp;
  * - 'noTroops': the camp has none of that kind ready (none hired, all wounded or all on the map);
- * - 'far': the square is more than FRONTIER_ENCOUNTER.deployReach from the camp's middle;
+ * - 'far': the square is more than FRONTIER_ENCOUNTER.deployReach from the camp's middle (in a
+ *   dragon encounter: no camp lights it);
  * - 'blocked': the square is not open ground, or somebody stands on it.
  */
 export type DeployRefusal = 'noEncounter' | 'missing' | 'noTroops' | 'far' | 'blocked';
@@ -241,8 +242,14 @@ export function deployRefusal(
   const camp = state.camps.find((c) => c.id === campId);
   if (camp === undefined) return 'missing';
   if (readyTroops(camp, e, kind) === 0) return 'noTroops';
-  const far = Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y));
-  if (far > FRONTIER_ENCOUNTER.deployReach) return 'far';
+  if (e.kind === 'dragon') {
+    // Against a dragon, anywhere the camps light: it lands where it likes,
+    // and a troop that had to walk from its camp would never meet it.
+    if (coverLevelAt(state.camps, x, y) <= 0) return 'far';
+  } else {
+    const far = Math.max(Math.abs(x - camp.x), Math.abs(y - camp.y));
+    if (far > FRONTIER_ENCOUNTER.deployReach) return 'far';
+  }
   if (!free(state, e, x, y)) return 'blocked';
   return null;
 }

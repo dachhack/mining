@@ -30,7 +30,7 @@ import type { FrontierState } from './state';
 
 /** What an action reported, as far as accomplishments care. */
 export interface FeatNews {
-  /** True if the tap drove a dragon off. */
+  /** True if the action beat a dragon: the last strike of its encounter. */
   dragonDriven: boolean;
   /** True if End shift's raid was turned away. */
   raidTurnedAway: boolean;

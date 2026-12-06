@@ -396,12 +396,12 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 79 for 17 shifts: it builds defenses, and a camp turns two marauders away (seed 12 for 25 shifts on engine 0.39.0; seed 1 before that)',
   },
   {
-    name: 'careful-seed-4-blast',
-    seed: 4,
+    name: 'careful-seed-8-blast',
+    seed: 8,
     policy: 'careful',
-    maxShifts: 45,
+    maxShifts: 53,
     description:
-      'The careful policy on seed 4 for 45 shifts: a 3 x 3 dig with miners sets off a gas blast (added with engine 0.39.0: the full run on seed 10 no longer meets one)',
+      'The careful policy on seed 8 for 53 shifts: a 3 x 3 dig with miners sets off a gas blast (seed 4 for 45 shifts until engine 0.43.0; added with engine 0.39.0: the full run on seed 10 no longer meets one)',
   },
   {
     name: 'careful-seed-18-fire-out',

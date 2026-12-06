@@ -189,8 +189,8 @@ function refusalText(refusal: string | null): string {
     flooded: 'That square is flooded: buy a pump at the market and tap the water to set it.',
     max: 'That camp has every level of defenses already.',
     level: 'Defenses go only at a camp of level 2 or more.',
-    needsSword:
-      'A dragon is there: only a sword drives it off ("make sword" at a smelter, or buy one at the market from a level-3 camp).',
+    dragon:
+      'A dragon is there: a tap does nothing to it. Only troops beat one, in its encounter in the morning.',
     outside: 'That square is off the map.',
     neighbourHigher:
       'Too steep: a neighbour is more than 1 level higher. Mine the higher blocks first.',
@@ -303,9 +303,9 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
       ? ''
       : `${report.raidComing.strength} marauder(s) are on the map, making for camp ${report.raidComing.campId}: "round" ends a round`,
     report.dragonCame ? 'a dragon flew in' : '',
-    report.dragonAte > 0 ? `a dragon ate ${report.dragonAte} animal(s)` : '',
-    report.dragonApples > 0 ? `a dragon ate ${report.dragonApples} apple(s)` : '',
-    report.dragonFires > 0 ? 'a dragon set a fire' : '',
+    report.dragonAttacks
+      ? 'the dragon attacks: "deploy N X,Y" a troop beside where it will land, "strike T dragon" when it has, "round" ends a round'
+      : '',
     report.drained > 0
       ? `pumps drained ${report.drained} flooded square(s)${report.pumpsBack > 0 ? `, ${report.pumpsBack} pump(s) back in the store` : ''}`
       : '',
@@ -356,9 +356,7 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
     shiftStart: newShift ? steps.length : session.shiftStart,
   };
   const lines: string[] = [];
-  if (outcome.tap !== null && outcome.tap.kind === 'dragon') {
-    lines.push(`${step}: you drove the dragon off with your sword.`);
-  } else if (outcome.tap !== null && outcome.tap.kind === 'fire') {
+  if (outcome.tap !== null && outcome.tap.kind === 'fire') {
     const left = outcome.state.hazards.fires.filter((f) => f).length;
     lines.push(`${step}: fire put out; ${left} still burning.`);
   } else if (outcome.tap !== null && outcome.tap.kind === 'pump') {
@@ -386,7 +384,29 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
   } else if (action.kind === 'endRound') {
     const e = outcome.state.hazards.encounter;
     const raid = outcome.raid;
-    if (raid !== undefined) {
+    const morning = outcome.dragon;
+    if (morning !== undefined) {
+      const did = morning.attacks
+        .map((a) =>
+          a.kind === 'eat'
+            ? `ate an animal at ${a.x},${a.y}`
+            : a.kind === 'camp'
+              ? `set camp ${a.campId ?? 0} on fire (${a.upgradesLost ?? 0} upgrade(s) lost)`
+              : `set ${a.x},${a.y} on fire`,
+        )
+        .join('; ');
+      lines.push(
+        `The dragon's morning is over: it ${did || 'did nothing'}. ${morning.wounded} troop(s) wounded. It can take ${morning.hitsLeft} more hit(s) and waits on the edge. The day can start.`,
+      );
+    } else if (e?.dragon != null) {
+      const d = outcome.state.hazards.dragons.find((x) => x.id === e.dragon?.dragonId);
+      const t = e.dragon.target;
+      lines.push(
+        e.dragon.phase === 'circling'
+          ? `Dragon, round ${e.round}: it circles at ${d?.x ?? 0},${d?.y ?? 0} and will land on ${t.x},${t.y}${t.campId > 0 ? ` (camp ${t.campId})` : ''}. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`
+          : `Dragon, round ${e.round}: it has landed on ${t.x},${t.y} and breathes when the round ends. ${d?.hits ?? 0} hit(s) left.${troopsText(e)}`,
+      );
+    } else if (raid !== undefined) {
       lines.push(
         raid.turnedAway
           ? `The marauders (${raid.strength}) were turned away from camp ${raid.campId}. The day can start.`
@@ -410,6 +430,13 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
   } else if (action.kind === 'deployTroop' || action.kind === 'moveTroop') {
     const e = outcome.state.hazards.encounter;
     lines.push(`${step}: done.${e === null ? '' : troopsText(e)}`);
+  } else if (action.kind === 'strikeDragon') {
+    const d = outcome.state.hazards.dragons[0];
+    lines.push(
+      outcome.dragon?.beaten === true
+        ? `${step}: the dragon is beaten, and gone for good.`
+        : `${step}: a hit; the dragon can take ${d?.hits ?? 0} more.`,
+    );
   } else if (action.kind === 'strikeMarauder') {
     const e = outcome.state.hazards.encounter;
     const m = e?.marauders.find((x) => x.id === action.marauder);
@@ -543,6 +570,9 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}${deploy[5] ?? ''}`;
   const move = /^(move|movetroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
   if (move !== null) return `moveTroop ${move[2] ?? ''} ${move[3] ?? ''},${move[4] ?? ''}`;
+  // "strike 1 dragon": troop 1 strikes the dragon of a dragon encounter.
+  const strikeDragon = /^(strike|strikedragon) (\d+)( dragon)?$/.exec(text);
+  if (strikeDragon !== null) return `strikeDragon ${strikeDragon[2] ?? ''}`;
   const strike = /^(strike|strikemarauder) (\d+) (\d+)$/.exec(text);
   if (strike !== null) return `strikeMarauder ${strike[2] ?? ''} ${strike[3] ?? ''}`;
   // "tower 1": build a watch tower over camp 1's lantern.
@@ -1023,7 +1053,7 @@ export function lookText(session: FrontierSession, x: number, y: number): string
   const tap = frontierTap(state, x, y);
   const would =
     tap.kind === 'dragon'
-      ? 'a tap would drive the dragon off'
+      ? 'a tap does nothing to the dragon'
       : tap.kind === 'fire'
         ? 'a tap would put the fire out'
         : tap.kind === 'pump'

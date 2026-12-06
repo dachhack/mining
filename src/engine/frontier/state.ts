@@ -19,7 +19,7 @@ import type { RngState } from '../rng';
  * not loaded into a new shape. Separate from the old game's STATE_VERSION
  * while the two rule sets live side by side.
  */
-export const FRONTIER_STATE_VERSION = 38; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`. 34: `hazards.encounter`. 35: a camp's `barracks`, `guards` and `guardsHealing`; an encounter's `troops`, `nextTroopId`, `beaten` and `wonBack`; a marauder's `hits`. 36: a marauder's `kind`. 37: a camp's `archers`, `knights` and their healing lists. 38: an encounter's `bridged` and `breaking`; barricades and trenches.
+export const FRONTIER_STATE_VERSION = 39; // 2: `inventory` (A2); 3: `mined` (A3); 4: shifts (A4); 5: `stumps`; 6: a camp's `smelter`; 7: a camp's `lantern`; 8: `grassIn`, `planted`, `treesFelled` (farming); 9: a camp's pen; 10: `contract`, `contractsDone`; 11: a camp's `deep`; 12: `marketOpen`; 13: `contracts` (several held) for `contract`; 14: `hazards` (flooded squares, pumps); 15: `hazards.fires`; 16: `hazards.dragons`, `nextDragonId`; 17: a camp's `defense`; 18: a dragon's heading (`dx`, `dy`); 19: a dragon's `restMines`; 20: `sawHouses`; 21: `buildings` for `sawHouses`, and maple trees; 22: `mushrooms`, `mushroomIn`; 23: `crops`, `cropIn`; 24: a building's `workers` and `horses`, and work camps; 25: no `health`; 26: `boardUsed`; 27: a dragon's `restTaps` for `restMines`; 28: `feats`; 29: a camp's `smelterLevel`, `smeltIron`, `smeltCopper`, `smeltCoal` 30: a camp's `smeltTin`, `smeltSilver`, `smeltGold` (more ores). 31: a camp's `tower` (the watch tower). 32: `paths`. 33: an animal's `restTaps`. 34: `hazards.encounter`. 35: a camp's `barracks`, `guards` and `guardsHealing`; an encounter's `troops`, `nextTroopId`, `beaten` and `wonBack`; a marauder's `hits`. 36: a marauder's `kind`. 37: a camp's `archers`, `knights` and their healing lists. 38: an encounter's `bridged` and `breaking`; barricades and trenches. 39: an encounter's `dragon` and kind 'dragon'; a dragon has `hits`, and no heading or rest.
 
 /** What grows on a square: nothing, grass, a tree, an apple tree or a maple tree. */
 export const NO_FEATURE = 0;
@@ -317,7 +317,10 @@ export interface FrontierTroop {
  * making for camp `campId`. While one runs the shift is paused.
  */
 export interface FrontierEncounter {
-  kind: 'raid';
+  /** 'raid': marauders (encounters.ts). 'dragon': a dragon's morning (dragons.ts); the raid's own fields are then empty. */
+  kind: 'raid' | 'dragon';
+  /** The dragon's side, in a dragon encounter; `null` in a raid. */
+  dragon: DragonFight | null;
   /** The round being played, from 1. */
   round: number;
   campId: number;
@@ -361,17 +364,48 @@ export interface FrontierHazards {
   encounter: FrontierEncounter | null;
 }
 
-/** A dragon, on square (x, y), flying along (dx, dy). */
+/** A dragon, on square (x, y). */
 export interface FrontierDragon {
   /** A number that names the dragon; new dragons get the next one. */
   id: number;
   x: number;
   y: number;
-  /** Its heading: -1, 0 or 1 each way, not both 0. It flies along it in the day (dragons.ts). */
-  dx: number;
-  dy: number;
-  /** Taps left before it attacks in the day (FRONTIER_DRAGON.restTaps; dragons.ts). */
-  restTaps: number;
+  /** Hits it can still take (FRONTIER_DRAGON.hits when it comes): kept from one morning's encounter to the next. */
+  hits: number;
+}
+
+/** What a dragon is after in a pass of its encounter: a square, and the camp if it is one's middle (0: not a camp). */
+export interface DragonTarget {
+  x: number;
+  y: number;
+  campId: number;
+}
+
+/** One attack by a dragon: what it did, and where. */
+export interface DragonAttack {
+  dragonId: number;
+  /** 'burn': set a tree or grass on fire; 'eat': ate an animal; 'camp': set a camp on fire and took an upgrade. */
+  kind: 'burn' | 'eat' | 'camp';
+  x: number;
+  y: number;
+  /** For 'camp': the camp, and the upgrades it lost (0 for a camp with none left). */
+  campId?: number;
+  upgradesLost?: number;
+}
+
+/**
+ * The dragon's side of a dragon encounter (dragons.ts). Each pass: a round
+ * 'circling' at the edge with `target` marked, then a round 'landed' on it,
+ * at the end of which it burns or eats.
+ */
+export interface DragonFight {
+  dragonId: number;
+  phase: 'circling' | 'landed';
+  target: DragonTarget;
+  /** Attacks still to come, this one counted. */
+  passesLeft: number;
+  /** What it has done so far this morning. */
+  attacks: DragonAttack[];
 }
 
 /** A pump set on a flooded square. */

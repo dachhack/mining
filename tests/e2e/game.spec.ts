@@ -233,7 +233,7 @@ test('the first run is guided: the tutorial card moves on as each step is done, 
 test('a later thing gets a one-time tip: a dragon', async ({ page }) => {
   const start = createFrontier(110);
   const camp = start.camps[0] ?? { x: 0, y: 0 };
-  const dragons = [{ id: 1, x: camp.x + 3, y: camp.y, dx: 1, dy: 0, restTaps: 3 }];
+  const dragons = [{ id: 1, x: camp.x + 3, y: camp.y, hits: 6 }];
   await page.goto('/');
   await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
     'mining-game.run',
