@@ -454,6 +454,15 @@ Owner, after the 0.19.0 build: "Let's add seeds to the market for a few grains a
 - **Interface:** a camp's panel has "🐑 Build pen", then the pen's count, when the next animal is due, and In and Out buttons. The night says when an animal is born.
 - **The camp's panel** (owner, on build 294, question 180: "One row of buttons"; note 0101): four rows, whatever the camp has, so it is never taller than the tray and the map never shrinks: the title; one row of buttons, Camp, Smelter, Pen, Defense and Lantern (or Tower), only those the camp has or could build, with a dashed edge on the ones not built; the camp's ring and what it mines; and the open part alone, its words or cost beside its buttons. The open part is kept from camp to camp.
 
+### Price trends [Decided: that they happen, last 1 to 7 days, and touch contract pay and what the market sells; the numbers Default]
+
+Owner, after build 339: "Daily there is a chance that you hear a resource demand is trending up or down. The demand change is in effect for 1 to 7 days and effects contract prices and availability of goods in the market." Note 0113, question 225.
+
+- **Each night** there is a chance (`FRONTIER_TRENDS.chance`, 25%) that a trend starts: one resource from the list in `FRONTIER_TRENDS.items`, up or down with equal odds, for 1 to 7 days counting the day it is heard. At most 3 run at once, and never two on one resource. The shift report says it, and says when one ends; the market and the goals card list the ones running.
+- **Demand up:** the market pays twice the coins for a lot of it, and has none of it to sell. A contract that asks for it pays 50% more.
+- **Demand down:** the market wants twice as much of it for the same coins. Its buying price does not change (so nothing can be bought low and sold high on the same day). A contract that asks for it pays 25% less.
+- **Contracts** are paid at the price of the day they are delivered, so holding a delivery for a better day is a real choice. A contract that asks for two trending resources adds both.
+
 ## 7. Resources
 
 - **Items:** wood, grass, apples, animals, clay, stone, coal, the ores, and coins (section 6a). Everything gathered goes into one store with no limit.

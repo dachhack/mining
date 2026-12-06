@@ -95,6 +95,7 @@ import {
   FRONTIER_TOOLS,
   FRONTIER_LANTERN,
   FRONTIER_MARKET,
+  FRONTIER_TRENDS,
   FRONTIER_PEN,
   FRONTIER_PUMP,
   FRONTIER_RUN,
@@ -349,9 +350,18 @@ export function checkStep(
         if (mx === x && my === y) say(`flooded ${x},${y} was mined`);
       }
     });
-    if (wetted > 0 && !(verb === 'tap' && after.mined > before.mined))
-      say(`${wetted} squares flooded by "${verb}"`);
-    if (wetted > FRONTIER_WATER.maxSquares) say(`${wetted} squares flooded at once`);
+    // Water left alone spreads in the night (water.ts, `spreadWater`): End
+    // shift floods exactly the squares its report counts, and nothing else
+    // but a mining tap floods any.
+    if (endsShift) {
+      const spread = outcome.report?.waterSpread ?? 0;
+      if (wetted !== spread)
+        say(`${wetted} squares flooded in the night, the report says ${spread}`);
+    } else {
+      if (wetted > 0 && !(verb === 'tap' && after.mined > before.mined))
+        say(`${wetted} squares flooded by "${verb}"`);
+      if (wetted > FRONTIER_WATER.maxSquares) say(`${wetted} squares flooded at once`);
+    }
     if (dried > 0 && !endsShift) say(`${dried} squares dried by "${verb}"`);
     if (dried > before.hazards.pumps.length * FRONTIER_PUMP.drainPerShift)
       say(`${dried} squares dried by ${before.hazards.pumps.length} pumps`);
@@ -662,17 +672,26 @@ export function checkStep(
     const lot = (verb === 'sell' ? FRONTIER_MARKET.sellPrices : FRONTIER_MARKET.buyPrices).find(
       (l) => l.item === item,
     );
+    // The price trend on it today (trends.ts), worked out here from the data too.
+    const trend = before.trends.find((t) => t.item === item && t.until >= before.shift);
     if (lot === undefined) {
       say(`a trade in ${item ?? '?'}, which the market does not ${verb}`);
     } else {
+      if (verb === 'buy' && trend?.up === true) say(`bought ${lot.item} while demand for it is up`);
+      const goods =
+        verb === 'sell' && trend?.up === false
+          ? lot.count * FRONTIER_TRENDS.downSellTimes
+          : lot.count;
+      const coins =
+        verb === 'sell' && trend?.up === true ? lot.coins * FRONTIER_TRENDS.upSellTimes : lot.coins;
       if (best < (lot.fromLevel ?? 1))
         say(`bought ${lot.item}, sold from camp level ${lot.fromLevel ?? 1}, with level ${best}`);
       if (lot.afterTier1 === true && (before.contractsDone[0] ?? 0) === 0)
         say(`traded ${lot.item} before a tier-1 contract was done`);
       const sign = verb === 'sell' ? 1 : -1;
       const expected = new Map<string, number>([
-        [lot.item, -sign * lot.count * lots],
-        [FRONTIER_MARKET.coin, sign * lot.coins * lots],
+        [lot.item, -sign * goods * lots],
+        [FRONTIER_MARKET.coin, sign * coins * lots],
       ]);
       const items = new Set([...before.inventory.keys(), ...after.inventory.keys()]);
       for (const key of items) {
@@ -760,6 +779,21 @@ export function checkStep(
   after.contractsDone.forEach((n, i) => {
     if (n < (before.contractsDone[i] ?? 0)) say(`tier ${i + 1}'s contracts done fell`);
   });
+
+  // Price trends (trends.ts): only End shift changes them; at most
+  // FRONTIER_TRENDS.most, one a resource, each on a listed resource and
+  // lasting no longer than maxDays from the shift that started.
+  if (!endsShift && JSON.stringify(after.trends) !== JSON.stringify(before.trends))
+    say(`the trends changed by "${step}"`);
+  if (after.trends.length > FRONTIER_TRENDS.most) say(`${after.trends.length} trends at once`);
+  if (new Set(after.trends.map((t) => t.item)).size !== after.trends.length)
+    say('two trends on one resource');
+  for (const t of after.trends) {
+    if (!(FRONTIER_TRENDS.items as string[]).includes(t.item)) say(`a trend on ${t.item}`);
+    if (t.until < after.shift) say(`a trend on ${t.item} is kept after its last shift`);
+    if (t.until > after.shift + FRONTIER_TRENDS.maxDays - 1)
+      say(`a trend on ${t.item} lasts until shift ${t.until}`);
+  }
 
   // Pens (progression plan section 6.3).
   for (const camp of after.camps) {

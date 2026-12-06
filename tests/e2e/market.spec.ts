@@ -11,6 +11,7 @@ import {
   FRONTIER_MINERS,
   FRONTIER_RUN,
   FRONTIER_SHIFT,
+  FRONTIER_TRENDS,
 } from '../../src/data/frontier';
 import { createFrontier, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
@@ -196,4 +197,40 @@ test('a miner hired at the market adds its taps to the day at once, and the note
     `+${(first?.taps ?? 0) - FRONTIER_SHIFT.taps} taps a shift, from today`,
   );
   await expect(note).toContainText(`at most ${first?.areaCost ?? 0} taps`);
+});
+
+test('price trends: the market says what is in demand, pays double for it, and has none to sell', async ({
+  page,
+}) => {
+  // Owner, after the 339 build: "Daily there is a chance that you hear a
+  // resource demand is trending up or down. The demand change is in effect
+  // for 1 to 7 days and effects contract prices and availability of goods in
+  // the market."
+  const coal = FRONTIER_MARKET.sellPrices.find((l) => l.item === 'coal') ?? { count: 1, coins: 1 };
+  const state: FrontierState = {
+    ...worldOn(10, { coal: 6, wood: 4, coin: 50 }, true),
+    trends: [
+      { item: 'coal', up: true, until: 12 },
+      { item: 'wood', up: true, until: 10 },
+      { item: 'clay', up: false, until: 11 },
+    ],
+  };
+  await openGame(page, state);
+  await expect(page.getByTestId('lab2-book-card')).toBeVisible();
+  // The word at the market.
+  await expect(page.getByTestId('lab2-trend-coal')).toContainText('demand up · 3 days');
+  await expect(page.getByTestId('lab2-trend-wood')).toContainText('today only');
+  await expect(page.getByTestId('lab2-trend-clay')).toContainText('demand down · 2 days');
+  // Coal sells for double.
+  const doubled = coal.coins * FRONTIER_TRENDS.upSellTimes;
+  await expect(page.getByTestId('lab2-sell-coal')).toContainText(`→ ${doubled} 🪙 📈`);
+  await page.getByTestId('lab2-sell-one-coal').click();
+  await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(50 + doubled));
+  // Wood is in demand: the market has none to sell.
+  await expect(page.getByTestId('lab2-buy-locked-wood')).toContainText('None to be had');
+  await expect(page.getByTestId('lab2-buy-one-wood')).toBeDisabled();
+  // Once the market is closed, the goals card still lists them.
+  await page.getByTestId('lab2-market-close').click();
+  await page.getByTestId('lab2-goals').click();
+  await expect(page.getByTestId('lab2-goals-trend-coal')).toContainText('demand up');
 });

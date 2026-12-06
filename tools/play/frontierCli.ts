@@ -22,6 +22,7 @@ import {
   FRONTIER_PUMP,
   FRONTIER_DRILL,
   FRONTIER_MARKET,
+  FRONTIER_TRENDS,
   FRONTIER_NEW_CAMP_COST,
   FRONTIER_PEN,
   FRONTIER_RECIPES,
@@ -58,6 +59,9 @@ import {
   contractBoard,
   contractLimit,
   contractPay,
+  lotNow,
+  trendOf,
+  trendsNow,
   deliverRefusal,
   heldContracts,
   runPhase,
@@ -302,6 +306,10 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.raidComing === null
       ? ''
       : `${report.raidComing.strength} marauder(s) are on the map, making for camp ${report.raidComing.campId}: "round" ends a round`,
+    report.trendStarted === null
+      ? ''
+      : `word is, demand for ${report.trendStarted.item} is ${report.trendStarted.up ? 'UP' : 'DOWN'} through shift ${report.trendStarted.until}`,
+    ...report.trendsEnded.map((t) => `demand for ${t.item} is back to normal`),
     report.dragonCame ? 'a dragon flew in' : '',
     report.dragonAttacks
       ? 'the dragon attacks: "deploy N X,Y" a troop beside where it will land, "strike T dragon" when it has, "round" ends a round'
@@ -940,6 +948,14 @@ function lotsText(lots: { item: string; count: number; coins: number }[]): strin
   return lots.map((l) => `${l.count} ${l.item} for ${l.coins}`).join(', ');
 }
 
+/** The price trends running, a line each. */
+function trendLines(state: FrontierState): string[] {
+  return trendsNow(state).map(
+    (t) =>
+      `  Trend: demand for ${t.item} is ${t.up ? `UP (sells x${FRONTIER_TRENDS.upSellTimes}, none to buy, contracts +${FRONTIER_TRENDS.contractUpPercent}%)` : `DOWN (sells for 1/${FRONTIER_TRENDS.downSellTimes}, contracts ${FRONTIER_TRENDS.contractDownPercent}%)`} through shift ${t.until}.`,
+  );
+}
+
 /** The phase, its goal, the contract held, and contracts done. */
 function goalLines(state: FrontierState): string[] {
   const phase = runPhase(state);
@@ -973,11 +989,13 @@ function marketLines(state: FrontierState): string[] {
   return [
     'Market: OPEN, before the day. "sell ITEM N" or "buy ITEM N" trades N lots, "take ID" a contract, "fill ID" fills one at once',
     '  from your store, "deliver ID" delivers one held; no taps. "leave" starts the day.',
-    `  Sell (coins a lot): ${lotsText(FRONTIER_MARKET.sellPrices)}.`,
-    `  Buy (coins a lot): ${lotsText(FRONTIER_MARKET.buyPrices)}.`,
+    // Today's lots, with the price trends (trends.ts).
+    `  Sell (coins a lot): ${lotsText(FRONTIER_MARKET.sellPrices.map((l) => lotNow(state, 'sell', l.item) ?? l))}.`,
+    `  Buy (coins a lot): ${lotsText(FRONTIER_MARKET.buyPrices.filter((l) => trendOf(state, l.item) !== 'up'))}.`,
+    ...trendLines(state),
     ...contractBoard(state).map(
       (c) =>
-        `  Contract "${fillRefusal(state, c.id) === null ? 'fill' : 'take'} ${c.id}" (tier ${c.tier}, ${c.name}): ${stacksText(c.asks)} for ${c.pays} coins.`,
+        `  Contract "${fillRefusal(state, c.id) === null ? 'fill' : 'take'} ${c.id}" (tier ${c.tier}, ${c.name}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins.`,
     ),
   ];
 }

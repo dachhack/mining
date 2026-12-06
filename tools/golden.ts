@@ -372,20 +372,20 @@ const FRONTIER_RUNS: {
       'The random policy on another seed, for 42 shifts: it upgrades its camp to level 2, builds a smelter and a pen, moves animals in and out, makes hay, and buys hay at the market',
   },
   {
-    name: 'digger-seed-7-fire',
-    seed: 7,
-    policy: 'digger',
-    maxShifts: 30,
+    name: 'random-seed-14-fire',
+    seed: 14,
+    policy: 'random',
+    maxShifts: 22,
     description:
-      'The digger on seed 7 for 30 shifts: gas sets a fire and it is left burning overnight, which burns its square out (the random policy on seed 23 until engine 0.43.0, when dragons became a morning encounter and set far fewer fires; before that it moved between seeds 1, 3, 2, 9 and 7)',
+      "The random policy on seed 14 for 22 shifts: it leaves a fire burning overnight, which burns its square out (the digger on seed 7 on engine 0.43.0; it moves between seeds as the rules change the nights' rolls)",
   },
   {
-    name: 'random-seed-9-cider',
-    seed: 9,
+    name: 'random-seed-31-cider',
+    seed: 31,
     policy: 'random',
     maxShifts: 16,
     description:
-      'The random policy on seed 9 for 16 shifts: it saws lumber, builds a cider house and presses cider, and builds a barricade and a trench (seed 15 for 25 shifts until engine 0.42.0, when the fieldworks came; seed 34 before 0.37.0)',
+      'The random policy on seed 31 for 16 shifts: it saws lumber, builds a cider house and presses cider, and builds a barricade and a trench (seed 9 until engine 0.44.0, when price trends came; seed 15 before 0.42.0)',
   },
   {
     name: 'careful-seed-79-defended',

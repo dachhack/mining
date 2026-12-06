@@ -19,6 +19,16 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.44.0',
+    title: 'Prices rise and fall',
+    points: [
+      'Some mornings you hear that demand for a resource is up or down, for 1 to 7 days.',
+      'Up: it sells for double, the market has none to sell, and contracts for it pay more.',
+      'Down: it sells for half, and contracts for it pay less.',
+      'The market and 🎯 Goals list the trends running.',
+    ],
+  },
+  {
     version: '0.43.0',
     title: 'Dragons fight in the morning',
     points: [
@@ -26,7 +36,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Only troops from a barracks beat it. A sword no longer drives it off.',
       'It comes for animals in the open, and sometimes for a poorly protected pen.',
       'With no animal it wants, it loses interest: one last fire, and it flies off.',
-      'This Options card: about the game, the tutorial, and what is new.',
+      'An ⚙ Options chip: about the game, the tutorial, and what is new.',
     ],
   },
   {

@@ -124,7 +124,8 @@ import type { Hire, UnfedCamp } from './workers';
 import { frontierTap } from './tap';
 import type { FrontierTap } from './tap';
 import { GRASS, NO_FEATURE } from './state';
-import type { Feature, FrontierAnimal, FrontierState } from './state';
+import type { Feature, FrontierAnimal, FrontierState, FrontierTrend } from './state';
+import { nightOfTrends } from './trends';
 
 /** Something the player can do. */
 export type FrontierAction =
@@ -250,6 +251,10 @@ export interface ShiftReport {
   campUpgradesBurned: number;
   /** True if a new dragon flew in (dragons.ts). */
   dragonCame: boolean;
+  /** The price trend that started tonight, or `null` (trends.ts). */
+  trendStarted: FrontierTrend | null;
+  /** The price trends whose days ran out tonight. */
+  trendsEnded: FrontierTrend[];
   /** True if a dragon attacks this morning: its encounter has begun (dragons.ts). */
   dragonAttacks: boolean;
   /**
@@ -490,7 +495,9 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   // (The work camps' workers worked first, above: what ripened tonight waits for tomorrow night.)
   // The smelters smelt what is loaded in them (smelting.ts).
   const smelting = nightOfSmelters(grownCrops.state);
-  const next: FrontierState = { ...smelting.state, rng };
+  // Price trends: the old ones run out, and a new one may start (trends.ts).
+  const trending = nightOfTrends(smelting.state, rng);
+  const next: FrontierState = { ...trending.state, rng };
   // A market day's market opens now, after the night, before the day (market.ts).
   next.marketOpen = isMarketDay(next);
   return {
@@ -526,6 +533,8 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       fireSpread: fire.spread,
       campUpgradesBurned: fire.campUpgradesLost,
       dragonCame: dragon.came,
+      trendStarted: trending.started,
+      trendsEnded: trending.ended,
       dragonAttacks: raided.hazards.encounter?.kind === 'dragon',
       // `null` too when they found no way to the camp (encounters.ts).
       raidComing: raidedOnly.hazards.encounter === null ? null : coming,

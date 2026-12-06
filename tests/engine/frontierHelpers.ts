@@ -116,6 +116,7 @@ export function world(options: WorldOptions = {}): FrontierState {
     boardUsed: [],
     feats: [],
     marketOpen: false,
+    trends: [],
     hazards: noHazards(SIDE * SIDE),
     buildings: [],
     mushrooms: new Array<boolean>(SIDE * SIDE).fill(false),
