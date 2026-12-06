@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { FRONTIER_SHIFT } from '../../src/data/frontier';
 import { STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
+import { CHANGE_LOG } from '../../src/app/lab/changeLog';
 import { ROTATING_TIPS } from '../../src/app/lab/tutorial';
 import { campTap, newCampWorld, sightMap } from '../../src/app/lab/campWorld';
 import { ENGINE_VERSION, createFrontier, saveFrontier } from '../../src/engine';
@@ -297,4 +298,39 @@ test('the tutorial card minimizes into a ? above End shift; after the tutorial t
   await expect(card).toBeHidden();
   await help.click();
   await expect(text).toHaveText(ROTATING_TIPS[1] ?? '');
+});
+
+test('the Options chip opens a card: about the run, the tutorial again, tips, and what is new', async ({
+  page,
+}) => {
+  // Owner, after the 335 build: "Let's add an options chip with more info,
+  // tutorial, and change log summarized".
+  await page.goto('/');
+  await page.getByTestId('lab2-story-skip').click();
+  const card = page.getByTestId('lab2-tutorial');
+  await page.getByTestId('lab2-tutorial-button').click(); // Skip
+  await expect(card).toBeHidden();
+  await page.getByTestId('lab2-options').click();
+  // About: the version, the seed and the shift.
+  const about = page.getByTestId('lab2-options-about');
+  await expect(about).toContainText(`v${ENGINE_VERSION}`);
+  await expect(about).toContainText('Shift 1 of');
+  await expect(about).toContainText(await page.getByTestId('lab-seed').innerText());
+  // Tips turn.
+  const tip = page.getByTestId('lab2-options-tip');
+  await expect(tip).toContainText(ROTATING_TIPS[0] ?? '');
+  await page.getByTestId('lab2-options-next-tip').click();
+  await expect(tip).toContainText(ROTATING_TIPS[1] ?? '');
+  // What's new: the version being played is the first.
+  await expect(
+    page.getByTestId(`lab2-options-version-${CHANGE_LOG[0]?.version ?? ''}`),
+  ).toContainText(CHANGE_LOG[0]?.title ?? '');
+  expect(CHANGE_LOG[0]?.version).toBe(ENGINE_VERSION);
+  // Close, and open again to replay the tutorial.
+  await page.getByTestId('lab2-options-close').click();
+  await expect(page.getByTestId('lab2-options-list')).toBeHidden();
+  await page.getByTestId('lab2-options').click();
+  await page.getByTestId('lab2-options-tutorial').click();
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('lab2-options-list')).toBeHidden();
 });

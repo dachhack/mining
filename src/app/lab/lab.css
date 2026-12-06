@@ -468,6 +468,31 @@ body[data-screen='lab2'] {
   color: #d9c7a8;
 }
 
+/* The options chip, first in the counter's row: a chip that is a button. */
+.lab .lab2-options-chip {
+  /* A button has its own height, padding and look in this app: a chip's instead. */
+  height: 36px;
+  min-height: 0;
+  padding: 0 12px 0 6px;
+  border-radius: 18px;
+  border: 1px solid #5a4630;
+  background: #221d19;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+/* A version's line in the options card's "What's new". */
+.lab2-options-version {
+  flex: 0 0 auto;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f0d9a8;
+}
+
 .lab2-market-section {
   flex: 0 0 auto;
   margin: 6px 0 2px;

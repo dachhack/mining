@@ -286,6 +286,7 @@ import {
 import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
 import { GAME_TITLE, GAME_VERSION } from '../version';
+import { CHANGE_LOG, HOW_TO_PLAY } from './changeLog';
 import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
@@ -679,6 +680,7 @@ type Mode =
   | { kind: 'market' }
   // The goals card: the phase, its goal, and the contract held.
   | { kind: 'goals' }
+  | { kind: 'options' }
   // Planting saplings: each tap on the map plants one `item` (progression PR 3).
   | { kind: 'planting'; item: string }
   // Building saw houses: each tap on the map builds one (owner, after the 0.17.0 build).
@@ -1070,12 +1072,16 @@ export function mountCampLab(
   window.addEventListener('popstate', () => {
     if (mode.kind === 'market') {
       leaveMarket(); // going back closes the market, and the day starts
-    } else if (mode.kind === 'book' || mode.kind === 'goals') {
+    } else if (mode.kind === 'book' || mode.kind === 'goals' || mode.kind === 'options') {
       setMode({ kind: 'idle' });
     }
   });
   window.addEventListener('keydown', (event) => {
-    const card = mode.kind === 'book' || mode.kind === 'market' || mode.kind === 'goals';
+    const card =
+      mode.kind === 'book' ||
+      mode.kind === 'market' ||
+      mode.kind === 'goals' ||
+      mode.kind === 'options';
     if (event.key === 'Escape' && card) closeBook();
   });
 
@@ -2972,6 +2978,7 @@ export function mountCampLab(
     }
     for (const chip of Array.from(counter.children) as HTMLElement[]) {
       const id = chip.dataset['testid'] ?? '';
+      if (id === 'lab2-options') continue; // the options chip counts nothing
       const count =
         id === 'lab-dug'
           ? world.lab.mined
@@ -2987,6 +2994,8 @@ export function mountCampLab(
   }
   /** What the counter's chips were last built for: see `showCampCounter`. */
   let counterShape = '';
+  /** Which of the rotating tips the options card shows. */
+  let optionsTip = 0;
 
   /**
    * The counter's chips: Dug, Coins, then every item held. `prefix` is put
@@ -3014,6 +3023,19 @@ export function mountCampLab(
       element('span', 'lab-chip-name', 'Coins'),
     );
     const chips: HTMLElement[] = [dug, coinChip];
+    // The options chip, first in the row on the screen itself (not in the
+    // recipe book's copy of the chips).
+    if (prefix === '') {
+      const options = button('lab-chip lab-chip-dug lab2-options-chip', '');
+      options.dataset['testid'] = 'lab2-options';
+      options.setAttribute('aria-label', 'Options: about, tutorial, what is new');
+      options.append(
+        element('span', 'lab-chip-glyph', '⚙'),
+        element('span', 'lab-chip-name', 'Options'),
+      );
+      options.addEventListener('click', () => openOptions());
+      chips.unshift(options);
+    }
     const chip = (item: string, count: number, icon: HTMLCanvasElement): void => {
       const made = element('div', 'lab-chip');
       made.dataset['testid'] = `${prefix}lab-res-${item}`;
@@ -3151,10 +3173,20 @@ export function mountCampLab(
     // It is said here and not only in setMode: several actions set the mode
     // back to idle themselves and then show the tray.
     page.dataset['mode'] = mode.kind;
-    bookCard.hidden = mode.kind !== 'book' && mode.kind !== 'market' && mode.kind !== 'goals';
+    bookCard.hidden =
+      mode.kind !== 'book' &&
+      mode.kind !== 'market' &&
+      mode.kind !== 'goals' &&
+      mode.kind !== 'options';
     bookCard.setAttribute(
       'aria-label',
-      mode.kind === 'market' ? 'Market' : mode.kind === 'goals' ? 'Goals' : 'Recipe book',
+      mode.kind === 'market'
+        ? 'Market'
+        : mode.kind === 'goals'
+          ? 'Goals'
+          : mode.kind === 'options'
+            ? 'Options'
+            : 'Recipe book',
     );
     if (mode.kind === 'idle') {
       showIdleTray();
@@ -3168,6 +3200,9 @@ export function mountCampLab(
     } else if (mode.kind === 'goals') {
       showIdleTray();
       showGoalsCard();
+    } else if (mode.kind === 'options') {
+      showIdleTray();
+      showOptionsCard();
     } else if (mode.kind === 'planting') {
       showPlantingTray(mode.item);
     } else if (mode.kind === 'building') {
@@ -3387,6 +3422,14 @@ export function mountCampLab(
     setMode({ kind: 'goals' });
   }
 
+  /** Open the options card (about, tutorial, what's new), as the recipe book's. */
+  function openOptions(): void {
+    if (mode.kind === 'options') return;
+    bookNote.textContent = '';
+    window.history.pushState({ lab2Book: true }, '');
+    setMode({ kind: 'options' });
+  }
+
   /**
    * Close the market: the day starts. Its trades can no longer be undone
    * (the Undo history starts again, as at End shift).
@@ -3407,7 +3450,14 @@ export function mountCampLab(
    * history entry, and `popstate` closes it (and the market with its card).
    */
   function closeBook(): void {
-    if (mode.kind !== 'book' && mode.kind !== 'market' && mode.kind !== 'goals') return;
+    if (
+      mode.kind !== 'book' &&
+      mode.kind !== 'market' &&
+      mode.kind !== 'goals' &&
+      mode.kind !== 'options'
+    ) {
+      return;
+    }
     const state: unknown = window.history.state;
     const ours = typeof state === 'object' && state !== null && 'lab2Book' in state;
     if (ours) {
@@ -3591,6 +3641,66 @@ export function mountCampLab(
     }
     const inner = element('div', 'lab2-book-inner');
     inner.append(head, when, bookNote, list);
+    bookCard.replaceChildren(inner);
+  }
+
+  /**
+   * The options card (owner, after the 335 build: "Let's add an options chip
+   * with more info, tutorial, and change log summarized"): about the game
+   * and this run, the tutorial again, and what is new (changeLog.ts).
+   */
+  function showOptionsCard(): void {
+    const head = element('div', 'lab2-panel-head');
+    head.append(element('span', 'lab2-panel-title', '⚙ Options'));
+    const close = button('lab2-close', '×');
+    close.setAttribute('aria-label', 'Close the options');
+    close.dataset['testid'] = 'lab2-options-close';
+    close.addEventListener('click', closeBook);
+    head.append(close);
+    const list = element('div', 'lab2-book-list');
+    list.dataset['testid'] = 'lab2-options-list';
+    const section = (title: string): void => {
+      list.append(element('span', 'lab2-market-section', title));
+    };
+    const line = (text: string, testid?: string): void => {
+      const made = element('p', 'lab2-market-when', text);
+      if (testid !== undefined) made.dataset['testid'] = testid;
+      list.append(made);
+    };
+    section('About');
+    line(
+      `${GAME_TITLE} ${GAME_VERSION} · Seed ${world.lab.seed} · Shift ${world.turn.shift} of ${FRONTIER_RUN.shifts}`,
+      'lab2-options-about',
+    );
+    for (const text of HOW_TO_PLAY) line(`• ${text}`);
+    section('Tutorial');
+    if (asGame) {
+      const replay = button('lab2-pack', 'Replay the tutorial');
+      replay.dataset['testid'] = 'lab2-options-tutorial';
+      replay.addEventListener('click', () => {
+        startTutorial();
+        closeBook();
+      });
+      list.append(replay);
+    }
+    const tip = element('p', 'lab2-market-when', `💡 ${ROTATING_TIPS[optionsTip] ?? ''}`);
+    tip.dataset['testid'] = 'lab2-options-tip';
+    const another = button('lab2-pack', 'Another tip');
+    another.dataset['testid'] = 'lab2-options-next-tip';
+    another.addEventListener('click', () => {
+      optionsTip = (optionsTip + 1) % ROTATING_TIPS.length;
+      tip.textContent = `💡 ${ROTATING_TIPS[optionsTip] ?? ''}`;
+    });
+    list.append(tip, another);
+    section("What's new");
+    for (const entry of CHANGE_LOG) {
+      const title = element('p', 'lab2-options-version', `v${entry.version} · ${entry.title}`);
+      title.dataset['testid'] = `lab2-options-version-${entry.version}`;
+      list.append(title);
+      for (const point of entry.points) line(`• ${point}`);
+    }
+    const inner = element('div', 'lab2-book-inner');
+    inner.append(head, list);
     bookCard.replaceChildren(inner);
   }
 

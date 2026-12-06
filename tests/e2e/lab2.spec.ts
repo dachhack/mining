@@ -178,6 +178,7 @@ async function counts(page: Page): Promise<Record<string, number>> {
     for (const chip of Array.from(el.children)) {
       const id = (chip as HTMLElement).dataset['testid'] ?? '';
       if (id === 'lab-coins') continue; // the coins chip (progression PR 1): checked in market.spec.ts
+      if (id === 'lab2-options') continue; // the options chip counts nothing: checked in game.spec.ts
       shown[id === 'lab-dug' ? 'dug' : id.replace('lab-res-', '')] = Number(
         (chip as HTMLElement).dataset['count'],
       );
@@ -591,10 +592,13 @@ test('wood, clay, grass and animals pay for level 2, and the ring grows', async 
   await expect.poll(() => counts(page)).toEqual(expectedCounts(plan.world));
 
   // The counter puts what the upgrade costs first, right after "Dug" and
-  // the coins, so clay and animals never hide off its right edge.
-  const order = await page
-    .getByTestId('lab-counter')
-    .evaluate((el) => Array.from(el.children).map((c) => (c as HTMLElement).dataset['testid']));
+  // the coins, so clay and animals never hide off its right edge. (The
+  // Options chip comes before them all, and counts nothing.)
+  const order = await page.getByTestId('lab-counter').evaluate((el) =>
+    Array.from(el.children)
+      .map((c) => (c as HTMLElement).dataset['testid'])
+      .filter((id) => id !== 'lab2-options'),
+  );
   const level2 = upgradeCostFrom(1) ?? [];
   expect(order.slice(0, 2 + level2.length)).toEqual([
     'lab-dug',
