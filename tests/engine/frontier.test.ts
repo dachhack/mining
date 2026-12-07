@@ -157,7 +157,7 @@ describe('the frontier world (plan A1)', () => {
       });
       expect(wood, `seed ${seed}`).toBeGreaterThanOrEqual(FRONTIER_START_WOOD);
     }
-  });
+  }, 60_000); // 200 whole worlds: about 2 s alone, but over 5 s on CI with every suite running at once
 
   it('gives the first camp a ring that pays for the next camp, on 200 seeds', () => {
     for (const seed of SEEDS) {
