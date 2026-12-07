@@ -178,6 +178,10 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   await page.getByTestId('lab2-end-shift').click();
   await expect(canvas).toHaveAttribute('data-breaths', '1');
   await expect(page.getByTestId('lab-hint')).toContainText('flown off');
+  // The morning is over and the guard has gone home: the hint says so (owner, on
+  // build 358: "My troops disappeared").
+  await expect(page.getByTestId('lab-hint')).toContainText('Troops are back at camp');
+  await expect(canvas).toHaveAttribute('data-troops', '');
   await expect(canvas).toHaveAttribute('data-dragons', '');
 });
 
@@ -457,7 +461,11 @@ test('a barracks is built and a guard hired from the camp panel (encounters PR 2
   const canvas = await openGame(page, state);
   await tapSquare(page, canvas, camp.x, camp.y);
   await page.getByTestId('lab2-camp-tab-guards').click();
+  // Owner, on build 358: "We need a barracks icon for camps": the map draws
+  // one on the camp once it is built.
+  await expect(canvas).toHaveAttribute('data-barracks', '');
   await page.getByTestId('lab2-build-barracks').click();
+  await expect(canvas).toHaveAttribute('data-barracks', String(state.camps[0]?.id ?? 1));
   const troops = page.getByTestId('lab2-camp-guards');
   await expect(troops).toHaveAttribute('data-troops', '0');
   await page.getByTestId('lab2-hire-guard').click();
@@ -683,7 +691,17 @@ test('a troop moves once a round over its blue squares, and the move can be take
   await tapSquare(page, canvas, at.x + 1, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('It has moved this round');
   // Until it strikes the move can be taken back (owner: "Preview and confirm").
-  await page.getByTestId('lab2-take-back').click();
+  // It is a small Undo chip in Undo's corner, not a bar over the map (owner, on build 358).
+  const undoMove = page.getByTestId('lab2-take-back');
+  await expect(undoMove).toHaveText('↶ Undo');
+  await expect(page.getByTestId('lab2-fight')).toBeHidden();
+  await expect(page.getByTestId('lab2-undo')).toBeHidden();
+  const chip = await undoMove.boundingBox();
+  const mapBox = await canvas.boundingBox();
+  if (chip === null || mapBox === null) throw new Error('no chip');
+  expect(chip.width).toBeLessThan(mapBox.width * 0.3);
+  expect(chip.x).toBeGreaterThan(mapBox.x + mapBox.width / 2);
+  await undoMove.click();
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await expect(canvas).toHaveAttribute('data-troop-turns', '--');
   await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));

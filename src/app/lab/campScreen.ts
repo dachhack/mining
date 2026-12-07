@@ -993,7 +993,7 @@ export function mountCampLab(
   frame.append(deployCard);
   // The fight bar (owner: "Let's do it like a tactical RPG"): over the map,
   // under the shift counts. It shows what a strike would do, with Strike and
-  // Cancel, or Take back for a troop that has moved and not yet struck.
+  // Cancel. (Undo for a move is its own small chip, below.)
   const fightBar = element('div', 'lab2-fight');
   fightBar.dataset['testid'] = 'lab2-fight';
   fightBar.hidden = true;
@@ -1013,11 +1013,17 @@ export function mountCampLab(
     showFight();
     draw();
   });
-  const takeBackButton = button('lab2-fight-button', '↶ Take back move');
-  takeBackButton.dataset['testid'] = 'lab2-take-back';
-  takeBackButton.addEventListener('click', () => takeBack());
-  fightBar.append(fightText, strikeButton, cancelButton, takeBackButton);
+  fightBar.append(fightText, strikeButton, cancelButton);
   frame.append(fightBar);
+  // Undo for a troop's move: a small chip in Undo's place, not a bar across
+  // the map (owner, on build 358: "Take back move chip covers the map. Just
+  // an undo chip would work"). It stands above the Deploy button when both show.
+  const takeBackButton = button('lab2-undo lab2-take-back', '↶ Undo');
+  takeBackButton.dataset['testid'] = 'lab2-take-back';
+  takeBackButton.hidden = true;
+  takeBackButton.setAttribute('aria-label', "Undo this troop's move");
+  takeBackButton.addEventListener('click', () => takeBack());
+  frame.append(takeBackButton);
 
   // Shifts (plan A4): the HUD (shift, taps left) over the map's
   // top-left corner; End shift over its bottom-left, by the thumb. Like Undo, they sit over the map, so they
@@ -2372,6 +2378,11 @@ export function mountCampLab(
     canvas.dataset['shown'] = String(sights.filter((s) => s === 'shown').length);
     canvas.dataset['greyed'] = String(sights.filter((s) => s === 'greyed').length);
     canvas.dataset['camps'] = String(world.camps.length);
+    // The camps whose barracks is drawn on the map, by number (for the tests).
+    canvas.dataset['barracks'] = world.camps
+      .filter((camp) => camp.barracks)
+      .map((camp) => camp.id)
+      .join(' ');
     // What waits for the player (campReady.ts): badges on the map.
     canvas.dataset['smeltersDone'] = String(
       world.camps.filter((k) => smelterState(k) === 'done').length,
@@ -2709,9 +2720,9 @@ export function mountCampLab(
     // round it, each thing in a square of its own, inside the wall (owner:
     // "Make the camp icon smaller and fit in the center square. Arrange the
     // other symbols and upgrades around each in a square if possible"):
-    //   lantern or tower | pen  | defenses
-    //                    | camp |
-    //   smelter          |      | level
+    //   lantern or tower | pen      | defenses
+    //                    | camp     |
+    //   smelter          | barracks | level
     const my = cy;
     const tagOff = c * 0.95;
     ctx.save();
@@ -2838,6 +2849,20 @@ export function mountCampLab(
           ctx.fillRect(lx + k * tagR - tagR * 0.18, ly - tagR * 1.5, tagR * 0.36, tagR * 0.4);
         }
       }
+    }
+
+    // A barracks: its picture in the bottom middle square (owner, on build
+    // 358: "We need a barracks icon for camps"). Until the picture has
+    // loaded, crossed swords in a tag.
+    if (camp.barracks && !drawIcon(ctx, 'barracks', cx, ty, addOn)) {
+      ctx.fillStyle = CAMP_MARKS.levelTag;
+      ctx.beginPath();
+      ctx.arc(cx, ty, tagR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `${Math.round(tagR * 1.2)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚔️', cx, ty + tagR * 0.06);
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
@@ -6040,7 +6065,6 @@ export function mountCampLab(
     }
     if (ready === 0) deployOpen = false;
     if (!deployOpen) deployPlacing = false;
-    showFight();
     const kind = e === null ? null : kindToDeploy();
     // While a picked kind waits for its square the card is out of the way.
     const cardWas = deployCard.hidden;
@@ -6050,6 +6074,7 @@ export function mountCampLab(
     deployCard.dataset['kind'] = deployOpen && deployPlacing && kind !== null ? kind : '';
     deployButton.hidden = kind === null || deployOpen;
     undoButton.hidden = kind !== null;
+    showFight();
     if (kind === null) return;
     deployButton.textContent = `⚔️ Deploy ×${ready}`;
     // A row for each kind ready. Built again only when what it says changes.
@@ -6111,7 +6136,7 @@ export function mountCampLab(
 
   /**
    * The fight bar: what the strike on show would do, with Strike and Cancel;
-   * else Take back, for a picked troop that has moved and not yet struck.
+   * the Undo chip is shown for a picked troop that has moved and not yet struck.
    */
   function showFight(): void {
     const e = world.hazards.encounter;
@@ -6147,12 +6172,17 @@ export function mountCampLab(
     const picked = e?.troops.find((t) => t.id === pickedTroop);
     const canTakeBack =
       text === '' && picked !== undefined && unmoveRefusal(world, picked.id) === null;
-    fightBar.hidden = text === '' && !canTakeBack;
+    fightBar.hidden = text === '';
     fightText.textContent = text;
     fightText.hidden = text === '';
     strikeButton.hidden = text === '';
     cancelButton.hidden = text === '';
     takeBackButton.hidden = !canTakeBack;
+    // The chip takes Undo's place; with troops still to deploy, Deploy has
+    // that place, and the chip stands above it.
+    const deploying = e !== null && kindToDeploy() !== null;
+    takeBackButton.classList.toggle('lab2-take-back-raised', deploying);
+    undoButton.hidden = deploying || canTakeBack;
   }
 
   /** Take back: the picked troop goes back to where it stood before its move. */
@@ -6382,7 +6412,7 @@ export function mountCampLab(
       if (why === null) {
         lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at });
         afterOrder(stepTroop(world, picked.id, x, y));
-        setHint(`${troopName(picked)} moved: tap a foe on red to strike, or take it back`, false);
+        setHint(`${troopName(picked)} moved: tap a foe on red to strike, or ↶ Undo`, false);
         return;
       }
       if (why === 'acted' || why === 'moved' || why === 'far') {
@@ -6390,7 +6420,7 @@ export function mountCampLab(
           why === 'acted'
             ? 'It has struck: it is done for this round'
             : why === 'moved'
-              ? 'It has moved this round: strike, or take the move back'
+              ? 'It has moved this round: strike, or ↶ Undo the move'
               : `Too far: a ${troopName(picked).toLowerCase()} moves up to ${FRONTIER_TROOPS[picked.kind].steps} squares a round`,
           true,
         );
@@ -6515,14 +6545,18 @@ export function mountCampLab(
         return;
       }
       const m = result.dragon;
+      // The fight is over and the troops left on the map are back in their
+      // barracks: say so, or they seem to vanish (owner, on build 358: "My
+      // troops disappeared").
+      const back = troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : '';
       if (m.left) {
-        setHint('🐉 No animals it wants: the dragon has lost interest and flown off.', true);
+        setHint(`🐉 It has lost interest and flown off.${back}`, true);
         showTutorial();
         openMarket();
         return;
       }
       setHint(
-        `🐉 The dragon is done for today${m.wounded > 0 ? `; ${m.wounded} wounded` : ''}. ${m.hitsLeft} more ${m.hitsLeft === 1 ? 'hit beats' : 'hits beat'} it.`,
+        `🐉 Done for today${m.wounded > 0 ? `; ${m.wounded} wounded` : ''}.${back} ${m.hitsLeft} more ${m.hitsLeft === 1 ? 'hit beats' : 'hits beat'} it.`,
         true,
       );
       showTutorial();
@@ -6545,7 +6579,11 @@ export function mountCampLab(
       setHint(`${work}${encounterText()}`, true);
       return;
     }
-    setHint(raidText(result.raid).trim(), !result.raid.turnedAway);
+    // As after a dragon: the troops still on the map have gone home.
+    setHint(
+      `${raidText(result.raid).trim()}${troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : ''}`,
+      !result.raid.turnedAway,
+    );
     raidedLastNight = true;
     showTutorial();
     openMarket();
