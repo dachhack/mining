@@ -107,24 +107,33 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
       nextDragonId: 2,
     },
   };
-  // A morning whose first mark is not the camp, with a free square beside it.
+  // A morning whose first mark is not the camp, with a square by the camp to
+  // deploy on (`from`) and a square beside the mark the guard can walk to
+  // from there in one move (`spot`).
   let state: FrontierState | null = null;
   let spot = { x: 0, y: 0 };
+  let from = { x: 0, y: 0 };
   for (let seed = 1; seed < 60 && state === null; seed += 1) {
     const begun = startDragonFight(guarded, { s: seed });
     const mark = begun.hazards.encounter?.dragon?.target;
     if (mark === undefined || mark === null || mark.campId !== 0) continue;
     // Near the camp, so the square is on the screen.
     if (Math.abs(mark.x - camp.x) > 4 || Math.abs(mark.y - camp.y) > 4) continue;
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      if (deployRefusal(begun, camp.id, mark.x + dx, mark.y + dy) === null) {
+    for (const at of deploySquares(begun, 'guard')) {
+      if (state !== null) break;
+      const out = frontierAct(begun, { kind: 'deployTroop', id: camp.id, x: at.x, y: at.y }).state;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const beside = { x: mark.x + dx, y: mark.y + dy };
+        if (beside.x === at.x && beside.y === at.y) continue;
+        if (!troopReach(out, 1).some((sq) => sq.x === beside.x && sq.y === beside.y)) continue;
         state = begun;
-        spot = { x: mark.x + dx, y: mark.y + dy };
+        from = at;
+        spot = beside;
         break;
       }
     }
@@ -140,8 +149,16 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   // The one-time tip about dragons covers part of the map: put it away.
   const tip = page.getByTestId('lab2-tutorial-button');
   if (await tip.isVisible()) await tip.click();
-  // A guard beside the ring.
+  // A guard is deployed by its camp (owner, on build 356: "any square withing
+  // two of their camp. Then they move on their turn"), and walks beside the ring.
   await page.getByTestId('lab2-deploy-pick-guard').click();
+  await expect(canvas).toHaveAttribute(
+    'data-deploy-squares',
+    String(deploySquares(state, 'guard').length),
+  );
+  await tapSquare(page, canvas, from.x, from.y);
+  await expect(canvas).toHaveAttribute('data-troops', `${from.x},${from.y}`);
+  await tapSquare(page, canvas, from.x, from.y);
   await tapSquare(page, canvas, spot.x, spot.y);
   await expect(canvas).toHaveAttribute('data-troops', `${spot.x},${spot.y}`);
   // It lands.

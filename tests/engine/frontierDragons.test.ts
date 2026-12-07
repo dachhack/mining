@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FRONTIER_ARCHER,
   FRONTIER_DRAGON,
+  FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
   FRONTIER_MARKET,
   FRONTIER_RECIPES,
@@ -366,13 +367,22 @@ describe('troops against a dragon', () => {
     expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('acted');
   });
 
-  it('troops are deployed anywhere the camps light, not only near their camp', () => {
+  it('troops are deployed near their own camp, as in a raid, and walk from there', () => {
+    // Owner, on build 356: "Looks like you can deploy troops from their camp
+    // to any square on the map. It should be you can deploy them to any
+    // square withing two of their camp. Then they move on their turn."
     const w = morning(field(1));
-    // 6 squares from the camp's middle: too far in a raid, lit by the camp.
-    const out = frontierAct(w, { kind: 'deployTroop', id: 1, x: MID + 6, y: MID });
-    expect(out.done).toBe(true);
-    // Past the light (a level-2 camp's reaches 12): refused.
-    expect(frontierAct(w, { kind: 'deployTroop', id: 1, x: 0, y: 0 }).refusal).toBe('far');
+    const reach = FRONTIER_ENCOUNTER.deployReach;
+    // One square past the reach, though the camp lights it: refused.
+    expect(frontierAct(w, { kind: 'deployTroop', id: 1, x: MID + reach + 1, y: MID }).refusal).toBe(
+      'far',
+    );
+    // The camp is 3 squares across: its reach is 2 squares past its edge.
+    expect(reach).toBe(1 + 2);
+    let out = must(w, { kind: 'deployTroop', id: 1, x: MID + reach, y: MID });
+    // Then it moves on its turn, the same round.
+    out = must(out, { kind: 'moveTroop', troop: 1, x: MID + reach + 2, y: MID });
+    expect(out.hazards.encounter?.troops[0]).toMatchObject({ x: MID + reach + 2, y: MID });
   });
 
   it('an archer reaches it from afar, and in the air too', () => {

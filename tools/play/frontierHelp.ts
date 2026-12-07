@@ -122,7 +122,7 @@ export function frontierHelpText(): string {
     "  a round landed on the target, then it breathes: it eats the animal there, or one from a camp's pen, or sets a camp on fire and tears down an upgrade, or burns the square.",
     `  It comes for animals: the nearest roaming one the camps light. With none, it may go for the least protected pen (chance ${FRONTIER_DRAGON.penChance} / (1 + the camp's defense levels and troops at home)). 1 such attack in ${Math.round(1 / FRONTIER_DRAGON.campChance)} is the nearest camp itself.`,
     `  Otherwise it has lost interest: one last fire on the nearest tree or grass, and it flies off the map (not beaten; another may come). Its breath takes ${FRONTIER_DRAGON.strike} hit off every troop on or beside its square.`,
-    `  Only troops beat it: "deploy N X,Y [kind]" on any lit square, then "strike T dragon" beside it when it has landed (an archer from 3 away, and while it circles too). It takes ${FRONTIER_DRAGON.hits} hits in all, kept from morning to morning.`,
+    `  Only troops beat it: "deploy N X,Y [kind]" near camp N as in a raid, "move T X,Y" to walk to where it lands, then "strike T dragon" beside it when it has landed (an archer from 3 away, and while it circles too). It takes ${FRONTIER_DRAGON.hits} hits in all, kept from morning to morning.`,
     '  A tap on a dragon does nothing; a sword no longer drives one off.',
     `  Marauders: from shift ${FRONTIER_RAID.fromShift}, about ${Math.round(FRONTIER_RAID.chance * 100)}% of nights they come for one camp at random, 1 to ${FRONTIER_RAID.strengthChances.length} of them`,
     `  (${FRONTIER_RAID.strengthChances.map((p, k) => `${k + 1}: ${Math.round(p * 100)}%`).join(', ')}). They stand on the map's edge and the day waits: "round" ends a round (no tap),`,
