@@ -56,3 +56,14 @@ can place the troop, not highlight. Use light blue."
   it down (chosen without asking: otherwise there is no way back to the
   card). Either way the card comes back while troops are still ready.
 - No rule changed, so the engine version stays 0.49.0.
+
+## Changed after build 354
+
+Owner: "Need to be able to drag the map past the card so you can see the
+whole map when it is up."
+
+- While the card is up the map drags further right by the card's width
+  (labCamera.ts, `leftCover`), on top of the usual 64 px edge margin, so the
+  map's left columns come clear of the card.
+- When the card goes (a troop is picked, or Fight) the map comes back
+  inside its usual limits.

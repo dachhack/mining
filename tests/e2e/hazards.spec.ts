@@ -580,6 +580,45 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await expect(canvas).toHaveAttribute('data-marauders', '');
 });
 
+test('with the deploy card up the map drags past it, so its left columns can be seen', async ({
+  page,
+}) => {
+  // Owner, on build 354: "Need to be able to drag the map past the card so
+  // you can see the whole map when it is up."
+  const start = createFrontier(110);
+  const guarded: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
+  };
+  const raid = startRaid(guarded, guarded.camps[0]?.id ?? 1, 1, { s: 7 });
+  const canvas = await openGame(page, raid);
+  const card = page.getByTestId('lab2-deploy');
+  await expect(card).toBeVisible();
+  const box = await canvas.boundingBox();
+  const cardBox = await card.boundingBox();
+  if (box === null || cardBox === null) throw new Error('the map is not on screen');
+  // Drag the map right, from clear of the card, until it goes no further.
+  const y = box.y + box.height * 0.7;
+  for (let drag = 0; drag < 12; drag += 1) {
+    await page.mouse.move(box.x + box.width * 0.3, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.95, y, { steps: 6 });
+    await page.mouse.up();
+  }
+  // Where the map's left edge is on the screen, in pixels from the map's box.
+  const leftEdge = async (): Promise<number> => {
+    const camX = Number(await canvas.getAttribute('data-cam-x'));
+    const cells = Number(await canvas.getAttribute('data-cells'));
+    return (-camX * box.width) / cells;
+  };
+  // The whole map is clear of the card.
+  expect(await leftEdge()).toBeGreaterThanOrEqual(cardBox.x + cardBox.width - box.x);
+  // A troop is picked: the card goes, and the map comes back to its usual limit.
+  await page.getByTestId('lab2-deploy-pick-guard').click();
+  await expect(card).toBeHidden();
+  expect(await leftEdge()).toBeLessThan(cardBox.width);
+});
+
 test('a troop moves once a round over its blue squares, and the move can be taken back', async ({
   page,
 }) => {

@@ -27,6 +27,8 @@ export interface LabGestureHooks {
   setCamera: (camera: LabCamera) => void;
   /** The map's size, in squares. */
   ground: () => GroundSize;
+  /** How many pixels of the map's left side a card covers now (labCamera.ts, `leftCover`). Optional. */
+  leftCover?: () => number;
   /** A still tap on square (x, y) of the map. */
   onTap: (x: number, y: number) => void;
   /** A press held still on square (x, y). Optional. */
@@ -49,6 +51,8 @@ export interface LabGestures {
    * from the moved camera, not from where it began.
    */
   shiftCamera: (dy: number) => void;
+  /** Bring the camera back inside its limits, after what covers the map has changed. */
+  clamp: () => void;
 }
 
 /** Listen for drags, pinches, the wheel and taps on `canvas`. */
@@ -71,7 +75,11 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
 
   function view(): ViewSize {
-    return { width: canvas.clientWidth, height: canvas.clientHeight };
+    return {
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      leftCover: hooks.leftCover?.() ?? 0,
+    };
   }
 
   function stopHoldTimer(): void {
@@ -261,6 +269,11 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
   });
 
   return {
+    clamp: () => {
+      const now = hooks.camera();
+      const next = clampLabCamera(now, hooks.ground(), view());
+      if (next.x !== now.x || next.y !== now.y || next.cells !== now.cells) hooks.setCamera(next);
+    },
     shiftCamera: (dy) => {
       if (gesture !== null) gesture.camera = { ...gesture.camera, y: gesture.camera.y + dy };
     },
