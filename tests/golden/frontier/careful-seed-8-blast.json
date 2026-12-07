@@ -1,10 +1,10 @@
 {
   "description": "The careful policy on seed 8 for 53 shifts: a 3 x 3 dig with miners sets off a gas blast (seed 4 for 45 shifts until engine 0.43.0; added with engine 0.39.0: the full run on seed 10 no longer meets one)",
   "recordedWith": "careful",
-  "engineVersion": "0.45.0",
+  "engineVersion": "0.46.0",
   "seed": 8,
   "stepCount": 5790,
-  "expectedHash": "c5c285eaec0612f5",
+  "expectedHash": "b80813ad18335dd8",
   "steps": [
     "tap 14,17",
     "tap 15,17",

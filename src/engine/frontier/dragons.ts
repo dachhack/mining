@@ -496,10 +496,14 @@ export function nightOfDragons(state: FrontierState, rng: RngState): DragonNight
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   const { dragons, nextDragonId } = state.hazards;
+  // A combat playtest has a dragon on the map every morning (playtest.ts).
+  const combat = state.playtest === 'combat';
+  const fromShift = combat ? 1 : FRONTIER_DRAGON.fromShift;
+  const chance = combat ? 1 : FRONTIER_DRAGON.chance;
   if (
-    state.shift < FRONTIER_DRAGON.fromShift ||
+    state.shift < fromShift ||
     dragons.length >= FRONTIER_DRAGON.most ||
-    nextFloat(rng) >= FRONTIER_DRAGON.chance
+    nextFloat(rng) >= chance
   ) {
     return { state, came: false };
   }

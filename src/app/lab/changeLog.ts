@@ -19,6 +19,14 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.46.0',
+    title: 'Combat playtest',
+    points: [
+      '⚙ Options starts a combat playtest: a level-3 camp with an army, barricades and a full store.',
+      'In it, marauders or a dragon come every morning. It replaces your run.',
+    ],
+  },
+  {
     version: '0.45.0',
     title: 'Wood at the start',
     points: ['A new map always has at least 25 wood standing within reach of your first camp.'],

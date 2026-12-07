@@ -3,7 +3,7 @@
 // 152). The old game and the labs are under Other versions until removed.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { FRONTIER_SHIFT } from '../../src/data/frontier';
+import { FRONTIER_PLAYTEST, FRONTIER_SHIFT } from '../../src/data/frontier';
 import { STORY_ART, STORY_PAGES } from '../../src/app/lab/story';
 import { CHANGE_LOG } from '../../src/app/lab/changeLog';
 import { ROTATING_TIPS } from '../../src/app/lab/tutorial';
@@ -333,4 +333,36 @@ test('the Options chip opens a card: about the run, the tutorial again, tips, an
   await page.getByTestId('lab2-options-tutorial').click();
   await expect(card).toBeVisible();
   await expect(page.getByTestId('lab2-options-list')).toBeHidden();
+});
+
+test('Options starts the combat playtest: a camp with an army, and a fight on the first morning', async ({
+  page,
+}) => {
+  // Owner, on build 341: "We need a combat playtest APK"; asked: a button in
+  // Options, a ready army, a fight every morning.
+  await page.goto('/');
+  await page.getByTestId('lab2-story-skip').click();
+  await page.getByTestId('lab2-tutorial-button').click(); // Skip
+  await page.getByTestId('lab2-options').click();
+  await expect(page.getByTestId('lab2-options-combat-about')).toContainText('every morning');
+  const start = page.getByTestId('lab2-options-combat');
+  // It throws the run away: the first tap only asks.
+  await start.click();
+  await expect(start).toContainText('Sure?');
+  await expect(page.getByTestId('lab2-options-list')).toBeVisible();
+  await start.click();
+  await expect(page.getByTestId('lab2-options-list')).toBeHidden();
+  await expect(page.getByTestId('lab-hint')).toContainText('Combat playtest');
+  // The store is full.
+  const coins = FRONTIER_PLAYTEST.inventory.find((s) => s.item === 'coin')?.count ?? 0;
+  await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(coins));
+  // The first night brings a fight: the End shift button is the encounter's.
+  const end = page.getByTestId('lab2-end-shift');
+  await expect(end).toHaveAttribute('data-encounter', '');
+  await end.click();
+  await skipNight(page);
+  await expect(end).not.toHaveAttribute('data-encounter', '');
+  // It is saved as the run: a reload comes back to the fight.
+  await page.reload();
+  await expect(page.getByTestId('lab2-end-shift')).not.toHaveAttribute('data-encounter', '');
 });

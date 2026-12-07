@@ -2130,6 +2130,43 @@ export const FRONTIER_TROOPS: Record<TroopKind, TroopDef> = {
 /** The kinds of troop, in that order. */
 export const TROOP_KINDS: TroopKind[] = ['guard', 'archer', 'knight'];
 
+/**
+ * The combat playtest (owner, on build 341: "We need a combat playtest APK";
+ * asked: "Ready army, fights daily", started from a button in Options). A
+ * prepared world for trying fights, not part of the game proper:
+ * `createCombatPlaytest` (src/engine/frontier/playtest.ts) builds the first
+ * camp up to `campLevel` with a barracks, a lantern, a watch tower, a pen holding
+ * `penned` animals, the `troops` hired, and `barricades` barricades
+ * `barricadeReach` squares out from the camp, and fills the store with
+ * `inventory`. Then every morning brings a fight, from the first night: a
+ * dragon flies in whenever none is on the map, and marauders raid with
+ * chance `raidChance` (a morning without them is the dragon's).
+ */
+export const FRONTIER_PLAYTEST = {
+  raidChance: 0.5,
+  campLevel: 3,
+  penned: 4,
+  troops: ['guard', 'archer', 'knight'] as TroopKind[],
+  barricades: 4,
+  barricadeReach: 3,
+  inventory: [
+    { item: 'wood', count: 300 },
+    { item: 'stone', count: 300 },
+    { item: 'clay', count: 100 },
+    { item: 'grass', count: 200 },
+    { item: 'apple', count: 200 },
+    { item: 'hay', count: 60 },
+    { item: 'animal', count: 12 },
+    { item: 'coal', count: 60 },
+    { item: 'ironIngot', count: 60 },
+    { item: 'copperIngot', count: 30 },
+    { item: 'lumber', count: 100 },
+    { item: 'sword', count: 6 },
+    { item: 'copperLantern', count: 2 },
+    { item: 'coin', count: 1500 },
+  ] as ItemStack[],
+};
+
 export const FRONTIER_RAID = {
   fromShift: 15,
   chance: 0.1,

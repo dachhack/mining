@@ -43,6 +43,8 @@ import type { GameState } from './state';
  * of such changes between two playtest rounds (CLAUDE.md).
  * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
+ * 0.46.0: after the 343 build: the combat playtest world (`createCombatPlaytest`): a prepared
+ *        camp with an army, and a raid or a dragon every morning; state version 41 (`playtest`).
  * 0.45.0: after the 341 build: a new map has at least 25 wood standing within reach of the
  *        first camp (trees are added to its ring where the map falls short).
  * 0.44.0: after the 339 build: price trends: a resource's demand goes up or down for 1 to 7
@@ -113,7 +115,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.45.0';
+export const ENGINE_VERSION = '0.46.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -498,6 +500,7 @@ export {
 export { shiftsUntilRegrowth } from './surface/regrowth';
 // The new game's world (plan A1), beside the old game until phase C.
 export { createFrontier, startSquare as frontierStartSquare } from './frontier/generation';
+export { createCombatPlaytest } from './frontier/playtest';
 export {
   APPLE_TREE,
   FRONTIER_STATE_VERSION,
@@ -741,6 +744,7 @@ export type {
   BuildingKind,
   FrontierHeldContract,
   FrontierTrend,
+  FrontierPlaytest,
   FrontierPump,
   FrontierState,
 } from './frontier/state';

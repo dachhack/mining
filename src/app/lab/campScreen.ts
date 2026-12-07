@@ -124,6 +124,7 @@ import {
   addedNamesAt,
   minesText,
   newCampWorld,
+  newCombatPlaytest,
   newlyCovered,
   buildCampSmelter,
   loadCampSmelter,
@@ -294,6 +295,8 @@ import { CHANGE_LOG, HOW_TO_PLAY } from './changeLog';
 import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
+/** Said when the combat playtest starts (Options). */
+const COMBAT_PLAYTEST_HINT = '⚔️ Combat playtest: End shift brings a fight.';
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
 const BOTTOM_HINT = 'Nothing left to mine here: this is the bottom.';
 /** A face for each kind of troop, on buttons and in hints. */
@@ -3738,6 +3741,28 @@ export function mountCampLab(
       tip.textContent = `💡 ${ROTATING_TIPS[optionsTip] ?? ''}`;
     });
     list.append(tip, another);
+    section('Playtest');
+    line(
+      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders or a dragon come every morning.',
+      'lab2-options-combat-about',
+    );
+    const combat = button('lab2-pack', '⚔️ Start the combat playtest');
+    combat.dataset['testid'] = 'lab2-options-combat';
+    let combatAskedAt = -Infinity;
+    combat.addEventListener('click', () => {
+      const now = performance.now();
+      // It throws the run away, so it takes two taps, as New run does.
+      if (now - combatAskedAt > CLOSE_CONFIRM_MS) {
+        combatAskedAt = now;
+        combat.textContent = 'Sure? This run is lost. Tap again to start.';
+        window.setTimeout(() => {
+          combat.textContent = '⚔️ Start the combat playtest';
+        }, CLOSE_CONFIRM_MS);
+        return;
+      }
+      startCombatPlaytest();
+    });
+    list.append(combat);
     section("What's new");
     for (const entry of CHANGE_LOG) {
       const title = element('p', 'lab2-options-version', `v${entry.version} · ${entry.title}`);
@@ -6699,9 +6724,16 @@ export function mountCampLab(
     if (asGame) {
       top.newWorld.textContent = 'New run';
     }
+    startWorld(newCampWorld(randomSeed(Math.random)));
+    setHint(HINT, false);
+    tellStory();
+  });
+
+  /** Throw the run away and start on `next`: a new run, or a playtest world. */
+  function startWorld(next: CampWorld): void {
     clearPrepared();
     isPrepared = false;
-    world = newCampWorld(randomSeed(Math.random));
+    world = next;
     if (asGame) {
       saveRun(world);
     }
@@ -6712,10 +6744,19 @@ export function mountCampLab(
     effects = [];
     mode = { kind: 'idle' };
     preview = new Set();
-    setHint(HINT, false);
     showWorld();
-    tellStory();
-  });
+  }
+
+  /**
+   * The combat playtest (owner, on build 341: "We need a combat playtest
+   * APK"; asked: a button in Options): a prepared camp with an army, and a
+   * fight every morning. It replaces the run, so the button asks twice.
+   */
+  function startCombatPlaytest(): void {
+    closeBook();
+    startWorld(newCombatPlaytest(randomSeed(Math.random)));
+    setHint(COMBAT_PLAYTEST_HINT, false);
+  }
 
   /**
    * The back story (story.ts), as the game only: told when a new run starts,
