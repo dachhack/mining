@@ -461,7 +461,11 @@ test('a barracks is built and a guard hired from the camp panel (encounters PR 2
   const canvas = await openGame(page, state);
   await tapSquare(page, canvas, camp.x, camp.y);
   await page.getByTestId('lab2-camp-tab-guards').click();
+  // Owner, on build 358: "We need a barracks icon for camps": the map draws
+  // one on the camp once it is built.
+  await expect(canvas).toHaveAttribute('data-barracks', '');
   await page.getByTestId('lab2-build-barracks').click();
+  await expect(canvas).toHaveAttribute('data-barracks', String(state.camps[0]?.id ?? 1));
   const troops = page.getByTestId('lab2-camp-guards');
   await expect(troops).toHaveAttribute('data-troops', '0');
   await page.getByTestId('lab2-hire-guard').click();

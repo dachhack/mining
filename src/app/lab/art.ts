@@ -23,8 +23,8 @@ const ICONS = {
   pen: 'pen',
   dragon: 'dragon',
   marauder: 'marauder',
-  // For the troops and built defenses of the encounters plan (not on the map yet).
   barracks: 'barracks',
+  // For the troops and built defenses of the encounters plan (not on the map yet).
   barricade: 'barricade',
   trench: 'trench',
   arrow: 'arrow',

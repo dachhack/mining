@@ -2378,6 +2378,11 @@ export function mountCampLab(
     canvas.dataset['shown'] = String(sights.filter((s) => s === 'shown').length);
     canvas.dataset['greyed'] = String(sights.filter((s) => s === 'greyed').length);
     canvas.dataset['camps'] = String(world.camps.length);
+    // The camps whose barracks is drawn on the map, by number (for the tests).
+    canvas.dataset['barracks'] = world.camps
+      .filter((camp) => camp.barracks)
+      .map((camp) => camp.id)
+      .join(' ');
     // What waits for the player (campReady.ts): badges on the map.
     canvas.dataset['smeltersDone'] = String(
       world.camps.filter((k) => smelterState(k) === 'done').length,
@@ -2715,9 +2720,9 @@ export function mountCampLab(
     // round it, each thing in a square of its own, inside the wall (owner:
     // "Make the camp icon smaller and fit in the center square. Arrange the
     // other symbols and upgrades around each in a square if possible"):
-    //   lantern or tower | pen  | defenses
-    //                    | camp |
-    //   smelter          |      | level
+    //   lantern or tower | pen      | defenses
+    //                    | camp     |
+    //   smelter          | barracks | level
     const my = cy;
     const tagOff = c * 0.95;
     ctx.save();
@@ -2844,6 +2849,20 @@ export function mountCampLab(
           ctx.fillRect(lx + k * tagR - tagR * 0.18, ly - tagR * 1.5, tagR * 0.36, tagR * 0.4);
         }
       }
+    }
+
+    // A barracks: its picture in the bottom middle square (owner, on build
+    // 358: "We need a barracks icon for camps"). Until the picture has
+    // loaded, crossed swords in a tag.
+    if (camp.barracks && !drawIcon(ctx, 'barracks', cx, ty, addOn)) {
+      ctx.fillStyle = CAMP_MARKS.levelTag;
+      ctx.beginPath();
+      ctx.arc(cx, ty, tagR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `${Math.round(tagR * 1.2)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚔️', cx, ty + tagR * 0.06);
     }
 
     // Defenses: a shield with the level, at the top right (hazards PR 5).
