@@ -106,6 +106,7 @@ import {
   deployRefusal,
   deployGuard,
   moveRefusal,
+  troopReach,
   stepTroop,
   strikeRefusal,
   strikeWith,
@@ -1914,6 +1915,23 @@ export function mountCampLab(
     // The troops (encounters PR 2): each on its square, walking from where it
     // stepped, striking, or on guard. The picked one stands in a ring.
     const troops = world.hazards.encounter?.troops ?? [];
+    // Where the picked troop can move with an action (owner, on build 345:
+    // "Troops should have a radius of movement per turn"): its squares shaded.
+    const pickedNow = troops.find((t) => t.id === pickedTroop);
+    const reach =
+      pickedNow !== undefined && pickedNow.actionsLeft > 0 ? troopReach(world, pickedNow.id) : [];
+    if (reach.length > 0) {
+      ctx.save();
+      ctx.fillStyle = CAMP_LOOK.troopReach;
+      for (const sq of reach) {
+        const at = toPx(sq.x, sq.y);
+        ctx.fillRect(at.px + 1, at.py + 1, c - 2, c - 2);
+      }
+      ctx.restore();
+    }
+    if (canvas.dataset['troopReach'] !== String(reach.length)) {
+      canvas.dataset['troopReach'] = String(reach.length);
+    }
     for (const troop of troops) {
       const stepped = lastTroopStep.get(troop.id);
       const struck = lastStrike.get(troop.id);
@@ -1960,7 +1978,18 @@ export function mountCampLab(
       // Hurt: a pip for each hit it can still take.
       const most = FRONTIER_TROOPS[troop.kind].hits;
       if (troop.hits < most) drawPips(ctx, tx, py + c * 0.94, troop.hits, most);
+      // Its actions left this round, over its head.
+      drawPips(
+        ctx,
+        tx,
+        py + c * 0.06,
+        troop.actionsLeft,
+        FRONTIER_ENCOUNTER.troopActions,
+        CAMP_LOOK.actionPip,
+      );
     }
+    const actionData = troops.map((t) => t.actionsLeft).join(' ');
+    if (canvas.dataset['troopActions'] !== actionData) canvas.dataset['troopActions'] = actionData;
     // For the tests: where the troops are, and which is picked.
     const troopData = troops.map((t) => `${t.x},${t.y}`).join(' ');
     if (canvas.dataset['troops'] !== troopData) canvas.dataset['troops'] = troopData;
@@ -2380,13 +2409,14 @@ export function mountCampLab(
     y: number,
     left: number,
     of: number,
+    full: string = CAMP_LOOK.pipFull,
   ): void {
     const r = Math.max(2, cellPixels() * 0.07);
     ctx.save();
     for (let i = 0; i < of; i += 1) {
       ctx.beginPath();
       ctx.arc(x + (i - (of - 1) / 2) * r * 2.6, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = i < left ? CAMP_LOOK.pipFull : CAMP_LOOK.pipEmpty;
+      ctx.fillStyle = i < left ? full : CAMP_LOOK.pipEmpty;
       ctx.fill();
       ctx.lineWidth = 1;
       ctx.strokeStyle = CAMP_LOOK.pipEdge;
@@ -5000,13 +5030,13 @@ export function mountCampLab(
         const kind = button('lab2-button', `${TROOP_FACES[hireKind]} ${def.name} ▸`);
         kind.dataset['testid'] = 'lab2-hire-kind';
         kind.dataset['kind'] = hireKind;
-        kind.title = `${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, steps ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` up to ${def.range} squares away` : ''}. Tap for the next kind.`;
+        kind.title = `${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, moves ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` up to ${def.range} squares away` : ''}. Tap for the next kind.`;
         kind.addEventListener('click', () => {
           hireKind =
             TROOP_KINDS[(TROOP_KINDS.indexOf(hireKind) + 1) % TROOP_KINDS.length] ?? 'guard';
           const next = FRONTIER_TROOPS[hireKind];
           setHint(
-            `${TROOP_FACES[hireKind]} ${next.name}: takes ${next.hits} ${next.hits === 1 ? 'hit' : 'hits'}, steps ${next.steps}, strikes for ${next.strike}${next.range > 1 ? ` from ${next.range} squares` : ''}`,
+            `${TROOP_FACES[hireKind]} ${next.name}: takes ${next.hits} ${next.hits === 1 ? 'hit' : 'hits'}, moves ${next.steps}, strikes for ${next.strike}${next.range > 1 ? ` from ${next.range} squares` : ''}`,
             false,
           );
           showCampTray(camp);
@@ -5887,7 +5917,7 @@ export function mountCampLab(
     const def = FRONTIER_TROOPS[deployKind];
     showDeploy();
     setHint(
-      `${TROOP_FACES[deployKind]} ${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, steps ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` from ${def.range} squares` : ''}. Tap near a camp.`,
+      `${TROOP_FACES[deployKind]} ${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, moves ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` from ${def.range} squares` : ''}. Tap near a camp.`,
       false,
     );
   }
@@ -5927,7 +5957,7 @@ export function mountCampLab(
             ? 'Deploy a troop beside where it lands to strike it'
             : e.dragon?.phase === 'circling'
               ? 'Only an archer within 3 reaches it in the air'
-              : 'No troop in reach of it can strike this round',
+              : 'No troop in reach of it has an action left',
           true,
         );
         return;
@@ -5965,7 +5995,7 @@ export function mountCampLab(
         setHint(
           e.troops.length === 0
             ? `${encounterText()} Deploy a troop near it to strike.`
-            : 'No troop in reach of it can strike this round',
+            : 'No troop in reach of it has an action left',
           true,
         );
         return;
@@ -6003,7 +6033,9 @@ export function mountCampLab(
       pickedTroop = troop.id === pickedTroop ? null : troop.id;
       if (pickedTroop !== null) {
         setHint(
-          `${FRONTIER_TROOPS[troop.kind].name} picked · ${troop.stepsLeft} ${troop.stepsLeft === 1 ? 'step' : 'steps'}: tap beside it to step${FRONTIER_TROOPS[troop.kind].range > 1 ? `, or a marauder within ${FRONTIER_TROOPS[troop.kind].range}` : ' or strike'}`,
+          troop.actionsLeft > 0
+            ? `${FRONTIER_TROOPS[troop.kind].name} · ${troop.actionsLeft} ${troop.actionsLeft === 1 ? 'action' : 'actions'}: tap a shaded square or a foe`
+            : `${FRONTIER_TROOPS[troop.kind].name} · no actions left this round`,
           false,
         );
       } else {
@@ -6020,12 +6052,20 @@ export function mountCampLab(
         afterOrder(stepTroop(world, picked.id, x, y));
         return;
       }
-      // Out of steps, and the tap was beside it: say so. A tap further off
-      // is not a step at all: it deploys the next troop (below).
-      const besideIt =
-        picked !== undefined && Math.abs(picked.x - x) + Math.abs(picked.y - y) === 1;
-      if (why === 'noSteps' && besideIt && kindToDeploy() === null) {
-        setHint('It has no steps left this round', true);
+      // It cannot go there. If the tap could deploy the next troop it does
+      // (below); otherwise say why the picked one stays.
+      const deploys =
+        kindToDeploy() !== null &&
+        world.camps.some(
+          (k) => deployRefusal(world, k.id, x, y, kindToDeploy() ?? 'guard') === null,
+        );
+      if (picked !== undefined && !deploys && (why === 'noActions' || why === 'far')) {
+        setHint(
+          why === 'noActions'
+            ? 'It has no actions left this round'
+            : `Too far: a ${FRONTIER_TROOPS[picked.kind].name.toLowerCase()} moves up to ${FRONTIER_TROOPS[picked.kind].steps} squares an action`,
+          true,
+        );
         return;
       }
     }
@@ -6044,7 +6084,7 @@ export function mountCampLab(
       pickedTroop = troops[troops.length - 1]?.id ?? null;
       const more = guardsReady();
       setHint(
-        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: strikes now, steps next round`,
+        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: 1 action left this round`,
         false,
       );
       draw();

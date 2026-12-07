@@ -210,12 +210,11 @@ function refusalText(refusal: string | null): string {
     noBarracks: 'That camp has no barracks: "barracks N" builds one.',
     noTroops:
       'That camp has no troop of that kind ready: none hired, or all wounded or on the map. ("deploy N X,Y archer" or "knight" names the kind; without one it is a guard.)',
-    far: 'Too far from the camp to deploy there.',
+    far: 'Too far: a troop deploys near its camp, and moves no further than its kind walks in one action.',
     blocked: 'Nobody can stand there: it is not open ground, or somebody is on it.',
-    noSteps: 'That troop has no steps left this round.',
+    noActions: 'That troop has used its actions this round (a move or a strike costs one).',
     notBeside:
-      'Not beside: a troop steps to one of its 4 neighbours, and strikes a marauder on one of the 8 squares round it (an archer: further).',
-    struck: 'That troop has struck this round.',
+      'Not beside: a troop strikes a marauder on one of the 8 squares round it (an archer: further).',
     notYet:
       'The market does not sell that yet: tools from a level-3 camp, a camp kit, wood and apples after a tier-1 contract.',
     owned: 'You already have one, and another would add nothing.',

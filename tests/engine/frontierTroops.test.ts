@@ -11,7 +11,15 @@ import {
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
-import { frontierAct, marauderDef, startRaid, upkeepDue } from '../../src/engine';
+import {
+  frontierAct,
+  marauderDef,
+  moveRefusal,
+  startRaid,
+  strikeRefusal,
+  troopReach,
+  upkeepDue,
+} from '../../src/engine';
 import type { FrontierMarauder, FrontierState, Raid } from '../../src/engine';
 import { stripCamp } from '../../src/engine/frontier/fire';
 import { MID, world } from './frontierHelpers';
@@ -132,8 +140,8 @@ describe('orders in an encounter', () => {
         x: MID + 2,
         y: MID,
         hits: FRONTIER_GUARD.hits,
-        stepsLeft: 0,
-        struck: false,
+        // Deploying was its first action of the round.
+        actionsLeft: FRONTIER_ENCOUNTER.troopActions - 1,
       },
     ]);
     // The only guard is on the map: none is left to deploy, and its square is taken.
@@ -151,28 +159,130 @@ describe('orders in an encounter', () => {
     );
   });
 
-  it('a troop steps to a face neighbour, a set number of squares a round', () => {
+  // Owner, on build 345: "Troops should have a radius of movement per turn.
+  // 2-3 squares is way to small. Two actions per turn. Move or attack or two
+  // of each."
+  it('a troop has two actions a round: it moves anywhere within its radius, twice', () => {
+    expect(FRONTIER_ENCOUNTER.troopActions).toBe(2);
+    expect(FRONTIER_GUARD.steps).toBeGreaterThanOrEqual(5);
+    const r = FRONTIER_GUARD.steps;
     let w = must(battle(1, [{ x: 0, y: 0 }]), { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
-    // Deployed this round: it has no steps left until the next.
-    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3, y: MID }).refusal).toBe(
-      'noSteps',
-    );
     w = must(w, { kind: 'endRound' });
-    expect(w.hazards.encounter?.troops[0]?.stepsLeft).toBe(FRONTIER_GUARD.steps);
-    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 4, y: MID }).refusal).toBe(
-      'notBeside',
+    expect(w.hazards.encounter?.troops[0]?.actionsLeft).toBe(2);
+    // One square past its radius is too far; its radius away, straight or round a corner, is not.
+    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3 + r, y: MID }).refusal).toBe(
+      'far',
     );
-    for (let k = 1; k <= FRONTIER_GUARD.steps; k += 1) {
-      w = must(w, { kind: 'moveTroop', troop: 1, x: MID + 2 + k, y: MID });
-    }
+    expect(moveRefusal(w, 1, MID + 2 + r, MID)).toBeNull();
+    expect(moveRefusal(w, 1, MID + 2 + (r - 2), MID + 2)).toBeNull();
+    expect(moveRefusal(w, 1, MID + 2 + (r - 1), MID + 2)).toBe('far');
+    // The first move, in one order.
+    w = must(w, { kind: 'moveTroop', troop: 1, x: MID + 2 + r, y: MID });
     expect(w.hazards.encounter?.troops[0]).toMatchObject({
-      x: MID + 2 + FRONTIER_GUARD.steps,
+      x: MID + 2 + r,
       y: MID,
+      actionsLeft: 1,
     });
-    expect(
-      frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3 + FRONTIER_GUARD.steps, y: MID })
-        .refusal,
-    ).toBe('noSteps');
+    // The second, back the other way.
+    w = must(w, { kind: 'moveTroop', troop: 1, x: MID + 2 + r, y: MID - r });
+    expect(w.hazards.encounter?.troops[0]).toMatchObject({ actionsLeft: 0 });
+    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 2 + r, y: MID }).refusal).toBe(
+      'noActions',
+    );
+    // The next round it has both again.
+    w = must(w, { kind: 'endRound' });
+    expect(w.hazards.encounter?.troops[0]?.actionsLeft).toBe(2);
+  });
+
+  it('a move and a strike in either order, or two strikes, and then no more', () => {
+    /** A raid with one tough marauder 3 squares east of a fresh guard (both actions left). */
+    const start = (): FrontierState => {
+      const w = battle(1, [{ x: MID + 5, y: MID, hits: 5 }]);
+      const e = w.hazards.encounter;
+      if (e === null) throw new Error('no raid');
+      const guard = {
+        id: 1,
+        kind: 'guard' as const,
+        campId: 1,
+        x: MID + 2,
+        y: MID,
+        hits: FRONTIER_GUARD.hits,
+        actionsLeft: FRONTIER_ENCOUNTER.troopActions,
+      };
+      return {
+        ...w,
+        hazards: { ...w.hazards, encounter: { ...e, troops: [guard], nextTroopId: 2 } },
+      };
+    };
+    const foeHits = (w: FrontierState): number => w.hazards.encounter?.marauders[0]?.hits ?? -1;
+    const none = (w: FrontierState): void => {
+      expect(w.hazards.encounter?.troops[0]?.actionsLeft).toBe(0);
+      expect(frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 }).refusal).toBe(
+        'noActions',
+      );
+      expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 2, y: MID + 3 }).refusal).toBe(
+        'noActions',
+      );
+    };
+    // Too far to strike from where it stands.
+    expect(strikeRefusal(start(), 1, 1)).toBe('notBeside');
+    // A move, then a strike.
+    let w = must(start(), { kind: 'moveTroop', troop: 1, x: MID + 4, y: MID });
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(foeHits(w)).toBe(5 - FRONTIER_GUARD.strike);
+    none(w);
+    // Two strikes.
+    const beside = start();
+    const e = beside.hazards.encounter;
+    if (e === null) throw new Error('no raid');
+    let v: FrontierState = {
+      ...beside,
+      hazards: {
+        ...beside.hazards,
+        encounter: { ...e, troops: e.troops.map((t) => ({ ...t, x: MID + 4 })) },
+      },
+    };
+    const near = v;
+    v = must(v, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    v = must(v, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(foeHits(v)).toBe(5 - 2 * FRONTIER_GUARD.strike);
+    none(v);
+    // A strike, then a move away.
+    let u = must(near, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    u = must(u, { kind: 'moveTroop', troop: 1, x: MID + 2, y: MID + 2 });
+    expect(u.hazards.encounter?.troops[0]).toMatchObject({ x: MID + 2, y: MID + 2 });
+    expect(foeHits(u)).toBe(5 - FRONTIER_GUARD.strike);
+    none(u);
+  });
+
+  it('a move goes round what is in the way, not through it', () => {
+    const base = battle(2, [{ x: 0, y: 0 }]);
+    // A wall of barricades east of where the guard stands, 3 squares tall.
+    const wall = [-1, 0, 1].map((dy) => ({
+      kind: 'barricade' as const,
+      x: MID + 3,
+      y: MID + dy,
+      workers: 0,
+      horses: 0,
+    }));
+    let w: FrontierState = { ...base, buildings: [...base.buildings, ...wall] };
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    w = must(w, { kind: 'endRound' });
+    const reach = troopReach(w, 1);
+    const has = (x: number, y: number): boolean => reach.some((sq) => sq.x === x && sq.y === y);
+    // Not onto a barricade, nor its own square.
+    expect(has(MID + 3, MID)).toBe(false);
+    expect(has(MID + 2, MID)).toBe(false);
+    // Just behind the wall is 2 squares off, but 6 steps round it: out of a guard's 5.
+    expect(FRONTIER_GUARD.steps).toBe(5);
+    expect(has(MID + 4, MID)).toBe(false);
+    expect(moveRefusal(w, 1, MID + 4, MID)).toBe('far');
+    // Round the wall's end: 3, 4 and 5 steps.
+    expect(has(MID + 3, MID + 2)).toBe(true);
+    expect(has(MID + 4, MID + 2)).toBe(true);
+    expect(has(MID + 4, MID + 1)).toBe(true);
+    // Every square in reach can be moved to.
+    for (const sq of reach) expect(moveRefusal(w, 1, sq.x, sq.y)).toBeNull();
   });
 
   // Owner, on the build of pull request 204: "Raiders should be able to go
@@ -213,8 +323,9 @@ describe('orders in an encounter', () => {
     );
     w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
     expect(w.hazards.encounter?.marauders[0]?.hits).toBe(RAIDER.hits - 1);
+    // Deploying and one strike were its two actions.
     expect(frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 }).refusal).toBe(
-      'struck',
+      'noActions',
     );
     // The marauder, beside a guard, fights it and does not walk on.
     w = must(w, { kind: 'endRound' });
@@ -419,7 +530,7 @@ describe('orders in an encounter', () => {
     // The brute strikes back for 2: the knight is hurt, not wounded, and next round may step 3.
     w = must(w, { kind: 'endRound' });
     expect(w.hazards.encounter?.troops[0]?.hits).toBe(FRONTIER_KNIGHT.hits - 2);
-    expect(w.hazards.encounter?.troops[0]?.stepsLeft).toBe(FRONTIER_KNIGHT.steps);
+    expect(w.hazards.encounter?.troops[0]?.actionsLeft).toBe(FRONTIER_ENCOUNTER.troopActions);
     expect(FRONTIER_KNIGHT.steps).toBeGreaterThan(FRONTIER_GUARD.steps);
     // Its second strike beats the brute.
     w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });

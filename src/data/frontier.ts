@@ -1954,6 +1954,14 @@ export const FRONTIER_ENCOUNTER = {
   reach: 2,
   /** A troop is deployed on a square this near its camp's middle square, or nearer. [Default] */
   deployReach: 3,
+  /**
+   * Actions each troop has a round (owner, on build 345: "Two actions per
+   * turn. Move or attack or two of each"): a move or a strike costs one, so
+   * a troop may move twice, strike twice, or do one of each in either order.
+   * A move goes anywhere it can walk to within its kind's `steps` squares.
+   * Deploying a troop is its first action of that round.
+   */
+  troopActions: 2,
 };
 
 /**
@@ -2046,7 +2054,7 @@ export const FRONTIER_GUARD: TroopDef = {
   name: 'Guard',
   coins: 30,
   cost: [{ item: 'sword', count: 1 }],
-  steps: 2,
+  steps: 5,
   hits: 2,
   strike: 1,
   range: 1,
@@ -2065,7 +2073,12 @@ export interface TroopDef {
   coins: number;
   /** ...and the goods, which it keeps. */
   cost: ItemStack[];
-  /** Squares it may step a round. */
+  /**
+   * Its movement radius: how many squares it can walk in one move (one of
+   * its FRONTIER_ENCOUNTER.troopActions actions a round), round whatever is
+   * in its way (owner, on build 345: "Troops should have a radius of
+   * movement per turn. 2-3 squares is way to small").
+   */
   steps: number;
   /** Hits it takes before it is wounded. */
   hits: number;
@@ -2092,7 +2105,7 @@ export const FRONTIER_ARCHER: TroopDef = {
     { item: 'wood', count: 10 },
     { item: 'ironIngot', count: 2 },
   ],
-  steps: 2,
+  steps: 5,
   hits: 1,
   strike: 1,
   range: 3,
@@ -2112,7 +2125,7 @@ export const FRONTIER_KNIGHT: TroopDef = {
     { item: 'sword', count: 1 },
     { item: 'ironIngot', count: 4 },
   ],
-  steps: 3,
+  steps: 7,
   hits: 4,
   strike: 2,
   range: 1,
