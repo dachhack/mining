@@ -2168,6 +2168,8 @@ body[data-screen='lab2'] {
    shows what a strike would do, with Strike and Cancel, or Take back. */
 .lab2-fight {
   position: absolute;
+  /* Over a tip card, which stands in the same place: the strike on show comes first. */
+  z-index: 5;
   left: 8px;
   right: 8px;
   bottom: 56px;
