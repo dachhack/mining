@@ -2241,3 +2241,8 @@ body[data-screen='lab2'] {
   font-size: min(0.8rem, 15px);
   white-space: nowrap;
 }
+
+/* Undo for a troop's move stands above the Deploy button when both show. */
+.lab .lab2-take-back-raised {
+  bottom: 56px;
+}

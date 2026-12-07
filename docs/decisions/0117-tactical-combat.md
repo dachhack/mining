@@ -68,3 +68,10 @@ This replaces the two actions a round of note 0116.
   marauder; the move and Take back.
 - Golden runs were recorded again: the hashed state changed shape (the
   troop's fields), and fights play out differently.
+
+## Changed after build 358
+
+Owner: "Take back move chip covers the map. Just an undo chip would work."
+Taking a move back is now a small "↶ Undo" chip in Undo's corner of the map
+(above the Deploy button when both show), not a bar across the top. The
+strike preview keeps its bar. No rule changed.
