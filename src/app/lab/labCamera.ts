@@ -20,6 +20,12 @@ export interface LabCamera {
 export interface ViewSize {
   width: number;
   height: number;
+  /**
+   * How many pixels of the window's left side a card covers, if one does
+   * (the deploy card): the map may be dragged that much further right, so
+   * its left columns can be seen and tapped clear of the card. Optional: 0.
+   */
+  leftCover?: number;
 }
 
 /** The map's size, in squares. */
@@ -45,16 +51,17 @@ export function rowsOf(camera: LabCamera, view: ViewSize): number {
 
 /**
  * Keep one coordinate so the window stays over the map, give or take
- * `margin` squares past either edge; if the window is bigger than the map
- * and both margins, centre the map in it.
+ * `margin` squares past either edge (and `before` more past the near one);
+ * if the window is bigger than the map and its margins, centre the map in it.
  */
 function clampAxis(
   value: number,
   mapSquares: number,
   windowSquares: number,
   margin: number,
+  before = 0,
 ): number {
-  const lowest = -margin;
+  const lowest = -margin - before;
   const highest = mapSquares - windowSquares + margin;
   if (lowest > highest) {
     return (mapSquares - windowSquares) / 2;
@@ -73,8 +80,10 @@ export function clampLabCamera(camera: LabCamera, ground: GroundSize, view: View
   const zoomed = { x: camera.x, y: camera.y, cells };
   // LAB_EDGE_MARGIN_PX in squares at this zoom.
   const margin = view.width > 0 ? (LAB_EDGE_MARGIN_PX * cells) / view.width : 0;
+  // What a card covers on the left, in squares at this zoom.
+  const cover = view.width > 0 ? ((view.leftCover ?? 0) * cells) / view.width : 0;
   return {
-    x: clampAxis(camera.x, ground.x, cells, margin),
+    x: clampAxis(camera.x, ground.x, cells, margin, cover),
     y: clampAxis(camera.y, ground.y, rowsOf(zoomed, view), margin),
     cells,
   };

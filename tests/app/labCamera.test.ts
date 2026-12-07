@@ -34,6 +34,25 @@ describe('the lab camera', () => {
     expect(LAB_EDGE_MARGIN_PX).toBeGreaterThanOrEqual(8 + 40);
   });
 
+  it('with a card over the left of the map, the map drags that much further right', () => {
+    // Owner, on build 354 (the deploy card covers the map's left columns):
+    // "Need to be able to drag the map past the card so you can see the whole
+    // map when it is up."
+    const cover = 120;
+    for (const cells of [8, 16]) {
+      const view = { ...TALL, leftCover: cover };
+      const camera = pannedLab({ x: 0, y: 0, cells }, 100000, 0, GROUND, view);
+      const cellPx = TALL.width / cells;
+      // The map's left edge sits clear of the card, with the usual margin as well.
+      expect(-camera.x * cellPx).toBeCloseTo(cover + LAB_EDGE_MARGIN_PX);
+      // The other edges are as before.
+      const far = pannedLab({ x: 0, y: 0, cells }, -100000, 0, GROUND, view);
+      expect(far.x).toBeCloseTo(pannedLab({ x: 0, y: 0, cells }, -100000, 0, GROUND, TALL).x);
+      // With the card gone the camera comes back inside the usual margin.
+      expect(-clampLabCamera(camera, GROUND, TALL).x * cellPx).toBeCloseTo(LAB_EDGE_MARGIN_PX);
+    }
+  });
+
   it('allows the same margin, on screen, at every zoom', () => {
     for (const cells of [8, 16, 32]) {
       const camera = pannedLab({ x: 0, y: 0, cells }, 100000, 0, GROUND, TALL);

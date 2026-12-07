@@ -6043,7 +6043,10 @@ export function mountCampLab(
     showFight();
     const kind = e === null ? null : kindToDeploy();
     // While a picked kind waits for its square the card is out of the way.
+    const cardWas = deployCard.hidden;
     deployCard.hidden = !deployOpen || deployPlacing || kind === null;
+    // With the card gone, the map comes back inside its usual limits.
+    if (deployCard.hidden && !cardWas) gestures?.clamp();
     deployCard.dataset['kind'] = deployOpen && deployPlacing && kind !== null ? kind : '';
     deployButton.hidden = kind === null || deployOpen;
     undoButton.hidden = kind !== null;
@@ -7225,6 +7228,9 @@ export function mountCampLab(
       draw();
     },
     ground: () => world.lab.state.size,
+    // The deploy card stands over the map's left columns: while it is up the
+    // map drags that much further right (owner, on build 354).
+    leftCover: () => (deployCard.hidden ? 0 : deployCard.offsetLeft + deployCard.offsetWidth),
     onTap: tap,
     onHold: hold,
     onHoldMove: holdOver,
