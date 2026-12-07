@@ -40,3 +40,19 @@ take your combat turn."
   and the Deploy button.
 - Golden runs were recorded again: the sim's troops can move in the round
   they are deployed, so fights play out differently.
+
+## Changed after build 351
+
+Owner: "Let's make the card more compact and tall on the left hand side. We
+want to be able to see as much of the map as possible. Have the card
+disappear when you select the troop to place. Outline the squares where you
+can place the troop, not highlight. Use light blue."
+
+- The card is a narrow column on the map's left: its title, a button for
+  each kind, and Fight.
+- No kind is picked when it opens, and nothing is outlined. Picking a kind
+  hides the card and outlines that kind's squares in light blue (no fill).
+- A tap on an outlined square deploys the troop; a tap anywhere else puts
+  it down (chosen without asking: otherwise there is no way back to the
+  card). Either way the card comes back while troops are still ready.
+- No rule changed, so the engine version stays 0.49.0.
