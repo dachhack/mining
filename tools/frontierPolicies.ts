@@ -51,8 +51,8 @@ import {
   barracksRefusal,
   guardRefusal,
   deployRefusal,
-  moveRefusal,
   strikeRefusal,
+  troopReach,
   dragonStrikeRefusal,
   readyTroops,
   troopRefusal,
@@ -120,7 +120,7 @@ function withMarket(policy: FrontierPolicy): FrontierPolicy {
 /**
  * A step of an encounter, the same for every policy: strike a marauder a
  * troop is beside; else deploy a ready guard on the free square nearest a
- * marauder; else step a troop towards the nearest marauder; else end the round.
+ * marauder; else move a troop as near the nearest marauder as it can go; else end the round.
  */
 function fightStep(state: FrontierState): FrontierStep {
   const e = state.hazards.encounter;
@@ -156,18 +156,13 @@ function fightStep(state: FrontierState): FrontierStep {
     }
   }
   for (const troop of e.troops) {
-    const now = nearest(troop);
-    for (const [dx, dy] of [
-      [0, -1],
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-    ] as const) {
-      const to = { x: troop.x + dx, y: troop.y + dy };
-      if (nearest(to) < now && moveRefusal(state, troop.id, to.x, to.y) === null) {
-        return `moveTroop ${troop.id} ${to.x},${to.y}`;
-      }
+    if (troop.actionsLeft <= 0) continue;
+    // A move: to the square in its reach nearest a marauder, if that is nearer than it stands.
+    let best: { x: number; y: number } | null = null;
+    for (const to of troopReach(state, troop.id)) {
+      if (nearest(to) < nearest(best ?? troop)) best = to;
     }
+    if (best !== null) return `moveTroop ${troop.id} ${best.x},${best.y}`;
   }
   return 'endRound';
 }

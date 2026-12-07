@@ -53,7 +53,7 @@
 // The rolls use the night's generator (the first target) and the state's own
 // (the later ones). The numbers are in src/data/frontier.ts.
 
-import { FRONTIER_DRAGON, FRONTIER_TROOPS } from '../../data/frontier';
+import { FRONTIER_DRAGON, FRONTIER_ENCOUNTER, FRONTIER_TROOPS } from '../../data/frontier';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { coverLevels } from './camps';
@@ -306,9 +306,9 @@ export function endDragonRound(state: FrontierState): {
   if (e === null || fight === null) throw new Error('no dragon encounter');
   const dragon = state.hazards.dragons.find((d) => d.id === fight.dragonId);
   if (dragon === undefined) throw new Error('the dragon is gone');
-  // A new round: every troop may step and strike again.
+  // A new round: every troop has its actions again.
   const fresh = (troops: FrontierTroop[]): FrontierTroop[] =>
-    troops.map((t) => ({ ...t, stepsLeft: FRONTIER_TROOPS[t.kind].steps, struck: false }));
+    troops.map((t) => ({ ...t, actionsLeft: FRONTIER_ENCOUNTER.troopActions }));
   const going = (next: FrontierState, enc: FrontierEncounter): FrontierState => ({
     ...next,
     hazards: { ...next.hazards, encounter: { ...enc, round: enc.round + 1 } },
@@ -430,11 +430,11 @@ export function endDragonRound(state: FrontierState): {
  * Why troop `troopId` cannot strike the dragon, or `null` if it can:
  * - 'noEncounter': there is no dragon encounter;
  * - 'missing': there is no such troop;
- * - 'struck': the troop has struck this round;
+ * - 'noActions': the troop has used its actions this round;
  * - 'flying': the dragon is circling, and only an archer reaches it in the air;
  * - 'notBeside': it is further off than the troop's kind strikes.
  */
-export type DragonStrikeRefusal = 'noEncounter' | 'missing' | 'struck' | 'flying' | 'notBeside';
+export type DragonStrikeRefusal = 'noEncounter' | 'missing' | 'noActions' | 'flying' | 'notBeside';
 
 export function dragonStrikeRefusal(
   state: FrontierState,
@@ -446,7 +446,7 @@ export function dragonStrikeRefusal(
   const troop = e.troops.find((t) => t.id === troopId);
   const dragon = state.hazards.dragons.find((d) => d.id === fight.dragonId);
   if (troop === undefined || dragon === undefined) return 'missing';
-  if (troop.struck) return 'struck';
+  if (troop.actionsLeft <= 0) return 'noActions';
   const range = FRONTIER_TROOPS[troop.kind].range;
   if (fight.phase === 'circling' && range <= 1) return 'flying';
   const far = Math.max(Math.abs(troop.x - dragon.x), Math.abs(troop.y - dragon.y));
@@ -472,7 +472,9 @@ export function strikeDragon(
   const dragon = state.hazards.dragons.find((d) => d.id === fight.dragonId);
   if (striker === undefined || dragon === undefined) return { state, morning: null };
   const strike = FRONTIER_TROOPS[striker.kind].strike;
-  const troops = e.troops.map((t) => (t.id === troopId ? { ...t, struck: true } : t));
+  const troops = e.troops.map((t) =>
+    t.id === troopId ? { ...t, actionsLeft: t.actionsLeft - 1 } : t,
+  );
   if (dragon.hits > strike) {
     const hurt = withDragon(state, dragon.id, (d) => ({ ...d, hits: d.hits - strike }));
     return {

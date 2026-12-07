@@ -75,6 +75,7 @@ import {
   troopRefusal as engineTroopRefusal,
   deployRefusal as engineDeployRefusal,
   moveRefusal as engineMoveRefusal,
+  troopReach as engineTroopReach,
   strikeRefusal as engineStrikeRefusal,
   dragonStrikeRefusal as engineDragonStrikeRefusal,
   newlyCovered as engineNewlyCovered,
@@ -1145,6 +1146,11 @@ export function deployGuard(
 /** Why troop `troop` cannot step to (x, y) (the engine's reason), or `null` if it can. */
 export function moveRefusal(world: CampWorld, troop: number, x: number, y: number): string | null {
   return engineMoveRefusal(toFrontier(world), troop, x, y);
+}
+
+/** The squares troop `troop` can move to with one action (the engine's `troopReach`). */
+export function troopReach(world: CampWorld, troop: number): { x: number; y: number }[] {
+  return engineTroopReach(toFrontier(world), troop);
 }
 
 /** Step troop `troop` to (x, y): no tap; the very same world if it cannot. */

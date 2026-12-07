@@ -47,6 +47,9 @@ export const CAMP_LOOK = {
   strikeMs: 440,
   /** The ring round the picked troop, and the pips of hits left under someone hurt. */
   troopRing: '#ffd65a',
+  /** The squares the picked troop can move to, and a pip for each action it has left. */
+  troopReach: 'rgba(255, 214, 90, 0.28)',
+  actionPip: '#ffd65a',
   pipFull: '#e5484d',
   pipEmpty: '#3a2a22',
   pipEdge: '#1b1410',

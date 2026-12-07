@@ -36,7 +36,6 @@ import {
   FRONTIER_BARRICADE,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
-  FRONTIER_TROOPS,
 } from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
@@ -329,12 +328,8 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   }
   const over = left.length === 0 || e.round >= FRONTIER_ENCOUNTER.rounds;
   if (!over) {
-    // A new round: every troop may step and strike again.
-    troops = troops.map((t) => ({
-      ...t,
-      stepsLeft: FRONTIER_TROOPS[t.kind].steps,
-      struck: false,
-    }));
+    // A new round: every troop has its actions again.
+    troops = troops.map((t) => ({ ...t, actionsLeft: FRONTIER_ENCOUNTER.troopActions }));
     e = { ...e, round: e.round + 1, marauders: left, troops, wounded: e.wounded + wounded };
     return { state: { ...next, hazards: { ...next.hazards, encounter: e } }, raid: null };
   }

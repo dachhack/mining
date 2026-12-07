@@ -558,6 +558,11 @@ export function checkStep(
     }
   }
   const troops = after.hazards.encounter?.troops ?? [];
+  // Each troop has between none and FRONTIER_ENCOUNTER.troopActions actions left.
+  for (const t of troops) {
+    if (t.actionsLeft < 0 || t.actionsLeft > FRONTIER_ENCOUNTER.troopActions)
+      say(`troop ${t.id} has ${t.actionsLeft} actions left`);
+  }
   troops.forEach((t, i) => {
     if (troops.some((u, j) => j > i && u.x === t.x && u.y === t.y))
       say(`two troops stand on ${t.x},${t.y}`);

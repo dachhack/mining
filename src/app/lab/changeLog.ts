@@ -19,6 +19,15 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.47.0',
+    title: 'Troops move further and act twice',
+    points: [
+      'Each troop has 2 actions a round: move, strike, or two of either.',
+      'A move goes anywhere in its shaded reach: 5 squares for a guard or archer, 7 for a knight.',
+      'Pips over a troop show its actions left. Deploying uses the first one.',
+    ],
+  },
+  {
     version: '0.46.0',
     title: 'Combat playtest',
     points: [

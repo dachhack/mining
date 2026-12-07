@@ -16,9 +16,11 @@ import {
   buildRefusal,
   createFrontier,
   deployRefusal,
+  frontierAct,
   saveFrontier,
   startDragonFight,
   startRaid,
+  troopReach,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
@@ -511,11 +513,14 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await expect(page.getByTestId('lab-hint')).toContainText('Guard deployed');
-  // A tap on the marauder: the guard strikes it; a second strike must wait for the next round.
+  // Deploying was its first action: one left.
+  await expect(canvas).toHaveAttribute('data-troop-actions', '1');
+  // A tap on the marauder: the guard strikes it; it has no action for another this round.
   await tapSquare(page, canvas, at.x + 1, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('A hit');
+  await expect(canvas).toHaveAttribute('data-troop-actions', '0');
   await tapSquare(page, canvas, at.x + 1, at.y);
-  await expect(page.getByTestId('lab-hint')).toContainText('can strike this round');
+  await expect(page.getByTestId('lab-hint')).toContainText('has an action left');
   await page.getByTestId('lab2-end-shift').click();
   for (let hit = 1; hit < RAIDER_HITS; hit += 1) {
     await tapSquare(page, canvas, at.x + 1, at.y);
@@ -523,6 +528,55 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   }
   await expect(page.getByTestId('lab-hint')).toContainText('Raider beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
+});
+
+test('a troop moves anywhere in its shaded reach for an action, twice a round', async ({
+  page,
+}) => {
+  // Owner, on build 345: "Troops should have a radius of movement per turn.
+  // 2-3 squares is way to small. Two actions per turn."
+  const start = createFrontier(110);
+  const guarded: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
+  };
+  const raid = startRaid(guarded, guarded.camps[0]?.id ?? 1, 1, { s: 7 });
+  const camp = raid.camps[0] ?? { id: 1, x: 0, y: 0 };
+  const at = { x: camp.x + 2, y: camp.y };
+  expect(deployRefusal(raid, camp.id, at.x, at.y)).toBeNull();
+  // Where the engine says the guard can go from there, next round: the farthest square.
+  const deployed = frontierAct(raid, { kind: 'deployTroop', id: camp.id, x: at.x, y: at.y }).state;
+  const fresh = frontierAct(deployed, { kind: 'endRound' }).state;
+  const far = (sq: { x: number; y: number }): number =>
+    Math.abs(sq.x - at.x) + Math.abs(sq.y - at.y);
+  const reach = troopReach(fresh, 1);
+  const first = [...reach].sort((a, b) => far(b) - far(a))[0];
+  if (first === undefined) throw new Error('nowhere to move');
+  expect(far(first)).toBe(FRONTIER_GUARD.steps);
+  const canvas = await openGame(page, raid);
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
+  await page.getByTestId('lab2-end-shift').click();
+  // A new round: both actions, and its reach is shaded once it is picked.
+  await expect(canvas).toHaveAttribute('data-troop-actions', '2');
+  // The troop just deployed is still picked. A tap on it lets go; another picks it again.
+  await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troop-reach', '0');
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
+  await expect(page.getByTestId('lab-hint')).toContainText('2 actions');
+  // One tap, five squares off.
+  await tapSquare(page, canvas, first.x, first.y);
+  await expect(canvas).toHaveAttribute('data-troops', `${first.x},${first.y}`);
+  await expect(canvas).toHaveAttribute('data-troop-actions', '1');
+  // And back again with the second action; then it has none.
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
+  await expect(canvas).toHaveAttribute('data-troop-actions', '0');
+  await expect(canvas).toHaveAttribute('data-troop-reach', '0');
+  await tapSquare(page, canvas, at.x + 1, at.y);
+  await expect(page.getByTestId('lab-hint')).toContainText('no actions left');
 });
 
 test('an archer is picked with the deploy button, and strikes a marauder from afar (encounters PR 3)', async ({
