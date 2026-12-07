@@ -74,6 +74,7 @@ import {
   barracksRefusal as engineBarracksRefusal,
   troopRefusal as engineTroopRefusal,
   deployRefusal as engineDeployRefusal,
+  deploySquares as engineDeploySquares,
   moveRefusal as engineMoveRefusal,
   troopReach as engineTroopReach,
   unmoveRefusal as engineUnmoveRefusal,
@@ -1147,6 +1148,11 @@ export function deployGuard(
   kind: TroopKind = 'guard',
 ): CampWorld {
   return act(world, { kind: 'deployTroop', id, x, y, troop: kind }).world;
+}
+
+/** Every square a ready troop of `kind` can be deployed on (the engine's `deploySquares`). */
+export function deploySquares(world: CampWorld, kind: TroopKind): { x: number; y: number }[] {
+  return engineDeploySquares(toFrontier(world), kind);
 }
 
 /** Why troop `troop` cannot step to (x, y) (the engine's reason), or `null` if it can. */

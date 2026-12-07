@@ -16,6 +16,7 @@ import {
   buildRefusal,
   createFrontier,
   deployRefusal,
+  deploySquares,
   frontierAct,
   saveFrontier,
   startDragonFight,
@@ -509,15 +510,27 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   };
   const canvas = await openGame(page, state);
   await expect(page.getByTestId('lab-hint')).toContainText('1 ready');
-  // The deploy button stands in Undo's place, and says what a tap deploys.
-  await expect(page.getByTestId('lab2-deploy-kind')).toHaveText('⚔️ Guard ×1');
+  // The fight starts with the deploy card (owner, on build 349: "a deploy
+  // troops card that lists available troops. You select the troop and you can
+  // see the squares where you can deploy them"): the guard, and its squares.
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await expect(page.getByTestId('lab2-deploy-pick-guard')).toHaveText('⚔️ Guard ×1');
   await expect(page.getByTestId('lab2-undo')).toBeHidden();
+  await expect(canvas).toHaveAttribute(
+    'data-deploy-squares',
+    String(deploySquares(state, 'guard').length),
+  );
+  // A tap anywhere else deploys nothing.
+  await tapSquare(page, canvas, camp.x + 6, camp.y);
+  await expect(canvas).toHaveAttribute('data-troops', '');
   await tapSquare(page, canvas, at.x, at.y);
+  // The last troop is out: the card closes, and the combat turn begins.
+  await expect(page.getByTestId('lab2-deploy')).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-deploy-squares', '0');
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await expect(page.getByTestId('lab-hint')).toContainText('Guard deployed');
-  // Deploying was its move: it can still strike. The marauder beside it is marked red.
-  await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
-  await expect(canvas).toHaveAttribute('data-strike-targets', '1');
+  // Deployed, it has its whole turn: it can move and strike.
+  await expect(canvas).toHaveAttribute('data-troop-turns', '--');
   // A tap on the marauder shows what the strike would do, and what comes back
   // (owner: "Preview and confirm", "Counterattacks"); nothing has happened yet.
   await tapSquare(page, canvas, at.x + 1, at.y);
@@ -525,7 +538,9 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await expect(preview).toContainText(
     `Guard → Raider: ${FRONTIER_GUARD.strike} damage, ${RAIDER_HITS - FRONTIER_GUARD.strike} left · it hits back 1 (${FRONTIER_GUARD.hits - 1} left)`,
   );
-  await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
+  await expect(canvas).toHaveAttribute('data-troop-turns', '--');
+  // The guard is picked for the strike, and the marauder beside it is marked red.
+  await expect(canvas).toHaveAttribute('data-strike-targets', '1');
   // Cancel puts it away; Strike orders it, and the guard is done for the round.
   await page.getByTestId('lab2-strike-cancel').click();
   await expect(page.getByTestId('lab2-fight')).toBeHidden();
@@ -574,7 +589,9 @@ test('a troop moves once a round over its blue squares, and the move can be take
   await page.getByTestId('lab2-end-shift').click();
   // A new round: it can move and strike, and its reach is shaded while it is picked.
   await expect(canvas).toHaveAttribute('data-troop-turns', '--');
-  // The troop just deployed is still picked. A tap on it lets go; another picks it again.
+  // A tap on it picks it; another lets go.
+  await expect(canvas).toHaveAttribute('data-troop-reach', '0');
+  await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-reach', '0');
@@ -631,17 +648,27 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
     },
   };
   const canvas = await openGame(page, state);
-  // Two kinds are ready: the button goes from the guard to the archer.
-  const deploy = page.getByTestId('lab2-deploy-kind');
-  await expect(deploy).toHaveText('⚔️ Guard ×1 ▸');
-  await deploy.click();
-  await expect(deploy).toHaveText('🏹 Archer ×1 ▸');
+  // Two kinds are ready: the deploy card lists both, the guard picked first.
+  const guardRow = page.getByTestId('lab2-deploy-pick-guard');
+  const archerRow = page.getByTestId('lab2-deploy-pick-archer');
+  await expect(guardRow).toHaveText('⚔️ Guard ×1');
+  await expect(guardRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(archerRow).toHaveText('🏹 Archer ×1');
+  await archerRow.click();
+  await expect(archerRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab-hint')).toContainText('Archer: takes 1 hit');
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer');
   await expect(page.getByTestId('lab-hint')).toContainText('Archer deployed');
-  // Only the guard is left to deploy.
-  await expect(deploy).toHaveText('⚔️ Guard ×1');
-  // The archer strikes the thief three squares off: one hit beats a thief.
+  // Only the guard is left on the card. While it is open a tap on the thief orders nothing.
+  await expect(archerRow).toHaveCount(0);
+  await expect(guardRow).toHaveAttribute('aria-pressed', 'true');
+  await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
+  await expect(page.getByTestId('lab2-fight')).toBeHidden();
+  // Fight closes the card with the guard held back: a button in Undo's place opens it again.
+  await page.getByTestId('lab2-deploy-done').click();
+  await expect(page.getByTestId('lab2-deploy')).toBeHidden();
+  await expect(page.getByTestId('lab2-deploy-kind')).toHaveText('⚔️ Deploy ×1');
   // The first tap shows the strike (out of the thief's reach: no answer), the second orders it.
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab2-fight-text')).toContainText(
@@ -650,8 +677,9 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('Thief beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
-  // A second troop is deployed straight after the first: the tap is not taken
-  // as a step of the archer just placed (which has none this round).
+  // The guard held back is brought out later, from the card.
+  await page.getByTestId('lab2-deploy-kind').click();
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
   await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
   await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
 });

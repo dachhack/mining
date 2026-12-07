@@ -19,6 +19,17 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.49.0',
+    title: 'Deploy troops, then fight',
+    points: [
+      'A fight opens with a Deploy troops card that lists the troops you have ready.',
+      'Pick a troop on the card: green squares show where it can be deployed. Tap one.',
+      'With everyone out, or after Fight ▸, your combat turn begins.',
+      'A troop just deployed has its whole turn: it can move and strike that round.',
+      'Troops held back can be brought out later with the ⚔️ Deploy button.',
+    ],
+  },
+  {
     version: '0.48.0',
     title: 'Fights like a tactical RPG',
     points: [

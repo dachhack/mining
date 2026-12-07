@@ -104,6 +104,7 @@ import {
   guardRefusal,
   hireCampGuard,
   deployRefusal,
+  deploySquares,
   deployGuard,
   moveRefusal,
   troopReach,
@@ -908,6 +909,18 @@ export function mountCampLab(
   /** The kind the barracks' Hire button hires, and the kind a tap in a raid deploys (encounters PR 3). */
   let hireKind: TroopKind = 'guard';
   let deployKind: TroopKind = 'guard';
+  // The deploy card (owner, on build 349: "When combat begins, we need a
+  // deploy troops card that lists available troops"): open when a fight
+  // starts with troops ready, until they are all out or Fight is pressed.
+  let deployOpen = false;
+  // The fight the card was last opened for, so it opens once for each.
+  let deployFight = '';
+  // The deploy squares of the kind picked, worked out once for each world.
+  let deployCache: {
+    world: CampWorld;
+    kind: TroopKind;
+    squares: { x: number; y: number }[];
+  } | null = null;
   /** Where each troop stood before its last step, and when it stepped: it walks from there. */
   const lastTroopStep = new Map<number, { x: number; y: number; at: number }>();
   /** Each troop's last strike: when, and the square it struck at. It plays its attack frames. */
@@ -945,11 +958,35 @@ export function mountCampLab(
   const deployButton = button('lab2-undo lab2-deploy-kind', '');
   deployButton.dataset['testid'] = 'lab2-deploy-kind';
   deployButton.hidden = true;
-  deployButton.setAttribute('aria-label', 'Which troop the next tap deploys');
-  deployButton.addEventListener('click', () => nextDeployKind());
+  deployButton.setAttribute('aria-label', 'Open the deploy card');
+  deployButton.addEventListener('click', () => {
+    deployOpen = true;
+    pendingStrike = null;
+    pickedTroop = null;
+    showDeploy();
+    setHint('Pick a troop, then tap a green square', false);
+    draw();
+  });
   frame.append(deployButton);
+  // The deploy card: a row for each kind with a troop ready, and Fight.
+  const deployCard = element('div', 'lab2-fight lab2-deploy');
+  deployCard.dataset['testid'] = 'lab2-deploy';
+  deployCard.hidden = true;
+  const deployTitle = element('span', 'lab2-fight-text');
+  deployTitle.textContent = 'Deploy troops:';
+  const deployRows = element('div', 'lab2-deploy-rows');
+  const deployDone = button('lab2-fight-button lab2-fight-strike', 'Fight ▸');
+  deployDone.dataset['testid'] = 'lab2-deploy-done';
+  deployDone.addEventListener('click', () => {
+    deployOpen = false;
+    showDeploy();
+    setHint(encounterText(), true);
+    draw();
+  });
+  deployCard.append(deployTitle, deployRows, deployDone);
+  frame.append(deployCard);
   // The fight bar (owner: "Let's do it like a tactical RPG"): over the map,
-  // above the round button. It shows what a strike would do, with Strike and
+  // under the shift counts. It shows what a strike would do, with Strike and
   // Cancel, or Take back for a troop that has moved and not yet struck.
   const fightBar = element('div', 'lab2-fight');
   fightBar.dataset['testid'] = 'lab2-fight';
@@ -1540,6 +1577,12 @@ export function mountCampLab(
       showDiggable,
       showDepths,
       artDraws,
+      // The fight's marks are part of the picture: the picked troop's ranges,
+      // a marauder's plan, and the deploy card's squares.
+      pickedTroop,
+      plannedMarauder,
+      deployOpen,
+      deployKind,
     ];
     const canKeep = !moving && !preview && !settle;
     if (canKeep && stillKey.every((k, i) => k === stillFor[i])) {
@@ -1956,6 +1999,9 @@ export function mountCampLab(
     // can move this round, light red where it could strike from where it
     // stands, strong red on a foe it can strike now.
     const pickedNow = troops.find((t) => t.id === pickedTroop);
+    const setData = (key: string, value: string): void => {
+      if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
+    };
     const shade = (squares: { x: number; y: number }[], colour: string): void => {
       ctx.save();
       ctx.fillStyle = colour;
@@ -1978,6 +2024,9 @@ export function mountCampLab(
         : []),
     ];
     const targets = range.filter((sq) => foes.some((f) => f.x === sq.x && f.y === sq.y));
+    const landing = deployable();
+    shade(landing, CAMP_LOOK.deploySquare);
+    setData('deploySquares', String(landing.length));
     shade(reach, CAMP_LOOK.troopReach);
     shade(
       range.filter((sq) => !inReach.has(`${sq.x},${sq.y}`)),
@@ -1991,9 +2040,6 @@ export function mountCampLab(
       shade(plan.threat, CAMP_LOOK.foeThreat);
       shade(plan.path, CAMP_LOOK.foeWay);
     }
-    const setData = (key: string, value: string): void => {
-      if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
-    };
     setData('troopReach', String(reach.length));
     setData('strikeRange', String(range.length));
     setData('strikeTargets', String(targets.length));
@@ -5930,7 +5976,7 @@ export function mountCampLab(
     const ready = guardsReady();
     const round = `🏴 Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}`;
     if (ready > 0) {
-      return `${round}: ⚔️ ${ready} ready, tap near a camp`;
+      return `${round}: ⚔️ ${ready} ready, tap a green square`;
     }
     if (e.troops.length > 0) return `${round}: ⚔️ tap a troop, then a square or a foe`;
     return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
@@ -5961,34 +6007,71 @@ export function mountCampLab(
   }
 
   /**
-   * The deploy button (encounters PR 3): in a raid with troops ready it
-   * stands where Undo does (orders cannot be undone), says which kind the
-   * next tap deploys and how many are ready, and a tap on it goes to the
-   * next kind that has one ready.
+   * The deploy card and its button. The card opens when a fight starts with
+   * troops ready: a row for each kind that has one, the picked kind marked,
+   * and Fight to close it. It closes by itself once every troop is out.
+   * Closed with troops still ready, a button in Undo's place opens it again
+   * (orders cannot be undone, so Undo is not needed in a fight).
    */
   function showDeploy(): void {
+    const e = world.hazards.encounter;
+    const fight = e === null ? '' : `${world.turn.shift}:${e.kind}`;
+    const ready = e === null ? 0 : guardsReady();
+    if (fight !== deployFight) {
+      deployFight = fight;
+      deployOpen = ready > 0;
+      if (deployOpen) pickedTroop = null;
+    }
+    if (ready === 0) deployOpen = false;
     showFight();
-    const kind = world.hazards.encounter === null ? null : kindToDeploy();
-    deployButton.hidden = kind === null;
+    const kind = e === null ? null : kindToDeploy();
+    deployCard.hidden = !deployOpen || kind === null;
+    deployCard.dataset['kind'] = deployOpen && kind !== null ? kind : '';
+    deployButton.hidden = kind === null || deployOpen;
     undoButton.hidden = kind !== null;
     if (kind === null) return;
+    deployButton.textContent = `⚔️ Deploy ×${ready}`;
+    // A row for each kind ready. Built again only when what it says changes.
     const kinds = TROOP_KINDS.filter((k) => kindReady(k) > 0);
-    deployButton.textContent = `${TROOP_FACES[kind]} ${FRONTIER_TROOPS[kind].name} ×${kindReady(kind)}${kinds.length > 1 ? ' ▸' : ''}`;
-    deployButton.dataset['kind'] = kind;
+    const key = kinds.map((k) => `${k}:${kindReady(k)}`).join(' ') + ` ${kind}`;
+    if (deployRows.dataset['key'] === key) return;
+    deployRows.dataset['key'] = key;
+    deployRows.replaceChildren(
+      ...kinds.map((k) => {
+        const def = FRONTIER_TROOPS[k];
+        const row = button(
+          `lab2-fight-button lab2-deploy-row${k === kind ? ' lab2-deploy-picked' : ''}`,
+          `${TROOP_FACES[k]} ${def.name} ×${kindReady(k)}`,
+        );
+        row.dataset['testid'] = `lab2-deploy-pick-${k}`;
+        row.dataset['ready'] = String(kindReady(k));
+        row.setAttribute('aria-pressed', String(k === kind));
+        row.addEventListener('click', () => pickDeployKind(k));
+        return row;
+      }),
+    );
   }
 
-  /** A tap on the deploy button: the next kind that has a troop ready. */
-  function nextDeployKind(): void {
-    const kinds = TROOP_KINDS.filter((k) => kindReady(k) > 0);
-    const now = kindToDeploy();
-    if (now === null || kinds.length === 0) return;
-    deployKind = kinds[(kinds.indexOf(now) + 1) % kinds.length] ?? now;
-    const def = FRONTIER_TROOPS[deployKind];
+  /** A tap on a row of the deploy card: that kind is the one a tap deploys, and its squares show. */
+  function pickDeployKind(kind: TroopKind): void {
+    deployKind = kind;
+    const def = FRONTIER_TROOPS[kind];
     showDeploy();
     setHint(
-      `${TROOP_FACES[deployKind]} ${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, moves ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` from ${def.range} squares` : ''}. Tap near a camp.`,
+      `${TROOP_FACES[kind]} ${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, moves ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` from ${def.range} squares` : ''}. Tap a green square.`,
       false,
     );
+    draw();
+  }
+
+  /** The squares the deploy card's picked kind can be deployed on; none while the card is closed. */
+  function deployable(): { x: number; y: number }[] {
+    const kind = deployOpen ? kindToDeploy() : null;
+    if (kind === null) return [];
+    if (deployCache === null || deployCache.world !== world || deployCache.kind !== kind) {
+      deployCache = { world, kind, squares: deploySquares(world, kind) };
+    }
+    return deployCache.squares;
   }
 
   /** The world after an order to a troop: orders cannot be undone, and are saved at once. */
@@ -6171,6 +6254,10 @@ export function mountCampLab(
     const e = world.hazards.encounter;
     if (e === null) return;
     const at = performance.now();
+    if (deployOpen) {
+      tapDeploy(x, y);
+      return;
+    }
     const pending = pendingStrike;
     pendingStrike = null;
     const picked = e.troops.find((t) => t.id === pickedTroop);
@@ -6277,14 +6364,7 @@ export function mountCampLab(
         setHint(`${troopName(picked)} moved: tap a foe on red to strike, or take it back`, false);
         return;
       }
-      // It cannot go there. If the tap could deploy the next troop it does
-      // (below); otherwise say why the picked one stays.
-      const deploys =
-        kindToDeploy() !== null &&
-        world.camps.some(
-          (k) => deployRefusal(world, k.id, x, y, kindToDeploy() ?? 'guard') === null,
-        );
-      if (!deploys && (why === 'acted' || why === 'moved' || why === 'far')) {
+      if (why === 'acted' || why === 'moved' || why === 'far') {
         setHint(
           why === 'acted'
             ? 'It has struck: it is done for this round'
@@ -6296,8 +6376,18 @@ export function mountCampLab(
         return;
       }
     }
-    // Deploy: from the nearest camp that can put a guard there.
-    const kind = kindToDeploy() ?? 'guard';
+    setHint(guardsReady() > 0 ? 'Tap ⚔️ Deploy to bring out more troops' : encounterText(), true);
+  }
+
+  /**
+   * A tap on (x, y) while the deploy card is open: on a green square, a
+   * troop of the picked kind is deployed there, from the nearest camp that
+   * can. Nothing else is ordered until the card is closed.
+   */
+  function tapDeploy(x: number, y: number): void {
+    const e = world.hazards.encounter;
+    const kind = kindToDeploy();
+    if (e === null || kind === null) return;
     const camp = world.camps
       .filter((k) => deployRefusal(world, k.id, x, y, kind) === null)
       .sort(
@@ -6305,24 +6395,22 @@ export function mountCampLab(
           Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)) ||
           a.id - b.id,
       )[0];
-    if (camp !== undefined) {
-      afterOrder(deployGuard(world, camp.id, x, y, kind));
-      const troops = world.hazards.encounter?.troops ?? [];
-      pickedTroop = troops[troops.length - 1]?.id ?? null;
-      const more = guardsReady();
+    if (camp === undefined) {
       setHint(
-        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: it can strike this round`,
-        false,
+        e.dragon !== null
+          ? 'Troops deploy on open squares your camps light'
+          : `Green squares: within ${FRONTIER_ENCOUNTER.deployReach} of the camp. Fight ▸ when ready`,
+        true,
       );
       return;
     }
+    afterOrder(deployGuard(world, camp.id, x, y, kind));
+    const more = guardsReady();
     setHint(
-      guardsReady() > 0
-        ? e.dragon !== null
-          ? 'Troops deploy on open squares your camps light'
-          : `Troops deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`
-        : encounterText(),
-      true,
+      more > 0
+        ? `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]} (${more} more): tap a green square, or Fight ▸`
+        : `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}: your turn. Tap a troop`,
+      false,
     );
   }
 

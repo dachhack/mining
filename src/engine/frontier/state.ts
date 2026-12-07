@@ -325,7 +325,7 @@ export interface FrontierTroop {
   y: number;
   /** Hits it can still take (its kind's `hits` at the start): at 0 it is wounded. */
   hits: number;
-  /** True once it has moved this round (deploying counts): it moves once, before it acts. */
+  /** True once it has moved this round: it moves once, before it acts. */
   moved: boolean;
   /** True once it has struck this round: its turn is over. */
   acted: boolean;
