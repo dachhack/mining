@@ -14,16 +14,21 @@
 //   map already) is put on an open square within
 //   FRONTIER_ENCOUNTER.deployReach of its camp's middle, with no troop or
 //   marauder on it.
-// - Each troop has FRONTIER_ENCOUNTER.troopActions actions a round (owner, on
-//   build 345: "Two actions per turn. Move or attack or two of each"). A
-//   move or a strike costs one; deploying is its first action of the round.
+// - Each round a troop may move once and then strike once, as in a
+//   tactical RPG (owner: "Let's do it like a tactical RPG"; asked: "Move,
+//   then act"). A strike ends its turn; deploying is its move for the round.
 // - `moveTroop`: a troop walks to any square within its kind's `steps`
-//   squares (owner: "Troops should have a radius of movement per turn"),
-//   stepping between face neighbours that are open and have no troop or
-//   marauder on them, round what is in its way (`troopReach`).
+//   squares of movement (`troopReach`), stepping between face neighbours
+//   that are open and have nobody on them, round what is in its way; a step
+//   into or out of a dig costs more (tactics.ts, `stepCost`).
+// - `unmoveTroop`: until it strikes, its move can be taken back.
 // - `strikeMarauder`: a troop strikes a marauder on one of the 8 squares
-//   round it (an archer further). The marauder loses hits; at none it is
-//   beaten: it is off the map, and what it carried is back in the store.
+//   round it; an archer further, if no tree is on the line between
+//   (`clearLine`). From higher ground it strikes harder (`strikePower`).
+//   The marauder loses hits; at none it is beaten: it is off the map, and
+//   what it carried is back in the store. One struck from beside it and
+//   still standing strikes back at once (`strikePreview` says what a strike
+//   would do, before it is ordered).
 //
 // When the round ends (encounters.ts, `endRound`), a marauder still coming
 // for the camp that has a troop on one of the 8 squares round it strikes that
@@ -33,10 +38,16 @@
 // be deployed again. A marauder leaving with loot does not stop to fight.
 // When the encounter is over the troops left on the map go home, whole.
 
-import { FRONTIER_BARRACKS, FRONTIER_ENCOUNTER, FRONTIER_TROOPS } from '../../data/frontier';
+import {
+  FRONTIER_BARRACKS,
+  FRONTIER_ENCOUNTER,
+  FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROOPS,
+} from '../../data/frontier';
 import type { TroopKind } from '../../data/frontier';
 import { canAfford, coverLevelAt, pay } from './camps';
 import { isTree } from './state';
+import { clearLine, stepCost, strikePower } from './tactics';
 import type { FrontierCamp, FrontierEncounter, FrontierState, FrontierTroop } from './state';
 
 // ----- The barracks and hiring -----
@@ -276,8 +287,10 @@ export function deployTroop(
     x,
     y,
     hits: FRONTIER_TROOPS[kind].hits,
-    // Deploying is its first action of the round.
-    actionsLeft: FRONTIER_ENCOUNTER.troopActions - 1,
+    // Deploying is its move for the round: it may still strike.
+    moved: true,
+    acted: false,
+    from: null,
   };
   return withEncounter(state, {
     ...e,
@@ -287,11 +300,12 @@ export function deployTroop(
 }
 
 /**
- * The squares troop `troopId` can walk to in one move: every square within
- * its kind's `steps` squares of it, counting steps between face neighbours
- * that a troop can stand on (`free`), so a tree, water, a barricade, another
- * troop or a marauder is walked round, not through. Its own square is not
- * one. Row by row. Empty if there is no such troop.
+ * The squares troop `troopId` can walk to in a move: every square it can
+ * reach for no more than its kind's `steps` squares of movement, stepping
+ * between face neighbours that a troop can stand on (`free`), so a tree,
+ * water, a barricade, another troop or a marauder is walked round, not
+ * through. A level step costs 1, a climb more (tactics.ts, `stepCost`). Its
+ * own square is not one. Row by row. Empty if there is no such troop.
  */
 export function troopReach(state: FrontierState, troopId: number): { x: number; y: number }[] {
   const e = state.hazards.encounter;
@@ -299,38 +313,45 @@ export function troopReach(state: FrontierState, troopId: number): { x: number; 
   if (e === null || troop === undefined) return [];
   const width = state.cube.size.x;
   const most = FRONTIER_TROOPS[troop.kind].steps;
-  // A flood from its square: `far` is the steps taken to reach each square.
-  const far = new Map<number, number>([[troop.x + width * troop.y, 0]]);
+  // `spent` is the least movement that reaches each square found so far. A
+  // square is looked at again whenever a cheaper way to it turns up, so the
+  // costs settle (steps cost 1 or more, and there are few squares in reach).
+  const spent = new Map<number, number>([[troop.x + width * troop.y, 0]]);
   const queue = [{ x: troop.x, y: troop.y }];
   for (let k = 0; k < queue.length; k += 1) {
     const at = queue[k];
     if (at === undefined) break;
-    const steps = far.get(at.x + width * at.y) ?? 0;
-    if (steps >= most) continue;
+    const here = spent.get(at.x + width * at.y) ?? 0;
     for (const [dx, dy] of [
       [1, 0],
       [-1, 0],
       [0, 1],
       [0, -1],
     ]) {
-      const x = at.x + (dx ?? 0);
-      const y = at.y + (dy ?? 0);
-      if (far.has(x + width * y) || !free(state, e, x, y)) continue;
-      far.set(x + width * y, steps + 1);
-      queue.push({ x, y });
+      const to = { x: at.x + (dx ?? 0), y: at.y + (dy ?? 0) };
+      if (!free(state, e, to.x, to.y)) continue;
+      const cost = here + stepCost(state, at, to);
+      const known = spent.get(to.x + width * to.y);
+      if (cost > most || (known !== undefined && known <= cost)) continue;
+      spent.set(to.x + width * to.y, cost);
+      queue.push(to);
     }
   }
-  return queue.slice(1).sort((a, b) => a.y - b.y || a.x - b.x);
+  spent.delete(troop.x + width * troop.y);
+  return [...spent.keys()]
+    .map((i) => ({ x: i % width, y: Math.floor(i / width) }))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /**
  * Why troop `troopId` cannot move to (x, y), or `null` if it can:
  * - 'noEncounter'; 'missing': no such troop on the map;
- * - 'noActions': it has used its actions this round;
+ * - 'acted': it has struck this round, and its turn is over;
+ * - 'moved': it has moved this round (take the move back to move again);
  * - 'blocked': the square is not open ground, or somebody stands on it;
  * - 'far': it cannot walk there within its kind's `steps` squares (`troopReach`).
  */
-export type MoveRefusal = 'noEncounter' | 'missing' | 'noActions' | 'blocked' | 'far';
+export type MoveRefusal = 'noEncounter' | 'missing' | 'acted' | 'moved' | 'blocked' | 'far';
 
 export function moveRefusal(
   state: FrontierState,
@@ -342,13 +363,14 @@ export function moveRefusal(
   if (e === null) return 'noEncounter';
   const troop = e.troops.find((t) => t.id === troopId);
   if (troop === undefined) return 'missing';
-  if (troop.actionsLeft <= 0) return 'noActions';
+  if (troop.acted) return 'acted';
+  if (troop.moved) return 'moved';
   if (!free(state, e, x, y)) return 'blocked';
   if (!troopReach(state, troopId).some((sq) => sq.x === x && sq.y === y)) return 'far';
   return null;
 }
 
-/** Move troop `troopId` to (x, y), for one action. If `moveRefusal` says no, the very same state comes back. */
+/** Move troop `troopId` to (x, y): its move for the round. If `moveRefusal` says no, the very same state comes back. */
 export function moveTroop(
   state: FrontierState,
   troopId: number,
@@ -360,7 +382,39 @@ export function moveTroop(
   return withEncounter(state, {
     ...e,
     troops: e.troops.map((t) =>
-      t.id === troopId ? { ...t, x, y, actionsLeft: t.actionsLeft - 1 } : t,
+      t.id === troopId ? { ...t, x, y, moved: true, from: { x: t.x, y: t.y } } : t,
+    ),
+  });
+}
+
+/**
+ * Why troop `troopId`'s move cannot be taken back, or `null` if it can:
+ * - 'noEncounter'; 'missing': no such troop on the map;
+ * - 'notMoved': it has not moved this round, or it was deployed this round, or it has struck since;
+ * - 'blocked': somebody stands where it came from.
+ */
+export type UnmoveRefusal = 'noEncounter' | 'missing' | 'notMoved' | 'blocked';
+
+export function unmoveRefusal(state: FrontierState, troopId: number): UnmoveRefusal | null {
+  const e = state.hazards.encounter;
+  if (e === null) return 'noEncounter';
+  const troop = e.troops.find((t) => t.id === troopId);
+  if (troop === undefined) return 'missing';
+  if (troop.from === null || troop.acted) return 'notMoved';
+  if (!free(state, e, troop.from.x, troop.from.y)) return 'blocked';
+  return null;
+}
+
+/** Take back troop `troopId`'s move: it stands where it came from and may move again. If `unmoveRefusal` says no, the very same state comes back. */
+export function unmoveTroop(state: FrontierState, troopId: number): FrontierState {
+  const e = state.hazards.encounter;
+  if (e === null || unmoveRefusal(state, troopId) !== null) return state;
+  return withEncounter(state, {
+    ...e,
+    troops: e.troops.map((t) =>
+      t.id === troopId && t.from !== null
+        ? { ...t, x: t.from.x, y: t.from.y, moved: false, from: null }
+        : t,
     ),
   });
 }
@@ -368,11 +422,12 @@ export function moveTroop(
 /**
  * Why troop `troopId` cannot strike marauder `marauderId`, or `null` if it can:
  * - 'noEncounter'; 'missing': no such troop, or no such marauder, on the map;
- * - 'noActions': the troop has used its actions this round;
+ * - 'acted': the troop has struck this round;
  * - 'notBeside': the marauder is further off than the troop's kind strikes (`range`: 1 is the
- *   8 squares round it; an archer reaches further).
+ *   8 squares round it; an archer reaches further);
+ * - 'noSight': it is in range but more than a square off, and a tree is on the line between.
  */
-export type StrikeRefusal = 'noEncounter' | 'missing' | 'noActions' | 'notBeside';
+export type StrikeRefusal = 'noEncounter' | 'missing' | 'acted' | 'notBeside' | 'noSight';
 
 export function strikeRefusal(
   state: FrontierState,
@@ -384,10 +439,35 @@ export function strikeRefusal(
   const troop = e.troops.find((t) => t.id === troopId);
   const marauder = e.marauders.find((m) => m.id === marauderId);
   if (troop === undefined || marauder === undefined) return 'missing';
-  if (troop.actionsLeft <= 0) return 'noActions';
+  if (troop.acted) return 'acted';
   const far = Math.max(Math.abs(troop.x - marauder.x), Math.abs(troop.y - marauder.y));
   if (far > FRONTIER_TROOPS[troop.kind].range) return 'notBeside';
+  if (far > 1 && !clearLine(state, troop, marauder)) return 'noSight';
   return null;
+}
+
+/**
+ * The squares troop `troopId` could strike from where it stands, whoever is
+ * on them: within its kind's range, and (beyond the 8 round it) with no tree
+ * on the line. For the screen's red squares. Empty once it has struck.
+ */
+export function strikeSquares(state: FrontierState, troopId: number): { x: number; y: number }[] {
+  const e = state.hazards.encounter;
+  const troop = e?.troops.find((t) => t.id === troopId);
+  if (troop === undefined || troop.acted) return [];
+  const range = FRONTIER_TROOPS[troop.kind].range;
+  const squares: { x: number; y: number }[] = [];
+  for (let dy = -range; dy <= range; dy += 1) {
+    for (let dx = -range; dx <= range; dx += 1) {
+      const at = { x: troop.x + dx, y: troop.y + dy };
+      if (dx === 0 && dy === 0) continue;
+      if (at.x < 0 || at.y < 0 || at.x >= state.cube.size.x || at.y >= state.cube.size.y) continue;
+      const far = Math.max(Math.abs(dx), Math.abs(dy));
+      if (far > 1 && !clearLine(state, troop, at)) continue;
+      squares.push(at);
+    }
+  }
+  return squares;
 }
 
 /** Is `b` on one of the 8 squares round `a`? */
@@ -396,10 +476,58 @@ export function beside(a: { x: number; y: number }, b: { x: number; y: number })
   return far === 1;
 }
 
+/** What a strike would do (`strikePreview`), or did. */
+export interface StrikeResult {
+  /** Hits the marauder loses. */
+  damage: number;
+  /** Hits the marauder has left: at 0 it is beaten. */
+  foeLeft: number;
+  beaten: boolean;
+  /** Hits the troop loses to the marauder striking back: 0 if it does not (beaten, or not beside). */
+  counter: number;
+  /** Hits the troop has left: at 0 it is wounded and off the map. */
+  troopLeft: number;
+  wounded: boolean;
+}
+
 /**
- * Troop `troopId` strikes marauder `marauderId`, for one action: the marauder loses the hits
- * the troop's kind strikes for (`strike`), and with none left it is beaten: off the map, and what it carried is back
- * in the store. If `strikeRefusal` says no, the very same state comes back.
+ * What troop `troopId` striking marauder `marauderId` would do, for the
+ * player to see before ordering it. `null` if `strikeRefusal` says no.
+ */
+export function strikePreview(
+  state: FrontierState,
+  troopId: number,
+  marauderId: number,
+): StrikeResult | null {
+  const e = state.hazards.encounter;
+  if (e === null || strikeRefusal(state, troopId, marauderId) !== null) return null;
+  const troop = e.troops.find((t) => t.id === troopId);
+  const marauder = e.marauders.find((m) => m.id === marauderId);
+  if (troop === undefined || marauder === undefined) return null;
+  const damage = strikePower(state, troop, marauder, FRONTIER_TROOPS[troop.kind].strike);
+  const foeLeft = Math.max(0, marauder.hits - damage);
+  const beaten = foeLeft === 0;
+  // Struck from beside it and still standing, it strikes back.
+  const counter =
+    !beaten && beside(troop, marauder)
+      ? strikePower(
+          state,
+          marauder,
+          troop,
+          FRONTIER_MARAUDER_KINDS.find((d) => d.kind === marauder.kind)?.strike ?? 0,
+        )
+      : 0;
+  const troopLeft = Math.max(0, troop.hits - counter);
+  return { damage, foeLeft, beaten, counter, troopLeft, wounded: troopLeft === 0 };
+}
+
+/**
+ * Troop `troopId` strikes marauder `marauderId`, and its turn is over: the
+ * marauder loses hits (`strikePreview`), and with none left it is beaten: off
+ * the map, and what it carried is back in the store. One struck from beside
+ * it and still standing strikes back; a troop with no hits left is wounded
+ * (off the map, resting at its camp). If `strikeRefusal` says no, the very
+ * same state comes back.
  */
 export function strikeMarauder(
   state: FrontierState,
@@ -407,19 +535,28 @@ export function strikeMarauder(
   marauderId: number,
 ): FrontierState {
   const e = state.hazards.encounter;
-  if (e === null || strikeRefusal(state, troopId, marauderId) !== null) return state;
-  const troops = e.troops.map((t) =>
-    t.id === troopId ? { ...t, actionsLeft: t.actionsLeft - 1 } : t,
-  );
+  const result = strikePreview(state, troopId, marauderId);
+  if (e === null || result === null) return state;
   const marauder = e.marauders.find((m) => m.id === marauderId);
   const striker = e.troops.find((t) => t.id === troopId);
   if (marauder === undefined || striker === undefined) return state;
-  const strike = FRONTIER_TROOPS[striker.kind].strike;
-  if (marauder.hits > strike) {
-    const marauders = e.marauders.map((m) =>
-      m.id === marauderId ? { ...m, hits: m.hits - strike } : m,
+  let camps = state.camps;
+  let wounded = e.wounded;
+  let troops: FrontierTroop[];
+  if (result.wounded) {
+    troops = e.troops.filter((t) => t.id !== troopId);
+    wounded += 1;
+    camps = camps.map((c) => (c.id === striker.campId ? woundTroop(c, striker.kind) : c));
+  } else {
+    troops = e.troops.map((t) =>
+      t.id === troopId ? { ...t, hits: result.troopLeft, moved: true, acted: true, from: null } : t,
     );
-    return withEncounter(state, { ...e, troops, marauders });
+  }
+  if (!result.beaten) {
+    const marauders = e.marauders.map((m) =>
+      m.id === marauderId ? { ...m, hits: result.foeLeft } : m,
+    );
+    return withEncounter({ ...state, camps }, { ...e, troops, marauders, wounded });
   }
   // Beaten: its loot goes back into the store.
   const inventory = new Map(state.inventory);
@@ -431,6 +568,7 @@ export function strikeMarauder(
   const next: FrontierEncounter = {
     ...e,
     troops,
+    wounded,
     marauders: e.marauders.filter((m) => m.id !== marauderId),
     beaten: e.beaten + 1,
     wonBack: [...wonBack.entries()]
@@ -440,7 +578,7 @@ export function strikeMarauder(
         count,
       })),
   };
-  return withEncounter({ ...state, inventory }, next);
+  return withEncounter({ ...state, inventory, camps }, next);
 }
 
 /** Every troop hired at any camp's barracks, resting ones too: each eats when the crew eats (shift.ts, `upkeepDue`). */

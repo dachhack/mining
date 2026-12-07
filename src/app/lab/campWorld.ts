@@ -76,6 +76,10 @@ import {
   deployRefusal as engineDeployRefusal,
   moveRefusal as engineMoveRefusal,
   troopReach as engineTroopReach,
+  unmoveRefusal as engineUnmoveRefusal,
+  strikePreview as engineStrikePreview,
+  strikeSquares as engineStrikeSquares,
+  marauderPlan as engineMarauderPlan,
   strikeRefusal as engineStrikeRefusal,
   dragonStrikeRefusal as engineDragonStrikeRefusal,
   newlyCovered as engineNewlyCovered,
@@ -108,6 +112,8 @@ import type {
   TradeSide,
   DragonAttack,
   DragonMorning,
+  MarauderPlan,
+  StrikeResult,
 } from '../../engine';
 import { labWorldFromState } from './labWorld';
 import type { LabTap, LabWorld } from './labWorld';
@@ -1148,7 +1154,7 @@ export function moveRefusal(world: CampWorld, troop: number, x: number, y: numbe
   return engineMoveRefusal(toFrontier(world), troop, x, y);
 }
 
-/** The squares troop `troop` can move to with one action (the engine's `troopReach`). */
+/** The squares troop `troop` can move to this round (the engine's `troopReach`). */
 export function troopReach(world: CampWorld, troop: number): { x: number; y: number }[] {
   return engineTroopReach(toFrontier(world), troop);
 }
@@ -1156,6 +1162,35 @@ export function troopReach(world: CampWorld, troop: number): { x: number; y: num
 /** Step troop `troop` to (x, y): no tap; the very same world if it cannot. */
 export function stepTroop(world: CampWorld, troop: number, x: number, y: number): CampWorld {
   return act(world, { kind: 'moveTroop', troop, x, y }).world;
+}
+
+/** Why troop `troop` cannot take its move back (the engine's reason), or `null` if it can. */
+export function unmoveRefusal(world: CampWorld, troop: number): string | null {
+  return engineUnmoveRefusal(toFrontier(world), troop);
+}
+
+/** Troop `troop` goes back to where it stood before its move: no tap; the very same world if it cannot. */
+export function takeBackMove(world: CampWorld, troop: number): CampWorld {
+  return act(world, { kind: 'unmoveTroop', troop }).world;
+}
+
+/** What troop `troop` striking marauder `marauder` would do (the engine's `strikePreview`), or `null` if it cannot. */
+export function strikePreview(
+  world: CampWorld,
+  troop: number,
+  marauder: number,
+): StrikeResult | null {
+  return engineStrikePreview(toFrontier(world), troop, marauder);
+}
+
+/** The squares troop `troop` could strike from where it stands (the engine's `strikeSquares`). */
+export function strikeSquares(world: CampWorld, troop: number): { x: number; y: number }[] {
+  return engineStrikeSquares(toFrontier(world), troop);
+}
+
+/** What marauder `marauder` does when the round ends, as things stand (the engine's `marauderPlan`). */
+export function marauderPlan(world: CampWorld, marauder: number): MarauderPlan | null {
+  return engineMarauderPlan(toFrontier(world), marauder);
 }
 
 /** Why troop `troop` cannot strike marauder `marauder` (the engine's reason), or `null` if it can. */

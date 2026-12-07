@@ -1954,14 +1954,6 @@ export const FRONTIER_ENCOUNTER = {
   reach: 2,
   /** A troop is deployed on a square this near its camp's middle square, or nearer. [Default] */
   deployReach: 3,
-  /**
-   * Actions each troop has a round (owner, on build 345: "Two actions per
-   * turn. Move or attack or two of each"): a move or a strike costs one, so
-   * a troop may move twice, strike twice, or do one of each in either order.
-   * A move goes anywhere it can walk to within its kind's `steps` squares.
-   * Deploying a troop is its first action of that round.
-   */
-  troopActions: 2,
 };
 
 /**
@@ -1984,6 +1976,28 @@ export const FRONTIER_BARRICADE = {
 };
 export const FRONTIER_TRENCH = {
   cost: [{ item: 'stone', count: 2 }] as ItemStack[],
+};
+
+/**
+ * A fight is played like a tactical RPG (owner, on build 347's test: "Let's
+ * do it like a tactical RPG"; asked, the owner chose "Move, then act" and
+ * all of ranges and threat, preview and confirm, counterattacks, terrain).
+ * Each round a troop may move once and then strike once (troops.ts); then
+ * the marauders take their turn (encounters.ts). All [Default]:
+ * - `climbSteps`: a step between squares of different depth (into or out of
+ *   a pit, or from one level of a dig to the next) costs this many squares
+ *   of movement, for troops and marauders alike; a level step costs 1.
+ * - `highGround`: a fighter standing higher than its target (on shallower
+ *   ground) strikes for this much more.
+ * - Trees block arrows: an archer cannot strike a marauder more than one
+ *   square off with a tree on the line between them.
+ * - Counterattacks: a fighter struck from one of the 8 squares round it,
+ *   and still standing, strikes back at once. A strike from further off is
+ *   not answered.
+ */
+export const FRONTIER_TACTICS = {
+  climbSteps: 2,
+  highGround: 1,
 };
 
 /** A kind of marauder (FRONTIER_MARAUDER_KINDS). */
@@ -2055,7 +2069,7 @@ export const FRONTIER_GUARD: TroopDef = {
   coins: 30,
   cost: [{ item: 'sword', count: 1 }],
   steps: 5,
-  hits: 2,
+  hits: 3,
   strike: 1,
   range: 1,
   woundedShifts: 3,
@@ -2074,8 +2088,8 @@ export interface TroopDef {
   /** ...and the goods, which it keeps. */
   cost: ItemStack[];
   /**
-   * Its movement radius: how many squares it can walk in one move (one of
-   * its FRONTIER_ENCOUNTER.troopActions actions a round), round whatever is
+   * Its movement radius: how many squares it can walk in its one move a
+   * round (climbing costs more: FRONTIER_TACTICS), round whatever is
    * in its way (owner, on build 345: "Troops should have a radius of
    * movement per turn. 2-3 squares is way to small").
    */
@@ -2126,7 +2140,7 @@ export const FRONTIER_KNIGHT: TroopDef = {
     { item: 'ironIngot', count: 4 },
   ],
   steps: 7,
-  hits: 4,
+  hits: 5,
   strike: 2,
   range: 1,
   woundedShifts: 3,

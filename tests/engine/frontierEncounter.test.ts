@@ -1,7 +1,12 @@
 // Encounters (docs/plans/encounters.md; owner, on build 305): marauders come
 // onto the map and make for a camp, in rounds, while the shift is paused.
 import { describe, expect, it } from 'vitest';
-import { FRONTIER_BARRICADE, FRONTIER_ENCOUNTER, FRONTIER_RAID } from '../../src/data/frontier';
+import {
+  FRONTIER_BARRICADE,
+  FRONTIER_ENCOUNTER,
+  FRONTIER_RAID,
+  FRONTIER_TACTICS,
+} from '../../src/data/frontier';
 import { frontierAct, marauderDef, startRaid } from '../../src/engine';
 import type { FrontierState, Raid } from '../../src/engine';
 import { GRASS, NO_FEATURE } from '../../src/engine/frontier/state';
@@ -133,10 +138,15 @@ describe('a raid is an encounter on the map', () => {
   // over mined levels so should defenders."
   it('a dry pit is no obstacle: marauders walk down into mined ground and on', () => {
     const start = startRaid(world({ special: moat() }), 1, 1, { s: 7 });
-    const w = end(raiderAt(start, MID + 5, MID));
-    // Three steps, straight over the pit at MID + 4; nothing was bridged.
-    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
+    let w = end(raiderAt(start, MID + 5, MID));
+    // Down into the pit at MID + 4: a climb costs FRONTIER_TACTICS.climbSteps of its 3 squares of
+    // movement, and the climb out would cost more than it has left. Nothing was bridged.
+    expect(FRONTIER_TACTICS.climbSteps).toBe(2);
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 4, y: MID });
     expect(w.hazards.encounter?.bridged).toEqual([]);
+    // Next round: out of the pit, and one more step on the level.
+    w = end(w);
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
   });
 
   // Encounters PR 3 (it was: no way in, no raid; a moat was a perfect defense).
@@ -149,7 +159,10 @@ describe('a raid is an encounter on the map', () => {
     // It has not moved: it bridged the water.
     expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 5, y: MID });
     expect(w.hazards.encounter?.bridged).toEqual([MID + 4 + 25 * MID]);
-    // Next round it crosses, and is at the camp (2 from its middle).
+    // Next round it steps down onto the bridge (a climb), and the round after it is out and at
+    // the camp (2 from its middle).
+    w = end(w);
+    expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 4, y: MID });
     w = end(w);
     expect(w.hazards.encounter?.marauders[0]).toMatchObject({ x: MID + 2, y: MID });
     // The water itself is as it was: the bridge lasts only as long as the raid.

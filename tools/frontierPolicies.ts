@@ -156,7 +156,7 @@ function fightStep(state: FrontierState): FrontierStep {
     }
   }
   for (const troop of e.troops) {
-    if (troop.actionsLeft <= 0) continue;
+    if (troop.moved || troop.acted) continue;
     // A move: to the square in its reach nearest a marauder, if that is nearer than it stands.
     let best: { x: number; y: number } | null = null;
     for (const to of troopReach(state, troop.id)) {

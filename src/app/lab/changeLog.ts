@@ -19,6 +19,20 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.48.0',
+    title: 'Fights like a tactical RPG',
+    points: [
+      'Each round a troop moves once, then strikes once. Then the marauders take their turn.',
+      'Pick a troop: blue squares are where it can move, red where it can strike.',
+      'Tap a foe to see what a strike would do before you order it. Tap Strike to go.',
+      'A move can be taken back until the troop strikes. A troop that is done is faded.',
+      'A fighter struck from beside it hits back at once. Arrows from afar are not answered.',
+      'Tap a marauder out of reach to see its way this round and the squares it threatens.',
+      'Climbing in or out of a dig costs 2 squares. Striking from higher ground does 1 more.',
+      'Trees block an archer. A guard now takes 3 hits and a knight 5.',
+    ],
+  },
+  {
     version: '0.47.0',
     title: 'Troops move further and act twice',
     points: [

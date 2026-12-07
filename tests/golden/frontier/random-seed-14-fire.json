@@ -1,10 +1,10 @@
 {
   "description": "The random policy on seed 14 for 22 shifts: it leaves a fire burning overnight, which burns its square out (the digger on seed 7 on engine 0.43.0; it moves between seeds as the rules change the nights' rolls)",
   "recordedWith": "random",
-  "engineVersion": "0.47.0",
+  "engineVersion": "0.48.0",
   "seed": 14,
-  "stepCount": 1444,
-  "expectedHash": "bef84cd549fcae6a",
+  "stepCount": 1445,
+  "expectedHash": "1f538c3dfbd4a1f2",
   "steps": [
     "digArea 22,21",
     "tap 17,20",
@@ -1430,6 +1430,7 @@
     "tap 20,10",
     "fillSquare 7,12",
     "endShift",
+    "endRound",
     "endRound",
     "endRound",
     "endRound",

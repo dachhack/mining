@@ -47,9 +47,21 @@ export const CAMP_LOOK = {
   strikeMs: 440,
   /** The ring round the picked troop, and the pips of hits left under someone hurt. */
   troopRing: '#ffd65a',
-  /** The squares the picked troop can move to, and a pip for each action it has left. */
-  troopReach: 'rgba(255, 214, 90, 0.28)',
-  actionPip: '#ffd65a',
+  /**
+   * The fight, as a tactical game shows it: blue squares where the picked
+   * troop can move, light red where it could strike, strong red on a foe it
+   * can strike now; a foe's way this round in orange and the squares it
+   * threatens in red. Over a troop's head, a blue pip while it can still
+   * move and a red one while it can still strike; one that is done is faded.
+   */
+  troopReach: 'rgba(80, 150, 255, 0.34)',
+  strikeRange: 'rgba(229, 72, 77, 0.2)',
+  strikeTarget: 'rgba(229, 72, 77, 0.55)',
+  foeWay: 'rgba(255, 150, 40, 0.5)',
+  foeThreat: 'rgba(229, 72, 77, 0.3)',
+  movePip: '#5aa0ff',
+  strikePip: '#e5484d',
+  troopDone: 0.5,
   pipFull: '#e5484d',
   pipEmpty: '#3a2a22',
   pipEdge: '#1b1410',
