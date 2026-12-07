@@ -1,10 +1,10 @@
 {
   "description": "The gatherer on seed 16 for a whole run: its maples grow, it builds a sugar shack and boils sap into syrup, and it loads tin beside copper to smelt bronze (after the 0.18.0 build no other run boils syrup; it has moved seeds and policies as the worlds, the board and the dragons changed under it)",
   "recordedWith": "gatherer",
-  "engineVersion": "0.45.0",
+  "engineVersion": "0.46.0",
   "seed": 16,
   "stepCount": 9162,
-  "expectedHash": "5812160ebe15bea7",
+  "expectedHash": "6c3e728c0114088a",
   "steps": [
     "tap 13,18",
     "tap 18,20",

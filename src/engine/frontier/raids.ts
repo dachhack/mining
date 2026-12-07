@@ -28,7 +28,12 @@
 // src/data/frontier.ts.
 
 import type { ItemStack } from '../../data';
-import { FRONTIER_DEFENSE, FRONTIER_DEFENSE_MIN_LEVEL, FRONTIER_RAID } from '../../data/frontier';
+import {
+  FRONTIER_DEFENSE,
+  FRONTIER_DEFENSE_MIN_LEVEL,
+  FRONTIER_PLAYTEST,
+  FRONTIER_RAID,
+} from '../../data/frontier';
 import { depthAt } from '../heightmap';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
@@ -126,8 +131,12 @@ export function rollRaid(
   state: FrontierState,
   rng: RngState,
 ): { campId: number; strength: number } | null {
-  if (state.shift < FRONTIER_RAID.fromShift || state.camps.length === 0) return null;
-  if (nextFloat(rng) >= FRONTIER_RAID.chance) return null;
+  // A combat playtest raids from the first night, at its own odds (playtest.ts).
+  const combat = state.playtest === 'combat';
+  const fromShift = combat ? 1 : FRONTIER_RAID.fromShift;
+  const chance = combat ? FRONTIER_PLAYTEST.raidChance : FRONTIER_RAID.chance;
+  if (state.shift < fromShift || state.camps.length === 0) return null;
+  if (nextFloat(rng) >= chance) return null;
   const camp = state.camps[nextInt(rng, state.camps.length)];
   if (camp === undefined) return null;
   return { campId: camp.id, strength: drawRaidStrength(rng) };

@@ -32,6 +32,7 @@ import {
   FRONTIER_STATE_VERSION,
   NO_FEATURE,
   noHazards,
+  createCombatPlaytest,
   createFrontier,
   depthMapOf,
   frontierAct,
@@ -94,6 +95,7 @@ import type {
   FrontierHazards,
   FrontierHeldContract,
   FrontierTrend,
+  FrontierPlaytest,
   FrontierState,
   FrontierStatus,
   GameState,
@@ -160,6 +162,8 @@ export interface CampTurn {
   marketOpen: boolean;
   /** The price trends running (the engine's trends.ts). */
   trends: FrontierTrend[];
+  /** `'combat'` in a combat playtest world (the engine's playtest.ts), `null` in the game. */
+  playtest: FrontierPlaytest | null;
 }
 
 /** A fresh run: shift 1, a full shift of taps. */
@@ -174,6 +178,7 @@ export function firstTurn(): CampTurn {
     feats: [],
     marketOpen: false,
     trends: [],
+    playtest: null,
   };
 }
 
@@ -258,6 +263,7 @@ export function toFrontier(world: CampWorld): FrontierState {
     feats: world.turn.feats,
     marketOpen: world.turn.marketOpen,
     trends: world.turn.trends,
+    playtest: world.turn.playtest,
     hazards: world.hazards,
     buildings: world.buildings,
     mushrooms: world.mushrooms,
@@ -307,6 +313,7 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
       feats: state.feats,
       marketOpen: state.marketOpen,
       trends: state.trends,
+      playtest: state.playtest,
     },
     hazards: state.hazards,
     buildings: state.buildings,
@@ -499,6 +506,11 @@ export function newCampWorld(seed: number): CampWorld {
   // The world is the engine's (plans A1 to A4): its cube with clay as real
   // blocks, its surface and animals, its first camp, and shift 1.
   return campWorldOf(createFrontier(seed));
+}
+
+/** A combat playtest world (the engine's `createCombatPlaytest`): a camp with an army, a fight every morning. */
+export function newCombatPlaytest(seed: number): CampWorld {
+  return campWorldOf(createCombatPlaytest(seed));
 }
 
 /** Lab 2's world for any engine state: a new world, or a run loaded from a save (plan B1). */

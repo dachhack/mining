@@ -464,6 +464,14 @@ Owner, after build 339: "Daily there is a chance that you hear a resource demand
 - **Demand down:** the market wants twice as much of it for the same coins. Its buying price does not change (so nothing can be bought low and sold high on the same day). A contract that asks for it pays 25% less.
 - **Contracts** are paid at the price of the day they are delivered, so holding a delivery for a better day is a real choice. A contract that asks for two trending resources adds both.
 
+### The combat playtest [Decided: a ready army and a fight every morning, from a button in Options; the numbers Default]
+
+Owner, on build 341: "We need a combat playtest APK"; asked, the owner chose "Ready army, fights daily" and "Button in Options". Note 0115, question 227. It is a tool for trying fights, not part of the game proper.
+
+- **Starting it:** ⚙ Options → Start the combat playtest, tapped twice (it replaces the run). New run goes back to the game.
+- **The world** (`FRONTIER_PLAYTEST`): an ordinary new map whose first camp is level 3 with a barracks holding a guard, an archer and a knight, a lantern, a watch tower, a pen of 4 animals and 4 barricades 3 squares out; the store holds plenty of everything a fight or a rebuild needs, and 1,500 coins.
+- **Every morning brings a fight, from the first night:** a dragon flies in whenever none is on the map, and marauders raid with chance 1 in 2. A morning without marauders is the dragon's. Everything else is the game's own rules.
+
 ## 7. Resources
 
 - **Items:** wood, grass, apples, animals, clay, stone, coal, the ores, and coins (section 6a). Everything gathered goes into one store with no limit.
