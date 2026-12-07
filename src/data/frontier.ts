@@ -161,6 +161,16 @@ export const FRONTIER_DEEP_CAMP = {
 export const FRONTIER_START_REACH = 4;
 
 /**
+ * The least wood standing within reach of the free first camp (its level-1
+ * ring, off its own 3 x 3) on a new map, counted at
+ * `FRONTIER_SURFACE.woodPerTree` a tree (owner, on build 341: "Let's make
+ * sure there is at least 25 wood available within the range of the first
+ * camp"). Where a map has less, trees are added to the ring until it does
+ * (generation.ts, `plantStartWood`); the camp itself does not move.
+ */
+export const FRONTIER_START_WOOD = 25;
+
+/**
  * The surface ("zero level", issue #121). Every number here is a starting
  * value for the owner to try.
  */

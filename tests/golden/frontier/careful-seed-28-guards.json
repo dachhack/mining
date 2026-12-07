@@ -1,7 +1,7 @@
 {
   "description": "The careful policy on seed 28 for 30 shifts: it builds a barracks, hires guards, and in a raid deploys one, steps it and strikes a marauder (encounters PR 2; seed 18 for 34 shifts until engine 0.40.0, when marauders came in kinds)",
   "recordedWith": "careful",
-  "engineVersion": "0.44.0",
+  "engineVersion": "0.45.0",
   "seed": 28,
   "stepCount": 3112,
   "expectedHash": "69e600420ff0eeef",

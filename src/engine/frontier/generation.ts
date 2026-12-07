@@ -13,6 +13,7 @@ import {
   FRONTIER_HOLD,
   FRONTIER_ORES,
   FRONTIER_START_REACH,
+  FRONTIER_START_WOOD,
   FRONTIER_TREASURE,
 } from '../../data/frontier';
 import { createRun } from '../index';
@@ -503,6 +504,74 @@ export function startSquare(cube: GameState, features: Feature[]): { x: number; 
 }
 
 /**
+ * Trees added to the first camp's ring until it holds FRONTIER_START_WOOD
+ * wood (owner, on build 341: "at least 25 wood available within the range of
+ * the first camp"). The camp stays where `startSquare` puts it, so nothing
+ * else about the start changes. A tree goes on an empty square of the ring (no plant, no
+ * animal, not the camp's 3 x 3) whose ground is dirt or can become it,
+ * beside the trees already there first so the forest looks grown, then the
+ * square farthest from the camp, then row by row. It changes `features` and
+ * the cube's top layer, and draws nothing from the generator.
+ */
+function plantStartWood(
+  cube: GameState,
+  features: Feature[],
+  animals: FrontierAnimal[],
+  start: { x: number; y: number },
+): void {
+  const width = cube.size.x;
+  const radius = campRadius(1);
+  const growOn = new Set<number>(FRONTIER_SURFACE.plantsGrowOn.map((id) => BLOCKS[id].code));
+  const soilFrom = new Set<number>(FRONTIER_SURFACE.soilFrom.map((id) => BLOCKS[id].code));
+  const isTreeAt = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < width && y < cube.size.y && isTree(features[x + width * y]);
+  const neighbours = (x: number, y: number): number =>
+    [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].filter(([dx, dy]) => isTreeAt(x + (dx ?? 0), y + (dy ?? 0))).length;
+  let wood = surfaceGains(cube, features, start.x, start.y, radius).get('wood') ?? 0;
+  while (wood < FRONTIER_START_WOOD) {
+    let best: { x: number; y: number } | null = null;
+    let bestBeside = -1;
+    let bestFar = -1;
+    for (
+      let y = Math.max(0, start.y - radius);
+      y <= Math.min(cube.size.y - 1, start.y + radius);
+      y += 1
+    ) {
+      for (
+        let x = Math.max(0, start.x - radius);
+        x <= Math.min(width - 1, start.x + radius);
+        x += 1
+      ) {
+        if (!inCircle(start.x, start.y, radius, x, y) || inFootprint(start.x, start.y, x, y))
+          continue;
+        if (features[x + width * y] !== NO_FEATURE) continue;
+        if (animals.some((a) => a.x === x && a.y === y)) continue;
+        const top = blockAt(cube, { x, y, z: 0 });
+        if (!growOn.has(top) && !soilFrom.has(top)) continue;
+        const beside = neighbours(x, y);
+        const far = (x - start.x) ** 2 + (y - start.y) ** 2;
+        if (beside > bestBeside || (beside === bestBeside && far > bestFar)) {
+          best = { x, y };
+          bestBeside = beside;
+          bestFar = far;
+        }
+      }
+    }
+    // No square left to plant on: the ring keeps what it has.
+    if (best === null) return;
+    const square = best.x + width * best.y;
+    features[square] = TREE;
+    cube.blocks[square] = BLOCKS.dirt.code; // layer 0: the cell's index is the square's
+    wood += FRONTIER_SURFACE.woodPerTree;
+  }
+}
+
+/**
  * A new world on `seed`: the game's cube made the new game's (no
  * timber-root, clay in the layers under the ground), its surface (grass,
  * trees, apple trees, animals), and one free level-1 camp near the middle on
@@ -533,6 +602,8 @@ export function createFrontier(seed: number): FrontierState {
   for (const cell of surface.clay) {
     cube.blocks[cell] = BLOCKS.clay.code;
   }
+  // The first camp has its starting wood within reach.
+  plantStartWood(cube, surface.features, surface.animals, start);
   const camps: FrontierCamp[] = [
     {
       id: 1,
