@@ -108,6 +108,11 @@ import {
   moveRefusal,
   troopReach,
   stepTroop,
+  unmoveRefusal,
+  takeBackMove,
+  strikePreview,
+  strikeSquares,
+  marauderPlan,
   strikeRefusal,
   strikeWith,
   dragonStrikeRefusal,
@@ -895,6 +900,11 @@ export function mountCampLab(
   let breathsBegun = 0;
   /** The troop picked to give orders to in an encounter, by its number, or `null` (encounters PR 2). */
   let pickedTroop: number | null = null;
+  // A strike shown but not yet ordered (owner: "Preview and confirm"): the
+  // troop, and the marauder it would strike (`null`: the dragon).
+  let pendingStrike: { troop: number; marauder: number | null } | null = null;
+  // The marauder whose plan for the round is shown (its way and its threat).
+  let plannedMarauder: number | null = null;
   /** The kind the barracks' Hire button hires, and the kind a tap in a raid deploys (encounters PR 3). */
   let hireKind: TroopKind = 'guard';
   let deployKind: TroopKind = 'guard';
@@ -938,6 +948,33 @@ export function mountCampLab(
   deployButton.setAttribute('aria-label', 'Which troop the next tap deploys');
   deployButton.addEventListener('click', () => nextDeployKind());
   frame.append(deployButton);
+  // The fight bar (owner: "Let's do it like a tactical RPG"): over the map,
+  // above the round button. It shows what a strike would do, with Strike and
+  // Cancel, or Take back for a troop that has moved and not yet struck.
+  const fightBar = element('div', 'lab2-fight');
+  fightBar.dataset['testid'] = 'lab2-fight';
+  fightBar.hidden = true;
+  const fightText = element('span', 'lab2-fight-text');
+  fightText.dataset['testid'] = 'lab2-fight-text';
+  const strikeButton = button('lab2-fight-button lab2-fight-strike', '⚔️ Strike');
+  strikeButton.dataset['testid'] = 'lab2-strike-confirm';
+  strikeButton.addEventListener('click', () => {
+    confirmStrike();
+    showFight();
+  });
+  const cancelButton = button('lab2-fight-button', 'Cancel');
+  cancelButton.dataset['testid'] = 'lab2-strike-cancel';
+  cancelButton.addEventListener('click', () => {
+    pendingStrike = null;
+    setHint(encounterText(), true);
+    showFight();
+    draw();
+  });
+  const takeBackButton = button('lab2-fight-button', '↶ Take back move');
+  takeBackButton.dataset['testid'] = 'lab2-take-back';
+  takeBackButton.addEventListener('click', () => takeBack());
+  fightBar.append(fightText, strikeButton, cancelButton, takeBackButton);
+  frame.append(fightBar);
 
   // Shifts (plan A4): the HUD (shift, taps left) over the map's
   // top-left corner; End shift over its bottom-left, by the thumb. Like Undo, they sit over the map, so they
@@ -1915,23 +1952,55 @@ export function mountCampLab(
     // The troops (encounters PR 2): each on its square, walking from where it
     // stepped, striking, or on guard. The picked one stands in a ring.
     const troops = world.hazards.encounter?.troops ?? [];
-    // Where the picked troop can move with an action (owner, on build 345:
-    // "Troops should have a radius of movement per turn"): its squares shaded.
+    // The picked troop's ranges (owner: "Ranges and threat"): blue where it
+    // can move this round, light red where it could strike from where it
+    // stands, strong red on a foe it can strike now.
     const pickedNow = troops.find((t) => t.id === pickedTroop);
-    const reach =
-      pickedNow !== undefined && pickedNow.actionsLeft > 0 ? troopReach(world, pickedNow.id) : [];
-    if (reach.length > 0) {
+    const shade = (squares: { x: number; y: number }[], colour: string): void => {
       ctx.save();
-      ctx.fillStyle = CAMP_LOOK.troopReach;
-      for (const sq of reach) {
+      ctx.fillStyle = colour;
+      for (const sq of squares) {
         const at = toPx(sq.x, sq.y);
         ctx.fillRect(at.px + 1, at.py + 1, c - 2, c - 2);
       }
       ctx.restore();
+    };
+    const reach =
+      pickedNow !== undefined && !pickedNow.moved && !pickedNow.acted
+        ? troopReach(world, pickedNow.id)
+        : [];
+    const inReach = new Set(reach.map((sq) => `${sq.x},${sq.y}`));
+    const range = pickedNow === undefined ? [] : strikeSquares(world, pickedNow.id);
+    const foes: { x: number; y: number }[] = [
+      ...(works?.marauders ?? []),
+      ...(works !== null && works.dragon !== null
+        ? world.hazards.dragons.filter((d) => d.id === works.dragon?.dragonId)
+        : []),
+    ];
+    const targets = range.filter((sq) => foes.some((f) => f.x === sq.x && f.y === sq.y));
+    shade(reach, CAMP_LOOK.troopReach);
+    shade(
+      range.filter((sq) => !inReach.has(`${sq.x},${sq.y}`)),
+      CAMP_LOOK.strikeRange,
+    );
+    shade(targets, CAMP_LOOK.strikeTarget);
+    // A marauder's plan, once it is tapped: its way this round, and the
+    // squares where a troop standing would be struck.
+    const plan = plannedMarauder === null ? null : marauderPlan(world, plannedMarauder);
+    if (plan !== null) {
+      shade(plan.threat, CAMP_LOOK.foeThreat);
+      shade(plan.path, CAMP_LOOK.foeWay);
     }
-    if (canvas.dataset['troopReach'] !== String(reach.length)) {
-      canvas.dataset['troopReach'] = String(reach.length);
-    }
+    const setData = (key: string, value: string): void => {
+      if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
+    };
+    setData('troopReach', String(reach.length));
+    setData('strikeRange', String(range.length));
+    setData('strikeTargets', String(targets.length));
+    setData(
+      'marauderPlan',
+      plan === null ? '' : `${plannedMarauder}:${plan.path.length}:${plan.threat.length}`,
+    );
     for (const troop of troops) {
       const stepped = lastTroopStep.get(troop.id);
       const struck = lastStrike.get(troop.id);
@@ -1970,26 +2039,25 @@ export function mountCampLab(
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
       }
+      // One that has struck is done for the round: it is faded.
+      ctx.save();
+      if (troop.acted) ctx.globalAlpha = CAMP_LOOK.troopDone;
       drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
         if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
           drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
         }
       });
+      ctx.restore();
       // Hurt: a pip for each hit it can still take.
       const most = FRONTIER_TROOPS[troop.kind].hits;
       if (troop.hits < most) drawPips(ctx, tx, py + c * 0.94, troop.hits, most);
-      // Its actions left this round, over its head.
-      drawPips(
-        ctx,
-        tx,
-        py + c * 0.06,
-        troop.actionsLeft,
-        FRONTIER_ENCOUNTER.troopActions,
-        CAMP_LOOK.actionPip,
-      );
+      // Over its head: a blue pip while it can still move, a red one while it can still strike.
+      drawPips(ctx, tx - c * 0.1, py + c * 0.06, troop.moved ? 0 : 1, 1, CAMP_LOOK.movePip);
+      drawPips(ctx, tx + c * 0.1, py + c * 0.06, troop.acted ? 0 : 1, 1, CAMP_LOOK.strikePip);
     }
-    const actionData = troops.map((t) => t.actionsLeft).join(' ');
-    if (canvas.dataset['troopActions'] !== actionData) canvas.dataset['troopActions'] = actionData;
+    // For the tests, each troop's turn: "m" once it has moved, "a" once it has struck.
+    const turnData = troops.map((t) => `${t.moved ? 'm' : '-'}${t.acted ? 'a' : '-'}`).join(' ');
+    if (canvas.dataset['troopTurns'] !== turnData) canvas.dataset['troopTurns'] = turnData;
     // For the tests: where the troops are, and which is picked.
     const troopData = troops.map((t) => `${t.x},${t.y}`).join(' ');
     if (canvas.dataset['troops'] !== troopData) canvas.dataset['troops'] = troopData;
@@ -5864,7 +5932,7 @@ export function mountCampLab(
     if (ready > 0) {
       return `${round}: ⚔️ ${ready} ready, tap near a camp`;
     }
-    if (e.troops.length > 0) return `${round}: ⚔️ tap a troop, then a square or a marauder`;
+    if (e.troops.length > 0) return `${round}: ⚔️ tap a troop, then a square or a foe`;
     return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
   }
 
@@ -5899,6 +5967,7 @@ export function mountCampLab(
    * next kind that has one ready.
    */
   function showDeploy(): void {
+    showFight();
     const kind = world.hazards.encounter === null ? null : kindToDeploy();
     deployButton.hidden = kind === null;
     undoButton.hidden = kind !== null;
@@ -5931,37 +6000,80 @@ export function mountCampLab(
     if (asGame) saveRun(next);
   }
 
+  /** The lower-case name of a troop's or a marauder's kind, for a sentence. */
+  function troopName(troop: FrontierTroop): string {
+    return FRONTIER_TROOPS[troop.kind].name;
+  }
+
   /**
-   * A tap on (x, y) in an encounter (encounters PR 2), the first of these that fits:
-   * - a marauder: a troop beside it strikes (the picked one, if it can);
-   * - a troop: it is picked (or put down again);
-   * - a square beside the picked troop: it steps there;
-   * - a square near a camp with a guard ready: the guard is deployed there.
+   * The fight bar: what the strike on show would do, with Strike and Cancel;
+   * else Take back, for a picked troop that has moved and not yet struck.
    */
-  function tapInEncounter(x: number, y: number): void {
+  function showFight(): void {
     const e = world.hazards.encounter;
-    if (e === null) return;
-    const at = performance.now();
-    // The dragon of a dragon encounter: a troop that can strikes it (the picked one first).
-    const beast =
-      e.dragon === null
-        ? undefined
-        : world.hazards.dragons.find((d) => d.id === e.dragon?.dragonId && d.x === x && d.y === y);
-    if (beast !== undefined) {
-      const picked = e.troops.find((t) => t.id === pickedTroop);
-      const order: FrontierTroop[] = picked === undefined ? e.troops : [picked, ...e.troops];
-      const striker = order.find((t) => dragonStrikeRefusal(world, t.id) === null);
-      if (striker === undefined) {
-        setHint(
-          e.troops.length === 0
-            ? 'Deploy a troop beside where it lands to strike it'
-            : e.dragon?.phase === 'circling'
-              ? 'Only an archer within 3 reaches it in the air'
-              : 'No troop in reach of it has an action left',
-          true,
-        );
-        return;
+    if (e === null) {
+      pendingStrike = null;
+      plannedMarauder = null;
+    }
+    const striker = e?.troops.find((t) => t.id === pendingStrike?.troop);
+    let text = '';
+    if (e !== null && pendingStrike !== null && striker !== undefined) {
+      if (pendingStrike.marauder === null) {
+        const beast = world.hazards.dragons.find((d) => d.id === e.dragon?.dragonId);
+        const damage = FRONTIER_TROOPS[striker.kind].strike;
+        const left = Math.max(0, (beast?.hits ?? 0) - damage);
+        text = `${troopName(striker)} → Dragon: ${damage} damage, ${left === 0 ? 'beaten' : `${left} left`}`;
+      } else {
+        const foe = e.marauders.find((m) => m.id === pendingStrike?.marauder);
+        const result = strikePreview(world, striker.id, pendingStrike.marauder);
+        if (foe !== undefined && result !== null) {
+          const answer =
+            result.counter === 0
+              ? result.beaten
+                ? ''
+                : ' · out of its reach'
+              : result.wounded
+                ? ` · it hits back ${result.counter}: ${troopName(striker).toLowerCase()} wounded!`
+                : ` · it hits back ${result.counter} (${result.troopLeft} left)`;
+          text = `${troopName(striker)} → ${marauderDef(foe.kind).name}: ${result.damage} damage, ${result.beaten ? 'beaten' : `${result.foeLeft} left`}${answer}`;
+        }
       }
+    }
+    if (text === '') pendingStrike = null;
+    const picked = e?.troops.find((t) => t.id === pickedTroop);
+    const canTakeBack =
+      text === '' && picked !== undefined && unmoveRefusal(world, picked.id) === null;
+    fightBar.hidden = text === '' && !canTakeBack;
+    fightText.textContent = text;
+    fightText.hidden = text === '';
+    strikeButton.hidden = text === '';
+    cancelButton.hidden = text === '';
+    takeBackButton.hidden = !canTakeBack;
+  }
+
+  /** Take back: the picked troop goes back to where it stood before its move. */
+  function takeBack(): void {
+    const picked = world.hazards.encounter?.troops.find((t) => t.id === pickedTroop);
+    if (picked === undefined || unmoveRefusal(world, picked.id) !== null) return;
+    lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at: performance.now() });
+    afterOrder(takeBackMove(world, picked.id));
+    setHint(`${troopName(picked)} is back where it stood: it can move again`, false);
+    draw();
+  }
+
+  /** Order the strike on show (the fight bar's Strike, or a second tap on the foe). */
+  function confirmStrike(): void {
+    const e = world.hazards.encounter;
+    const order = pendingStrike;
+    pendingStrike = null;
+    if (e === null || order === null) return;
+    const striker = e.troops.find((t) => t.id === order.troop);
+    if (striker === undefined) return;
+    const at = performance.now();
+    if (order.marauder === null) {
+      const beast = world.hazards.dragons.find((d) => d.id === e.dragon?.dragonId);
+      if (beast === undefined || dragonStrikeRefusal(world, striker.id) !== null) return;
+      const { x, y } = beast;
       const struck = strikeDragonWith(world, striker.id);
       afterOrder(struck.world);
       lastStrike.set(striker.id, { x, y, at });
@@ -5986,70 +6098,183 @@ export function mountCampLab(
       setHint(`A hit ⚔️ on the dragon! ${left} more will beat it.`, false);
       return;
     }
-    const marauder = e.marauders.find((m) => m.x === x && m.y === y);
-    if (marauder !== undefined) {
-      const picked = e.troops.find((t) => t.id === pickedTroop);
-      const order: FrontierTroop[] = picked === undefined ? e.troops : [picked, ...e.troops];
-      const striker = order.find((t) => strikeRefusal(world, t.id, marauder.id) === null);
+    const marauder = e.marauders.find((m) => m.id === order.marauder);
+    const result = strikePreview(world, striker.id, order.marauder);
+    if (marauder === undefined || result === null) return;
+    const { x, y } = marauder;
+    afterOrder(strikeWith(world, striker.id, marauder.id));
+    lastStrike.set(striker.id, { x, y, at });
+    const name = marauderDef(marauder.kind).name;
+    if (result.beaten) {
+      fallen.push({
+        sheet: MARAUDER_LOOKS[marauder.kind],
+        row: SPRITE_ROWS.marauder.defeat,
+        x,
+        y,
+        size: 1,
+        mirror: false,
+        at,
+      });
+      setHint(
+        marauder.loot.length > 0
+          ? `${name} beaten ⚔️: its loot is back in your store`
+          : `${name} beaten ⚔️.`,
+        false,
+      );
+      return;
+    }
+    lastHit.set(marauder.id, at);
+    if (result.wounded) {
+      // The answer wounded the troop: it falls where it stood.
+      fallen.push({
+        sheet: striker.kind,
+        row: SPRITE_ROWS.defender.defeat,
+        x: striker.x,
+        y: striker.y,
+        size: 1,
+        mirror: false,
+        at,
+      });
+      if (pickedTroop === striker.id) pickedTroop = null;
+      setHint(
+        `A hit ⚔️, but it hit back: your ${troopName(striker).toLowerCase()} is wounded`,
+        false,
+      );
+      return;
+    }
+    setHint(
+      result.counter > 0
+        ? `A hit ⚔️: ${result.foeLeft} more beat it. It hit back: ${result.troopLeft} left`
+        : `A hit ⚔️ on the ${name.toLowerCase()}! ${result.foeLeft} more will beat it.`,
+      false,
+    );
+  }
+
+  /**
+   * A tap on (x, y) in an encounter, as a tactical game takes it (owner:
+   * "Let's do it like a tactical RPG"). The first of these that fits:
+   * - a foe a troop can strike (the picked troop, else the first that can
+   *   when none is picked): the fight bar shows what the strike would do; a
+   *   second tap on the foe, or Strike, orders it;
+   * - any other marauder: its plan for the round is shown (or put away);
+   * - a troop: it is picked (or put down again);
+   * - a blue square of the picked troop: it moves there;
+   * - a square near a camp with a troop ready: the troop is deployed there.
+   */
+  function tapInEncounter(x: number, y: number): void {
+    tapFight(x, y);
+    showFight();
+    draw();
+  }
+
+  function tapFight(x: number, y: number): void {
+    const e = world.hazards.encounter;
+    if (e === null) return;
+    const at = performance.now();
+    const pending = pendingStrike;
+    pendingStrike = null;
+    const picked = e.troops.find((t) => t.id === pickedTroop);
+    // With a troop picked, it is the one that strikes; with none, the first that can.
+    const strikers: FrontierTroop[] = picked === undefined ? e.troops : [picked];
+    const beast =
+      e.dragon === null
+        ? undefined
+        : world.hazards.dragons.find((d) => d.id === e.dragon?.dragonId && d.x === x && d.y === y);
+    if (beast !== undefined) {
+      const striker = strikers.find((t) => dragonStrikeRefusal(world, t.id) === null);
       if (striker === undefined) {
         setHint(
           e.troops.length === 0
-            ? `${encounterText()} Deploy a troop near it to strike.`
-            : 'No troop in reach of it has an action left',
+            ? 'Deploy a troop beside where it lands to strike it'
+            : e.dragon?.phase === 'circling'
+              ? 'Only an archer within 3 reaches it in the air'
+              : picked !== undefined
+                ? `This ${troopName(picked).toLowerCase()} cannot strike it from there`
+                : 'No troop in reach of it can still strike',
           true,
         );
         return;
       }
-      afterOrder(strikeWith(world, striker.id, marauder.id));
-      lastStrike.set(striker.id, { x, y, at });
-      const left = world.hazards.encounter?.marauders.find((m) => m.id === marauder.id);
-      if (left === undefined) {
-        fallen.push({
-          sheet: MARAUDER_LOOKS[marauder.kind],
-          row: SPRITE_ROWS.marauder.defeat,
-          x,
-          y,
-          size: 1,
-          mirror: false,
-          at,
-        });
-        setHint(
-          marauder.loot.length > 0
-            ? `${marauderDef(marauder.kind).name} beaten ⚔️: its loot is back in your store`
-            : `${marauderDef(marauder.kind).name} beaten ⚔️.`,
-          false,
-        );
-      } else {
-        lastHit.set(marauder.id, at);
-        setHint(
-          `A hit ⚔️ on the ${marauderDef(left.kind).name.toLowerCase()}! ${left.hits} more will beat it.`,
-          false,
-        );
+      pendingStrike = { troop: striker.id, marauder: null };
+      if (pending !== null && pending.troop === striker.id && pending.marauder === null) {
+        confirmStrike();
+        return;
       }
+      pickedTroop = striker.id;
+      plannedMarauder = null;
+      setHint('Tap Strike, or the dragon again, to strike', false);
       return;
     }
+    const marauder = e.marauders.find((m) => m.x === x && m.y === y);
+    if (marauder !== undefined) {
+      const striker = strikers.find((t) => strikeRefusal(world, t.id, marauder.id) === null);
+      if (striker !== undefined) {
+        pendingStrike = { troop: striker.id, marauder: marauder.id };
+        if (pending !== null && pending.troop === striker.id && pending.marauder === marauder.id) {
+          confirmStrike();
+          return;
+        }
+        pickedTroop = striker.id;
+        plannedMarauder = null;
+        setHint(
+          `Tap Strike, or the ${marauderDef(marauder.kind).name.toLowerCase()} again, to strike`,
+          false,
+        );
+        return;
+      }
+      // No strike to show: its plan for the round instead.
+      plannedMarauder = plannedMarauder === marauder.id ? null : marauder.id;
+      if (plannedMarauder === null) {
+        setHint(encounterText(), true);
+        return;
+      }
+      const def = marauderDef(marauder.kind);
+      const plan = marauderPlan(world, marauder.id);
+      const why =
+        picked === undefined
+          ? ''
+          : strikeRefusal(world, picked.id, marauder.id) === 'noSight'
+            ? ' A tree blocks the shot.'
+            : picked.acted
+              ? ''
+              : ' Out of reach.';
+      setHint(
+        `${def.name}: ${marauder.hits} hits, strikes ${def.strike}, moves ${def.steps}.${why} ${
+          plan !== null && plan.strikes !== null
+            ? 'It strikes next'
+            : marauder.leaving
+              ? 'Orange: its way out'
+              : 'Orange: its way'
+        }`,
+        false,
+      );
+      return;
+    }
+    plannedMarauder = null;
     const troop = e.troops.find((t) => t.x === x && t.y === y);
     if (troop !== undefined) {
       pickedTroop = troop.id === pickedTroop ? null : troop.id;
       if (pickedTroop !== null) {
+        const name = troopName(troop);
         setHint(
-          troop.actionsLeft > 0
-            ? `${FRONTIER_TROOPS[troop.kind].name} · ${troop.actionsLeft} ${troop.actionsLeft === 1 ? 'action' : 'actions'}: tap a shaded square or a foe`
-            : `${FRONTIER_TROOPS[troop.kind].name} · no actions left this round`,
+          troop.acted
+            ? `${name} · done for this round`
+            : troop.moved
+              ? `${name} · has moved: tap a foe on red to strike`
+              : `${name} · blue: move there. Red: tap a foe to strike`,
           false,
         );
       } else {
         setHint(encounterText(), true);
       }
-      draw();
       return;
     }
-    if (pickedTroop !== null) {
-      const picked = e.troops.find((t) => t.id === pickedTroop);
-      const why = moveRefusal(world, pickedTroop, x, y);
-      if (picked !== undefined && why === null) {
+    if (picked !== undefined) {
+      const why = moveRefusal(world, picked.id, x, y);
+      if (why === null) {
         lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at });
         afterOrder(stepTroop(world, picked.id, x, y));
+        setHint(`${troopName(picked)} moved: tap a foe on red to strike, or take it back`, false);
         return;
       }
       // It cannot go there. If the tap could deploy the next troop it does
@@ -6059,11 +6284,13 @@ export function mountCampLab(
         world.camps.some(
           (k) => deployRefusal(world, k.id, x, y, kindToDeploy() ?? 'guard') === null,
         );
-      if (picked !== undefined && !deploys && (why === 'noActions' || why === 'far')) {
+      if (!deploys && (why === 'acted' || why === 'moved' || why === 'far')) {
         setHint(
-          why === 'noActions'
-            ? 'It has no actions left this round'
-            : `Too far: a ${FRONTIER_TROOPS[picked.kind].name.toLowerCase()} moves up to ${FRONTIER_TROOPS[picked.kind].steps} squares an action`,
+          why === 'acted'
+            ? 'It has struck: it is done for this round'
+            : why === 'moved'
+              ? 'It has moved this round: strike, or take the move back'
+              : `Too far: a ${troopName(picked).toLowerCase()} moves up to ${FRONTIER_TROOPS[picked.kind].steps} squares a round`,
           true,
         );
         return;
@@ -6084,10 +6311,9 @@ export function mountCampLab(
       pickedTroop = troops[troops.length - 1]?.id ?? null;
       const more = guardsReady();
       setHint(
-        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: 1 action left this round`,
+        `${FRONTIER_TROOPS[kind].name} deployed ${TROOP_FACES[kind]}${more > 0 ? ` (${more} more)` : ''}: it can strike this round`,
         false,
       );
-      draw();
       return;
     }
     setHint(

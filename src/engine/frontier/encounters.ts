@@ -36,12 +36,14 @@ import {
   FRONTIER_BARRICADE,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROOPS,
 } from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { plunder } from './raids';
 import type { Raid } from './raids';
+import { stepCost, strikePower } from './tactics';
 import { beside, footing, woundTroop } from './troops';
 import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
@@ -223,6 +225,107 @@ function addStacks(stacks: ItemStack[], more: ItemStack[]): ItemStack[] {
     .map(([item, count]) => ({ item: item as ItemStack['item'], count }));
 }
 
+/** Where a marauder's turn takes it (`marauderWalk`). */
+export interface MarauderWalk {
+  /** The squares it steps onto, in order: empty if it does not move. */
+  path: { x: number; y: number }[];
+  /** The square in its way that it works at this round (a barricade, water or a tree), or `null`. */
+  blocked: { x: number; y: number } | null;
+  /** Steps still to go, after the walk, to where it is making for: 0 when it has arrived. */
+  left: number;
+}
+
+/**
+ * The walk `marauder` makes this round on `state`, as things stand: towards
+ * the camp, or the map's edge once it is leaving. It changes nothing; the
+ * round's end (`endRound`) makes the walk, and the screen shows it before
+ * (`marauderPlan`). `null` if it has no way at all, even through things.
+ */
+function marauderWalk(
+  state: FrontierState,
+  e: FrontierEncounter,
+  marauder: FrontierMarauder,
+): MarauderWalk | null {
+  const width = state.cube.size.x;
+  // A looted camp is still the same camp, but the marauder before may have
+  // bridged water or broken a barricade: the tables are worked out each time.
+  const table = (breach: boolean): number[] =>
+    marauder.leaving
+      ? stepsTo(state, (gx, gy) => onEdge(state, gx, gy), e.bridged, breach)
+      : stepsToCamp(state, e.campId, e.bridged, breach);
+  let { x, y } = marauder;
+  let far = table(false);
+  let at = far[x + width * y] ?? -1;
+  if (at === -1) {
+    // No way over open ground: it breaks through whatever is in its way.
+    far = table(true);
+    at = far[x + width * y] ?? -1;
+  }
+  if (at === -1) return null;
+  const def = marauderDef(marauder.kind);
+  const path: { x: number; y: number }[] = [];
+  let blocked: { x: number; y: number } | null = null;
+  // Its movement for the round: a level step costs 1, a climb more
+  // (tactics.ts, `stepCost`). Its first step is always taken, whatever it
+  // costs, so a slow marauder is never stuck at the lip of a dig.
+  let movement = def.steps;
+  while (movement > 0 && at > 0) {
+    const step = STEPS.find(
+      (s) => far[x + s.dx + width * (y + s.dy)] === at - 1 && inside(state, x + s.dx, y + s.dy),
+    );
+    if (step === undefined) break;
+    const nx = x + step.dx;
+    const ny = y + step.dy;
+    if (!open(state, nx, ny, e.bridged)) {
+      blocked = { x: nx, y: ny };
+      break;
+    }
+    const cost = stepCost(state, { x, y }, { x: nx, y: ny });
+    if (cost > movement && movement < def.steps) break;
+    movement -= cost;
+    x = nx;
+    y = ny;
+    at -= 1;
+    path.push({ x, y });
+    // A trench stops it for the round.
+    if (state.buildings.some((b) => b.kind === 'trench' && b.x === x && b.y === y)) break;
+  }
+  return { path, blocked, left: at };
+}
+
+/** What marauder `marauderId` will do when the round ends, as things stand: for the screen to show. */
+export interface MarauderPlan {
+  /** The troop it strikes in place of walking (the lowest number beside it), or `null`. */
+  strikes: number | null;
+  /** The squares it walks, in order, if it does not strike. */
+  path: { x: number; y: number }[];
+  /** The square in its way that it works at, or `null`. */
+  blocked: { x: number; y: number } | null;
+  /** The squares round it where a troop standing would be struck (it strikes one, not all): empty when it is leaving. */
+  threat: { x: number; y: number }[];
+}
+
+/** `marauderPlan`: see `MarauderPlan`. `null` if there is no such marauder. */
+export function marauderPlan(state: FrontierState, marauderId: number): MarauderPlan | null {
+  const e = state.hazards.encounter;
+  const marauder = e?.marauders.find((m) => m.id === marauderId);
+  if (e === null || marauder === undefined) return null;
+  const threat: { x: number; y: number }[] = [];
+  if (!marauder.leaving) {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const x = marauder.x + dx;
+        const y = marauder.y + dy;
+        if ((dx !== 0 || dy !== 0) && inside(state, x, y)) threat.push({ x, y });
+      }
+    }
+  }
+  const foe = marauder.leaving ? undefined : e.troops.find((t) => beside(marauder, t));
+  if (foe !== undefined) return { strikes: foe.id, path: [], blocked: null, threat };
+  const walk = marauderWalk(state, e, marauder);
+  return { strikes: null, path: walk?.path ?? [], blocked: walk?.blocked ?? null, threat };
+}
+
 /**
  * End the round of `state`'s encounter: its pieces move (see the top of this
  * file). `raid` is what the raid came to, once it is over; `null` while it
@@ -233,7 +336,6 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   if (start === null) throw new Error('no encounter');
   let next = state;
   let e: FrontierEncounter = { ...start };
-  const width = state.cube.size.x;
   const left: FrontierMarauder[] = [];
   let troops: FrontierTroop[] = start.troops;
   let wounded = 0;
@@ -243,61 +345,51 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     // leaving with loot does not stop.
     const foe = marauder.leaving ? undefined : troops.find((t) => beside(marauder, t));
     if (foe !== undefined) {
-      const strike = marauderDef(marauder.kind).strike;
+      const strike = strikePower(next, marauder, foe, marauderDef(marauder.kind).strike);
       if (foe.hits > strike) {
         troops = troops.map((t) => (t.id === foe.id ? { ...t, hits: t.hits - strike } : t));
-      } else {
-        // Wounded: off the map, and resting at its camp for some shifts.
-        troops = troops.filter((t) => t.id !== foe.id);
-        wounded += 1;
-        next = {
-          ...next,
-          camps: next.camps.map((c) => (c.id === foe.campId ? woundTroop(c, foe.kind) : c)),
-        };
+        // Still standing, the troop strikes back at once (tactics: counterattacks).
+        const back = strikePower(next, foe, marauder, FRONTIER_TROOPS[foe.kind].strike);
+        if (marauder.hits > back) {
+          left.push({ ...marauder, hits: marauder.hits - back });
+        } else {
+          // Beaten by the answer: off the map (it carried nothing: it was still coming).
+          e = { ...e, beaten: e.beaten + 1 };
+        }
+        continue;
       }
+      // Wounded: off the map, and resting at its camp for some shifts.
+      troops = troops.filter((t) => t.id !== foe.id);
+      wounded += 1;
+      next = {
+        ...next,
+        camps: next.camps.map((c) => (c.id === foe.campId ? woundTroop(c, foe.kind) : c)),
+      };
       left.push(marauder);
       continue;
     }
-    // The tables are worked out for each marauder: a looted camp is still the
-    // same camp, but the one before may have bridged water or broken a barricade.
-    const table = (breach: boolean): number[] =>
-      marauder.leaving
-        ? stepsTo(next, (gx, gy) => onEdge(next, gx, gy), e.bridged, breach)
-        : stepsToCamp(next, e.campId, e.bridged, breach);
-    let { x, y } = marauder;
-    let far = table(false);
-    let at = far[x + width * y] ?? -1;
-    if (at === -1) {
-      // No way over open ground: it breaks through whatever is in its way.
-      far = table(true);
-      at = far[x + width * y] ?? -1;
-    }
-    if (at === -1) {
+    const walk = marauderWalk(next, e, marauder);
+    if (walk === null) {
       // Nowhere to go at all: it leaves the map where it stands, with what it carries.
       e = { ...e, stolen: addStacks(e.stolen, marauder.loot) };
       continue;
     }
-    const def = marauderDef(marauder.kind);
-    for (let k = 0; k < def.steps && at > 0; k += 1) {
-      const step = STEPS.find(
-        (s) => far[x + s.dx + width * (y + s.dy)] === at - 1 && inside(next, x + s.dx, y + s.dy),
+    if (walk.blocked !== null) {
+      // Something in the way: it works at that for the rest of the round.
+      const broke = breakThrough(
+        next,
+        e,
+        walk.blocked.x,
+        walk.blocked.y,
+        marauderDef(marauder.kind).strike,
       );
-      if (step === undefined) break;
-      const nx = x + step.dx;
-      const ny = y + step.dy;
-      if (!open(next, nx, ny, e.bridged)) {
-        // Something in the way: it works at that for the rest of the round.
-        const broke = breakThrough(next, e, nx, ny, def.strike);
-        next = broke.state;
-        e = broke.encounter;
-        break;
-      }
-      x = nx;
-      y = ny;
-      at -= 1;
-      // A trench stops it for the round.
-      if (next.buildings.some((b) => b.kind === 'trench' && b.x === x && b.y === y)) break;
+      next = broke.state;
+      e = broke.encounter;
     }
+    const end = walk.path[walk.path.length - 1] ?? marauder;
+    const x = end.x;
+    const y = end.y;
+    const at = walk.left;
     if (at > 0) {
       left.push({ ...marauder, x, y });
       continue;
@@ -328,8 +420,8 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   }
   const over = left.length === 0 || e.round >= FRONTIER_ENCOUNTER.rounds;
   if (!over) {
-    // A new round: every troop has its actions again.
-    troops = troops.map((t) => ({ ...t, actionsLeft: FRONTIER_ENCOUNTER.troopActions }));
+    // A new round: every troop may move and strike again.
+    troops = troops.map((t) => ({ ...t, moved: false, acted: false, from: null }));
     e = { ...e, round: e.round + 1, marauders: left, troops, wounded: e.wounded + wounded };
     return { state: { ...next, hazards: { ...next.hazards, encounter: e } }, raid: null };
   }

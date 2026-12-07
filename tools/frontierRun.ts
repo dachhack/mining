@@ -179,6 +179,9 @@ export function actionOf(step: FrontierStep): FrontierAction {
   if (verb === 'moveTroop' && arg !== undefined && third !== undefined) {
     return { kind: 'moveTroop', troop: Number(arg), ...squareOf(third) };
   }
+  if (verb === 'unmoveTroop' && arg !== undefined) {
+    return { kind: 'unmoveTroop', troop: Number(arg) };
+  }
   if (verb === 'strikeDragon' && arg !== undefined) {
     return { kind: 'strikeDragon', troop: Number(arg) };
   }

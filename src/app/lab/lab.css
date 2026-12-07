@@ -2163,3 +2163,53 @@ body[data-screen='lab2'] {
   vertical-align: middle;
   object-fit: contain;
 }
+
+/* The fight bar (tactical combat): over the map, above the round button. It
+   shows what a strike would do, with Strike and Cancel, or Take back. */
+.lab2-fight {
+  position: absolute;
+  /* Over a tip card, which stands in the same place: the strike on show comes first. */
+  z-index: 5;
+  left: 8px;
+  right: 8px;
+  bottom: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  color: #f2e2c4;
+  background: rgba(24, 19, 15, 0.9);
+  border: 1px solid #7a6650;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  font-size: min(0.9rem, 17px);
+}
+
+.lab2-fight[hidden],
+.lab2-fight [hidden] {
+  display: none;
+}
+
+.lab2-fight-text {
+  flex: 1 1 100%;
+  text-align: center;
+}
+
+.lab .lab2-fight-button {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-size: min(0.9rem, 17px);
+  font-weight: 650;
+  color: #f2e2c4;
+  background: #3a2a22;
+  border: 1px solid #7a6650;
+}
+
+.lab .lab2-fight-strike {
+  color: #fff;
+  background: #a8323a;
+  border-color: #e5484d;
+}

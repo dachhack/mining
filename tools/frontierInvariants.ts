@@ -136,7 +136,7 @@ import type { FrontierStep } from './frontierRun';
 
 /** Every broken rule in going from `before` to `outcome.state` by `step`. Empty if none. */
 /** The orders to troops in an encounter (troops.ts): no tap, and allowed only while one is on. */
-const ORDERS = ['deployTroop', 'moveTroop', 'strikeMarauder', 'strikeDragon'];
+const ORDERS = ['deployTroop', 'moveTroop', 'unmoveTroop', 'strikeMarauder', 'strikeDragon'];
 
 export function checkStep(
   before: FrontierState,
@@ -558,10 +558,11 @@ export function checkStep(
     }
   }
   const troops = after.hazards.encounter?.troops ?? [];
-  // Each troop has between none and FRONTIER_ENCOUNTER.troopActions actions left.
+  // A troop that has struck has had its turn: it has no move to take back.
   for (const t of troops) {
-    if (t.actionsLeft < 0 || t.actionsLeft > FRONTIER_ENCOUNTER.troopActions)
-      say(`troop ${t.id} has ${t.actionsLeft} actions left`);
+    if (t.acted && t.from !== null)
+      say(`troop ${t.id} has struck and can still take its move back`);
+    if (t.from !== null && !t.moved) say(`troop ${t.id} has a move to take back and has not moved`);
   }
   troops.forEach((t, i) => {
     if (troops.some((u, j) => j > i && u.x === t.x && u.y === t.y))

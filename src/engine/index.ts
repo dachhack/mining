@@ -43,6 +43,10 @@ import type { GameState } from './state';
  * of such changes between two playtest rounds (CLAUDE.md).
  * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
+ * 0.48.0: after the 347 build: fights like a tactical RPG: a troop moves once, then strikes once,
+ *        each round; a move can be taken back until it strikes (`unmoveTroop`); a fighter struck
+ *        from beside it strikes back; climbing costs movement, high ground strikes harder, trees
+ *        block arrows (tactics.ts); a guard takes 3 hits, a knight 5; state version 43.
  * 0.47.0: after the 345 build: a troop has 2 actions a round (a move or a strike each) and moves
  *        anywhere it can walk within its radius (guard 5, archer 5, knight 7); state version 42.
  * 0.46.0: after the 343 build: the combat playtest world (`createCombatPlaytest`): a prepared
@@ -117,7 +121,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.47.0';
+export const ENGINE_VERSION = '0.48.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -662,7 +666,9 @@ export {
   drawRaidStrength,
   raidCamp,
 } from './frontier/raids';
-export { marauderDef, startRaid } from './frontier/encounters';
+export { marauderDef, marauderPlan, startRaid } from './frontier/encounters';
+export type { MarauderPlan } from './frontier/encounters';
+export type { StrikeResult } from './frontier/troops';
 // Troops: the barracks, guards, and their orders in an encounter (encounters PR 2).
 export {
   barracksRefusal,
@@ -675,6 +681,10 @@ export {
   moveRefusal,
   moveTroop,
   troopReach,
+  unmoveRefusal,
+  unmoveTroop,
+  strikePreview,
+  strikeSquares,
   guardsHired,
   healingOf,
   hireTroop,

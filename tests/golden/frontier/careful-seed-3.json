@@ -1,10 +1,10 @@
 {
   "description": "The careful policy: keeps wood and food back for upkeep, places two more camps, builds a smelter and brings one to level 3; short only at the end of the first shift",
   "recordedWith": "careful",
-  "engineVersion": "0.47.0",
+  "engineVersion": "0.48.0",
   "seed": 3,
   "stepCount": 1014,
-  "expectedHash": "33554c06b18fec74",
+  "expectedHash": "41223d2bf23103ad",
   "steps": [
     "tap 16,11",
     "tap 15,8",

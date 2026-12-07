@@ -212,7 +212,10 @@ function refusalText(refusal: string | null): string {
       'That camp has no troop of that kind ready: none hired, or all wounded or on the map. ("deploy N X,Y archer" or "knight" names the kind; without one it is a guard.)',
     far: 'Too far: a troop deploys near its camp, and moves no further than its kind walks in one action.',
     blocked: 'Nobody can stand there: it is not open ground, or somebody is on it.',
-    noActions: 'That troop has used its actions this round (a move or a strike costs one).',
+    acted: 'That troop has struck this round: its turn is over.',
+    moved: 'That troop has moved this round ("back T" takes the move back, until it strikes).',
+    notMoved: 'That troop has no move to take back.',
+    noSight: 'A tree is in the way of the shot.',
     notBeside:
       'Not beside: a troop strikes a marauder on one of the 8 squares round it (an archer: further).',
     notYet:
@@ -438,7 +441,11 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         `Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: marauders at ${where}.${troopsText(e)}`,
       );
     }
-  } else if (action.kind === 'deployTroop' || action.kind === 'moveTroop') {
+  } else if (
+    action.kind === 'deployTroop' ||
+    action.kind === 'moveTroop' ||
+    action.kind === 'unmoveTroop'
+  ) {
     const e = outcome.state.hazards.encounter;
     lines.push(`${step}: done.${e === null ? '' : troopsText(e)}`);
   } else if (action.kind === 'strikeDragon') {
@@ -581,6 +588,9 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}${deploy[5] ?? ''}`;
   const move = /^(move|movetroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
   if (move !== null) return `moveTroop ${move[2] ?? ''} ${move[3] ?? ''},${move[4] ?? ''}`;
+  // "back 1": troop 1 takes its move back.
+  const back = /^(back|unmovetroop) (\d+)$/.exec(text);
+  if (back !== null) return `unmoveTroop ${back[2] ?? ''}`;
   // "strike 1 dragon": troop 1 strikes the dragon of a dragon encounter.
   const strikeDragon = /^(strike|strikedragon) (\d+)( dragon)?$/.exec(text);
   if (strikeDragon !== null) return `strikeDragon ${strikeDragon[2] ?? ''}`;

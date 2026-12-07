@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import {
   FRONTIER_ARCHER,
   FRONTIER_DRAGON,
-  FRONTIER_ENCOUNTER,
   FRONTIER_GUARD,
   FRONTIER_MARKET,
   FRONTIER_RECIPES,
@@ -76,7 +75,9 @@ function withTroops(w: FrontierState, troops: Partial<FrontierTroop>[]): Frontie
     x: 0,
     y: 0,
     hits: FRONTIER_GUARD.hits,
-    actionsLeft: FRONTIER_ENCOUNTER.troopActions,
+    moved: false,
+    acted: false,
+    from: null,
     ...t,
   }));
   return {
@@ -361,10 +362,8 @@ describe('troops against a dragon', () => {
     w = end(w);
     w = must(w, { kind: 'strikeDragon', troop: 1 });
     expect(w.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
-    // Two actions a round (owner, on build 345): it strikes again, and then no more.
-    w = must(w, { kind: 'strikeDragon', troop: 1 });
-    expect(w.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - 2 * FRONTIER_GUARD.strike);
-    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('noActions');
+    // One strike a round.
+    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('acted');
   });
 
   it('troops are deployed anywhere the camps light, not only near their camp', () => {

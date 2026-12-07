@@ -148,6 +148,8 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   await expect(page.getByTestId('lab-hint')).toContainText('It has landed');
   // The guard strikes it.
   await tapSquare(page, canvas, mark.x, mark.y);
+  await expect(page.getByTestId('lab2-fight-text')).toContainText('Guard → Dragon');
+  await page.getByTestId('lab2-strike-confirm').click();
   await expect(page.getByTestId('lab-hint')).toContainText(
     `${FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike} more will beat it`,
   );
@@ -513,28 +515,41 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await expect(page.getByTestId('lab-hint')).toContainText('Guard deployed');
-  // Deploying was its first action: one left.
-  await expect(canvas).toHaveAttribute('data-troop-actions', '1');
-  // A tap on the marauder: the guard strikes it; it has no action for another this round.
+  // Deploying was its move: it can still strike. The marauder beside it is marked red.
+  await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
+  await expect(canvas).toHaveAttribute('data-strike-targets', '1');
+  // A tap on the marauder shows what the strike would do, and what comes back
+  // (owner: "Preview and confirm", "Counterattacks"); nothing has happened yet.
   await tapSquare(page, canvas, at.x + 1, at.y);
+  const preview = page.getByTestId('lab2-fight-text');
+  await expect(preview).toContainText(
+    `Guard → Raider: ${FRONTIER_GUARD.strike} damage, ${RAIDER_HITS - FRONTIER_GUARD.strike} left · it hits back 1 (${FRONTIER_GUARD.hits - 1} left)`,
+  );
+  await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
+  // Cancel puts it away; Strike orders it, and the guard is done for the round.
+  await page.getByTestId('lab2-strike-cancel').click();
+  await expect(page.getByTestId('lab2-fight')).toBeHidden();
+  await tapSquare(page, canvas, at.x + 1, at.y);
+  await page.getByTestId('lab2-strike-confirm').click();
   await expect(page.getByTestId('lab-hint')).toContainText('A hit');
-  await expect(canvas).toHaveAttribute('data-troop-actions', '0');
+  await expect(page.getByTestId('lab-hint')).toContainText('It hit back');
+  await expect(canvas).toHaveAttribute('data-troop-turns', 'ma');
+  await expect(page.getByTestId('lab2-fight')).toBeHidden();
+  // With no strike to show, a tap on the marauder shows its plan: it strikes
+  // the guard beside it, and threatens the 8 squares round it.
   await tapSquare(page, canvas, at.x + 1, at.y);
-  await expect(page.getByTestId('lab-hint')).toContainText('has an action left');
+  await expect(page.getByTestId('lab-hint')).toContainText('It strikes next');
+  await expect(canvas).toHaveAttribute('data-marauder-plan', /^\d+:0:8$/);
+  // The round ends: the raider strikes the guard, and the guard's answer beats it.
   await page.getByTestId('lab2-end-shift').click();
-  for (let hit = 1; hit < RAIDER_HITS; hit += 1) {
-    await tapSquare(page, canvas, at.x + 1, at.y);
-    if (hit < RAIDER_HITS - 1) await page.getByTestId('lab2-end-shift').click();
-  }
-  await expect(page.getByTestId('lab-hint')).toContainText('Raider beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
 });
 
-test('a troop moves anywhere in its shaded reach for an action, twice a round', async ({
+test('a troop moves once a round over its blue squares, and the move can be taken back', async ({
   page,
 }) => {
   // Owner, on build 345: "Troops should have a radius of movement per turn.
-  // 2-3 squares is way to small. Two actions per turn."
+  // 2-3 squares is way to small." Then: "Let's do it like a tactical RPG."
   const start = createFrontier(110);
   const guarded: FrontierState = {
     ...start,
@@ -557,26 +572,28 @@ test('a troop moves anywhere in its shaded reach for an action, twice a round', 
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await page.getByTestId('lab2-end-shift').click();
-  // A new round: both actions, and its reach is shaded once it is picked.
-  await expect(canvas).toHaveAttribute('data-troop-actions', '2');
+  // A new round: it can move and strike, and its reach is shaded while it is picked.
+  await expect(canvas).toHaveAttribute('data-troop-turns', '--');
   // The troop just deployed is still picked. A tap on it lets go; another picks it again.
   await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-reach', '0');
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
-  await expect(page.getByTestId('lab-hint')).toContainText('2 actions');
-  // One tap, five squares off.
+  await expect(page.getByTestId('lab-hint')).toContainText('blue: move there');
+  // One tap, five squares off: that is its move for the round.
   await tapSquare(page, canvas, first.x, first.y);
   await expect(canvas).toHaveAttribute('data-troops', `${first.x},${first.y}`);
-  await expect(canvas).toHaveAttribute('data-troop-actions', '1');
-  // And back again with the second action; then it has none.
-  await tapSquare(page, canvas, at.x, at.y);
-  await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
-  await expect(canvas).toHaveAttribute('data-troop-actions', '0');
+  await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
   await expect(canvas).toHaveAttribute('data-troop-reach', '0');
   await tapSquare(page, canvas, at.x + 1, at.y);
-  await expect(page.getByTestId('lab-hint')).toContainText('no actions left');
+  await expect(page.getByTestId('lab-hint')).toContainText('It has moved this round');
+  // Until it strikes the move can be taken back (owner: "Preview and confirm").
+  await page.getByTestId('lab2-take-back').click();
+  await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
+  await expect(canvas).toHaveAttribute('data-troop-turns', '--');
+  await expect(canvas).toHaveAttribute('data-troop-reach', String(reach.length));
+  await expect(page.getByTestId('lab2-take-back')).toBeHidden();
 });
 
 test('an archer is picked with the deploy button, and strikes a marauder from afar (encounters PR 3)', async ({
@@ -625,6 +642,11 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   // Only the guard is left to deploy.
   await expect(deploy).toHaveText('⚔️ Guard ×1');
   // The archer strikes the thief three squares off: one hit beats a thief.
+  // The first tap shows the strike (out of the thief's reach: no answer), the second orders it.
+  await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
+  await expect(page.getByTestId('lab2-fight-text')).toContainText(
+    'Archer → Thief: 1 damage, beaten',
+  );
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('Thief beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');

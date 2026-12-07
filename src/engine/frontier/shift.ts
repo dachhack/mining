@@ -85,6 +85,8 @@ import {
   troopRefusal,
   moveRefusal,
   moveTroop,
+  unmoveRefusal,
+  unmoveTroop,
   guardsHired,
   restGuards,
   strikeMarauder,
@@ -143,6 +145,7 @@ export type FrontierAction =
   // `troop`: which kind to deploy (a guard if it is left out).
   | { kind: 'deployTroop'; id: number; x: number; y: number; troop?: TroopKind }
   | { kind: 'moveTroop'; troop: number; x: number; y: number }
+  | { kind: 'unmoveTroop'; troop: number }
   | { kind: 'strikeMarauder'; troop: number; marauder: number }
   // The same against the dragon of a dragon encounter (dragons.ts).
   | { kind: 'strikeDragon'; troop: number }
@@ -761,6 +764,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
         ? free(moveTroop(state, action.troop, action.x, action.y))
         : refused(state, why);
     }
+    if (action.kind === 'unmoveTroop') {
+      const why = unmoveRefusal(state, action.troop);
+      return why === null ? free(unmoveTroop(state, action.troop)) : refused(state, why);
+    }
     if (action.kind === 'strikeMarauder') {
       const why = strikeRefusal(state, action.troop, action.marauder);
       return why === null
@@ -788,6 +795,7 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     action.kind === 'endRound' ||
     action.kind === 'deployTroop' ||
     action.kind === 'moveTroop' ||
+    action.kind === 'unmoveTroop' ||
     action.kind === 'strikeMarauder' ||
     action.kind === 'strikeDragon'
   ) {
