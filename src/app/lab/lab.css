@@ -2164,15 +2164,13 @@ body[data-screen='lab2'] {
   object-fit: contain;
 }
 
-/* The fight bar (tactical combat): over the map, above the round button. It
-   shows what a strike would do, with Strike and Cancel, or Take back. */
+/* The fight bar (tactical combat): over the map, under the shift's counts and
+   clear of a tip card and the round button at the bottom. It shows what a strike would do, with Strike and Cancel, or Take back. */
 .lab2-fight {
   position: absolute;
-  /* Over a tip card, which stands in the same place: the strike on show comes first. */
-  z-index: 5;
   left: 8px;
   right: 8px;
-  bottom: 56px;
+  top: 56px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2212,4 +2210,33 @@ body[data-screen='lab2'] {
   color: #fff;
   background: #a8323a;
   border-color: #e5484d;
+}
+
+/* The deploy card: the fight bar's box, with a button for each kind ready. */
+.lab2-deploy-rows {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.lab .lab2-deploy-picked {
+  color: #1b1410;
+  background: #ffd65a;
+  border-color: #ffd65a;
+}
+
+/* The deploy card is kept low, so it does not cover the squares round a camp:
+   its title, the kinds and Fight share a line where they fit. */
+.lab2-deploy {
+  padding: 4px 6px;
+}
+
+.lab2-deploy .lab2-fight-text {
+  flex: 0 0 auto;
+}
+
+.lab .lab2-deploy .lab2-fight-button {
+  height: 36px;
+  padding: 0 10px;
 }

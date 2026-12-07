@@ -12,6 +12,8 @@ import {
   FRONTIER_SHIFT,
 } from '../../src/data/frontier';
 import {
+  deployRefusal,
+  deploySquares,
   frontierAct,
   marauderDef,
   moveRefusal,
@@ -141,8 +143,8 @@ describe('orders in an encounter', () => {
         x: MID + 2,
         y: MID,
         hits: FRONTIER_GUARD.hits,
-        // Deploying was its move for the round.
-        moved: true,
+        // Deployed troops then take their turn (owner, on build 349): it may still move.
+        moved: false,
         acted: false,
         from: null,
       },
@@ -169,11 +171,8 @@ describe('orders in an encounter', () => {
     expect(FRONTIER_GUARD.steps).toBeGreaterThanOrEqual(5);
     const r = FRONTIER_GUARD.steps;
     let w = must(battle(1, [{ x: 0, y: 0 }]), { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
-    // Deploying was its move.
-    expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3, y: MID }).refusal).toBe(
-      'moved',
-    );
-    w = must(w, { kind: 'endRound' });
+    // Owner, on build 349: "Once you have deployed your troops, you take your
+    // combat turn": a troop just deployed has its whole turn.
     expect(w.hazards.encounter?.troops[0]).toMatchObject({ moved: false, acted: false });
     // One square past its radius is too far; its radius away, straight or round a corner, is not.
     expect(frontierAct(w, { kind: 'moveTroop', troop: 1, x: MID + 3 + r, y: MID }).refusal).toBe(
@@ -195,6 +194,24 @@ describe('orders in an encounter', () => {
     );
     w = must(w, { kind: 'endRound' });
     expect(moveRefusal(w, 1, MID + 2, MID)).toBeNull();
+  });
+
+  it('the squares a kind can be deployed on are listed, for the deploy card', () => {
+    // Owner, on build 349: "You select the troop and you can see the squares
+    // where you can deploy them."
+    const w = battle(1, [{ x: 0, y: 0 }]);
+    const squares = deploySquares(w, 'guard');
+    expect(squares.length).toBeGreaterThan(0);
+    for (const sq of squares) expect(deployRefusal(w, 1, sq.x, sq.y, 'guard')).toBeNull();
+    expect(squares).toContainEqual({ x: MID + 2, y: MID });
+    const reach = FRONTIER_ENCOUNTER.deployReach;
+    expect(squares.some((sq) => Math.abs(sq.x - MID) > reach || Math.abs(sq.y - MID) > reach)).toBe(
+      false,
+    );
+    // None of a kind that is not hired, and none once the only guard is out.
+    expect(deploySquares(w, 'archer')).toEqual([]);
+    const out = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    expect(deploySquares(out, 'guard')).toEqual([]);
   });
 
   it('a move can be taken back until the troop strikes', () => {

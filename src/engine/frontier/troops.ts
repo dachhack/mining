@@ -16,7 +16,7 @@
 //   marauder on it.
 // - Each round a troop may move once and then strike once, as in a
 //   tactical RPG (owner: "Let's do it like a tactical RPG"; asked: "Move,
-//   then act"). A strike ends its turn; deploying is its move for the round.
+//   then act"). A strike ends its turn. A troop just deployed has its whole turn.
 // - `moveTroop`: a troop walks to any square within its kind's `steps`
 //   squares of movement (`troopReach`), stepping between face neighbours
 //   that are open and have nobody on them, round what is in its way; a step
@@ -287,8 +287,10 @@ export function deployTroop(
     x,
     y,
     hits: FRONTIER_TROOPS[kind].hits,
-    // Deploying is its move for the round: it may still strike.
-    moved: true,
+    // Deployed, it has its whole turn: it may move and strike this round
+    // (owner, on build 349: "Once you have deployed your troops, you take
+    // your combat turn"). A deployment itself cannot be taken back.
+    moved: false,
     acted: false,
     from: null,
   };
@@ -297,6 +299,26 @@ export function deployTroop(
     troops: [...e.troops, troop],
     nextTroopId: e.nextTroopId + 1,
   });
+}
+
+/**
+ * Every square a ready troop of `kind` can be deployed on, from any camp
+ * (`deployRefusal`), row by row: for the deploy card's shaded squares.
+ * Empty if no camp has one ready.
+ */
+export function deploySquares(state: FrontierState, kind: TroopKind): { x: number; y: number }[] {
+  const e = state.hazards.encounter;
+  if (e === null) return [];
+  const camps = state.camps.filter((c) => readyTroops(c, e, kind) > 0);
+  const squares: { x: number; y: number }[] = [];
+  if (camps.length === 0) return squares;
+  for (let y = 0; y < state.cube.size.y; y += 1) {
+    for (let x = 0; x < state.cube.size.x; x += 1) {
+      if (camps.some((c) => deployRefusal(state, c.id, x, y, kind) === null))
+        squares.push({ x, y });
+    }
+  }
+  return squares;
 }
 
 /**
