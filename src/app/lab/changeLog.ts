@@ -19,6 +19,15 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.50.0',
+    title: 'Troops deploy by their camp',
+    points: [
+      'Against a dragon, troops now deploy within 2 squares of their camp, as in a raid.',
+      'They walk to the dragon on their turn: deploy, then move, then strike.',
+      'While the deploy card is up, the map drags past it so the whole map can be seen.',
+    ],
+  },
+  {
     version: '0.49.0',
     title: 'Deploy troops, then fight',
     points: [

@@ -43,6 +43,8 @@ import type { GameState } from './state';
  * of such changes between two playtest rounds (CLAUDE.md).
  * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
+ * 0.50.0: after the 356 build: against a dragon, troops deploy near their own camp as in a raid
+ *        (within `deployReach` of its middle), not on any square the camps light.
  * 0.49.0: after the 349 build: a troop just deployed has its whole turn (it may move and strike
  *        that round); `deploySquares` lists where a kind can be deployed, for the deploy card.
  * 0.48.0: after the 347 build: fights like a tactical RPG: a troop moves once, then strikes once,
@@ -123,7 +125,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.49.0';
+export const ENGINE_VERSION = '0.50.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {

@@ -5959,12 +5959,12 @@ export function mountCampLab(
       }
       if (t.pen && e.dragon.phase === 'circling') {
         return ready > 0
-          ? `🐉 It is after your pen! ⚔️ ${ready} ready, tap beside the ring`
+          ? `🐉 It is after your pen! ⚔️ ${ready} ready to deploy`
           : '🐉 It is after the animals in your pen!';
       }
       if (e.dragon.phase === 'circling') {
         return ready > 0
-          ? `🐉 It will land on the ring: ⚔️ ${ready} ready, tap beside it`
+          ? `🐉 It will land on the ring: ⚔️ ${ready} ready to deploy`
           : e.troops.length > 0
             ? '🐉 It will land on the ring. Next round when ready'
             : `🐉 A dragon will land at ${t.x}, ${t.y}. No troops: Next round`;
@@ -6293,7 +6293,7 @@ export function mountCampLab(
       if (striker === undefined) {
         setHint(
           e.troops.length === 0
-            ? 'Deploy a troop beside where it lands to strike it'
+            ? 'Deploy a troop and walk it beside where it lands'
             : e.dragon?.phase === 'circling'
               ? 'Only an archer within 3 reaches it in the air'
               : picked !== undefined
@@ -6425,9 +6425,7 @@ export function mountCampLab(
     if (camp === undefined) {
       showDeploy();
       setHint(
-        e.dragon !== null
-          ? 'Not there: troops deploy on open squares your camps light'
-          : `Not there: troops deploy within ${FRONTIER_ENCOUNTER.deployReach} squares of their camp`,
+        `Not there: troops deploy within ${FRONTIER_ENCOUNTER.deployReach - 1} squares of their camp`,
         true,
       );
       return;

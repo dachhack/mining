@@ -169,9 +169,11 @@ function fightStep(state: FrontierState): FrontierStep {
 
 /**
  * A step of a dragon's encounter, the same for every policy: strike it with
- * a troop that can; else deploy a ready troop beside the square it is
- * marked to land on (an archer 2 squares off, out of its breath); else end
- * the round.
+ * a troop that can; else deploy a ready troop on the square near its camp
+ * that is nearest the square the dragon is marked to land on; else walk a
+ * troop that has not moved as near that square as it can go without
+ * standing on it (an archer stops 2 squares off, out of its breath); else
+ * end the round.
  */
 function dragonFightStep(
   state: FrontierState,
@@ -184,20 +186,35 @@ function dragonFightStep(
   }
   // No animal in the open: it has no target, and flies off by itself.
   if (target === null) return 'endRound';
+  const far = (sq: { x: number; y: number }): number =>
+    Math.max(Math.abs(sq.x - target.x), Math.abs(sq.y - target.y));
   for (const camp of state.camps) {
     const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
     if (kind === undefined) continue;
-    const off = kind === 'archer' ? 2 : 1;
-    for (let dy = -off; dy <= off; dy += 1) {
-      for (let dx = -off; dx <= off; dx += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== off) continue;
-        const x = target.x + dx;
-        const y = target.y + dy;
+    const reach = FRONTIER_ENCOUNTER.deployReach;
+    let best: { x: number; y: number } | null = null;
+    for (let y = camp.y - reach; y <= camp.y + reach; y += 1) {
+      for (let x = camp.x - reach; x <= camp.x + reach; x += 1) {
+        if (far({ x, y }) === 0) continue;
         if (deployRefusal(state, camp.id, x, y, kind) !== null) continue;
-        const which = kind === 'guard' ? '' : ` ${kind}`;
-        return `deployTroop ${camp.id} ${x},${y}${which}`;
+        if (best === null || far({ x, y }) < far(best)) best = { x, y };
       }
     }
+    if (best !== null) {
+      const which = kind === 'guard' ? '' : ` ${kind}`;
+      return `deployTroop ${camp.id} ${best.x},${best.y}${which}`;
+    }
+  }
+  for (const troop of e.troops) {
+    if (troop.moved || troop.acted) continue;
+    // How near it wants to stand: beside the square, or an archer 2 off.
+    const want = troop.kind === 'archer' ? 2 : 1;
+    const off = (sq: { x: number; y: number }): number => Math.abs(far(sq) - want);
+    let best: { x: number; y: number } | null = null;
+    for (const to of troopReach(state, troop.id)) {
+      if (off(to) < off(best ?? troop)) best = to;
+    }
+    if (best !== null) return `moveTroop ${troop.id} ${best.x},${best.y}`;
   }
   return 'endRound';
 }
