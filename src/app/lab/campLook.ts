@@ -54,8 +54,8 @@ export const CAMP_LOOK = {
    * threatens in red. Over a troop's head, a blue pip while it can still
    * move and a red one while it can still strike; one that is done is faded.
    */
-  /** Where the deploy card's picked kind can be deployed. */
-  deploySquare: 'rgba(215, 255, 170, 0.5)',
+  /** The outline of each square the kind picked on the deploy card can be deployed on: light blue. */
+  deploySquare: '#9ad8ff',
   troopReach: 'rgba(80, 150, 255, 0.34)',
   strikeRange: 'rgba(229, 72, 77, 0.2)',
   strikeTarget: 'rgba(229, 72, 77, 0.55)',

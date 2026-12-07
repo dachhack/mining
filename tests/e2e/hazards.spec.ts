@@ -141,6 +141,7 @@ test("a dragon's morning: it marks a square, lands, is struck by a guard, and br
   const tip = page.getByTestId('lab2-tutorial-button');
   if (await tip.isVisible()) await tip.click();
   // A guard beside the ring.
+  await page.getByTestId('lab2-deploy-pick-guard').click();
   await tapSquare(page, canvas, spot.x, spot.y);
   await expect(canvas).toHaveAttribute('data-troops', `${spot.x},${spot.y}`);
   // It lands.
@@ -516,13 +517,32 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   await expect(page.getByTestId('lab2-deploy')).toBeVisible();
   await expect(page.getByTestId('lab2-deploy-pick-guard')).toHaveText('⚔️ Guard ×1');
   await expect(page.getByTestId('lab2-undo')).toBeHidden();
+  // Nothing is outlined, and a tap on the map deploys nothing, until a troop is picked.
+  await expect(canvas).toHaveAttribute('data-deploy-squares', '0');
+  await tapSquare(page, canvas, at.x, at.y);
+  await expect(canvas).toHaveAttribute('data-troops', '');
+  // The card is a narrow column on the map's left (owner, on build 351: "more
+  // compact and tall on the left hand side. We want to be able to see as much
+  // of the map as possible").
+  const cardBox = await page.getByTestId('lab2-deploy').boundingBox();
+  const mapBox = await canvas.boundingBox();
+  if (cardBox === null || mapBox === null) throw new Error('no card');
+  expect(cardBox.x - mapBox.x).toBeLessThan(16);
+  expect(cardBox.width).toBeLessThan(mapBox.width * 0.4);
+  // Picking the guard puts the card away and outlines its squares ("Have the
+  // card disappear when you select the troop to place. Outline the squares").
+  await page.getByTestId('lab2-deploy-pick-guard').click();
+  await expect(page.getByTestId('lab2-deploy')).toBeHidden();
   await expect(canvas).toHaveAttribute(
     'data-deploy-squares',
     String(deploySquares(state, 'guard').length),
   );
-  // A tap anywhere else deploys nothing.
+  // A tap off the outline deploys nothing: the guard is put down, and the card is back.
   await tapSquare(page, canvas, camp.x + 6, camp.y);
   await expect(canvas).toHaveAttribute('data-troops', '');
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-deploy-squares', '0');
+  await page.getByTestId('lab2-deploy-pick-guard').click();
   await tapSquare(page, canvas, at.x, at.y);
   // The last troop is out: the card closes, and the combat turn begins.
   await expect(page.getByTestId('lab2-deploy')).toBeHidden();
@@ -584,6 +604,7 @@ test('a troop moves once a round over its blue squares, and the move can be take
   if (first === undefined) throw new Error('nowhere to move');
   expect(far(first)).toBe(FRONTIER_GUARD.steps);
   const canvas = await openGame(page, raid);
+  await page.getByTestId('lab2-deploy-pick-guard').click();
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troops', `${at.x},${at.y}`);
   await page.getByTestId('lab2-end-shift').click();
@@ -648,21 +669,21 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
     },
   };
   const canvas = await openGame(page, state);
-  // Two kinds are ready: the deploy card lists both, the guard picked first.
+  // Two kinds are ready: the deploy card lists both.
   const guardRow = page.getByTestId('lab2-deploy-pick-guard');
   const archerRow = page.getByTestId('lab2-deploy-pick-archer');
   await expect(guardRow).toHaveText('⚔️ Guard ×1');
-  await expect(guardRow).toHaveAttribute('aria-pressed', 'true');
   await expect(archerRow).toHaveText('🏹 Archer ×1');
   await archerRow.click();
-  await expect(archerRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab2-deploy')).toBeHidden();
   await expect(page.getByTestId('lab-hint')).toContainText('Archer: takes 1 hit');
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer');
   await expect(page.getByTestId('lab-hint')).toContainText('Archer deployed');
-  // Only the guard is left on the card. While it is open a tap on the thief orders nothing.
+  // The card is back with only the guard on it. While it is open a tap on the thief orders nothing.
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
   await expect(archerRow).toHaveCount(0);
-  await expect(guardRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(guardRow).toBeVisible();
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab2-fight')).toBeHidden();
   // Fight closes the card with the guard held back: a button in Undo's place opens it again.
@@ -680,6 +701,7 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   // The guard held back is brought out later, from the card.
   await page.getByTestId('lab2-deploy-kind').click();
   await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await guardRow.click();
   await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
   await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
 });
