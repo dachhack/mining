@@ -450,8 +450,8 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(rested, rng);
   const raidedOnly =
     coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
-  // A dragon on the map attacks in the morning, unless marauders did
-  // (dragons.ts). Not on the night the run ends.
+  // A dragon on the map attacks in the morning; if marauders did, it attacks
+  // once their raid is over (see `endRound` below). Not on the night the run ends.
   const raided =
     state.shift >= FRONTIER_RUN.shifts ? raidedOnly : startDragonFight(raidedOnly, rng);
   const dragon = { ...dragoned, state: raided };
@@ -788,8 +788,16 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
       return flown.morning === null ? done : { ...done, dragon: flown.morning };
     }
     const round = endRound(state);
-    const out = free(round.state);
-    return round.raid === null ? out : { ...out, raid: round.raid };
+    if (round.raid === null) return free(round.state);
+    // The raid is over. A dragon on the map attacks the same morning, after
+    // it (owner, on build 361: "Can't attack the dragon and he stuck around
+    // when the combat was over"; until engine 0.51.0 it waited a day). Its
+    // first target is drawn on a copy of the state's generator, kept in the
+    // new state, as its later targets are (dragons.ts).
+    const rng = { ...round.state.rng };
+    const fight = startDragonFight(round.state, rng);
+    const after = fight === round.state ? fight : { ...fight, rng };
+    return { ...free(after), raid: round.raid };
   }
   if (
     action.kind === 'endRound' ||

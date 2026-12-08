@@ -10,7 +10,7 @@
 // (raids.ts `rollRaid`, dragons.ts `nightOfDragons`): a dragon flies in
 // whenever none is on the map, and marauders raid at
 // FRONTIER_PLAYTEST.raidChance, both from the first night. So every morning
-// starts with an encounter: the marauders', or else the dragon's.
+// starts with an encounter: the dragon's, after the marauders' if they came.
 //
 // The numbers are in src/data/frontier.ts (FRONTIER_PLAYTEST).
 

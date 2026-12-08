@@ -579,7 +579,13 @@ export function checkStep(
     if (e !== null && e.round > FRONTIER_ENCOUNTER.rounds)
       say(`the encounter is on round ${e.round}`);
     // The round that ends an encounter says what it came to: a raid's or a dragon's morning.
-    if ((e === null) !== (outcome.raid !== undefined || outcome.dragon !== undefined))
+    // (A dragon's morning may begin the moment a raid ends: then the raid's
+    // summary comes with the dragon's encounter on.)
+    const raidThenDragon = outcome.raid !== undefined && e !== null && e.kind === 'dragon';
+    if (
+      !raidThenDragon &&
+      (e === null) !== (outcome.raid !== undefined || outcome.dragon !== undefined)
+    )
       say('the encounter summary and the encounter disagree');
   }
 

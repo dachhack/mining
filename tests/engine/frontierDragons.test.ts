@@ -150,6 +150,36 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     expect(startDragonFight(raided, createRng(1))).toBe(raided);
   });
 
+  it('comes the same morning, once the raid is over (owner, on build 361)', () => {
+    // Owner: "Can't attack the dragon and he stuck around when the combat
+    // was over and bandits were gone." Until engine 0.51.0 the dragon waited
+    // a day when a raid came, on the map all day where no troop could strike it.
+    let w = startRaid(field(1), 1, 1, createRng(7));
+    let raid = undefined;
+    for (let i = 0; i < 40 && raid === undefined; i += 1) {
+      expect(w.hazards.encounter?.kind).toBe('raid');
+      const out = frontierAct(w, { kind: 'endRound' });
+      w = out.state;
+      raid = out.raid;
+    }
+    expect(raid).toBeDefined();
+    const e = w.hazards.encounter;
+    expect(e?.kind).toBe('dragon');
+    expect(e?.dragon).toMatchObject({ phase: 'circling', passesLeft: FRONTIER_DRAGON.passes });
+    expect(e?.round).toBe(1);
+    // The troops went home after the raid, and are deployed again.
+    expect(e?.troops).toEqual([]);
+  });
+
+  it('a raid with no dragon on the map ends the encounter', () => {
+    const w0 = field(1);
+    let w = startRaid({ ...w0, hazards: { ...w0.hazards, dragons: [] } }, 1, 1, createRng(7));
+    for (let i = 0; i < 40 && w.hazards.encounter !== null; i += 1) {
+      w = frontierAct(w, { kind: 'endRound' }).state;
+    }
+    expect(w.hazards.encounter).toBeNull();
+  });
+
   it('each pass: a round circling, it lands on its target for a round, then it eats it', () => {
     let w = morning(field());
     expect(w.hazards.encounter?.dragon?.target).toEqual({ ...BAIT_AT, campId: 0, pen: false });

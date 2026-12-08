@@ -10,8 +10,10 @@
 //   while fewer than FRONTIER_DRAGON.most are on the map, a new dragon flies
 //   in at a square of the map's edge with a chance of FRONTIER_DRAGON.chance.
 //   A dragon does nothing else at night, and nothing between taps.
-// - Every morning a dragon is on the map, and no raid came, it attacks in an
-//   encounter (`startDragonFight`): the shift is paused as in a raid, and the
+// - Every morning a dragon is on the map it attacks in an encounter
+//   (`startDragonFight`); on a morning marauders raid, once their raid is
+//   over (shift.ts; since engine 0.51.0: before, it waited a day, on the map
+//   where no troop could strike it). The shift is paused as in a raid, and the
 //   player's troops are deployed, step and strike in the same way (troops.ts).
 // - It makes FRONTIER_DRAGON.passes attacks. For each:
 //   1. a round **circling** on its edge square with its target marked;

@@ -442,6 +442,36 @@ test('marauders walk the map in rounds while the day waits (encounters PR 1)', a
   await expect(page.getByTestId('lab-hint')).toContainText('stole 19 wood');
 });
 
+test('with a dragon on the map, its morning begins the moment the raid is over (owner, on build 361)', async ({
+  page,
+}) => {
+  // Owner: "Can't attack the dragon and he stuck around when the combat was
+  // over and bandits were gone."
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { id: 1, x: 0, y: 0 };
+  const withDragon = {
+    ...start,
+    inventory: new Map([...start.inventory, ['wood', 100]]),
+    hazards: {
+      ...start.hazards,
+      dragons: [{ id: 1, x: camp.x + 6, y: camp.y, hits: FRONTIER_DRAGON.hits }],
+      nextDragonId: 2,
+    },
+  };
+  const raided = startRaid(withDragon, camp.id, 1, { s: 7 });
+  const canvas = await openGame(page, raided);
+  const button = page.getByTestId('lab2-end-shift');
+  for (let round = 1; round <= FRONTIER_ENCOUNTER.rounds; round += 1) {
+    if ((await canvas.getAttribute('data-marauders')) === '') break;
+    await button.click();
+  }
+  await expect(canvas).toHaveAttribute('data-marauders', '');
+  // The day does not start: the fight goes on, with the dragon.
+  await expect(button).toHaveText('Next round');
+  await expect(page.getByTestId('lab-hint')).toContainText('The raid is over');
+  await expect(page.getByTestId('lab-hint')).toContainText('Now the dragon');
+});
+
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({
   page,
 }) => {

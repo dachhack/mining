@@ -3927,7 +3927,7 @@ export function mountCampLab(
     list.append(tip, another);
     section('Playtest');
     line(
-      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders or a dragon come every morning.',
+      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders and a dragon come every morning.',
       'lab2-options-combat-about',
     );
     const combat = button('lab2-pack', '⚔️ Start the combat playtest');
@@ -6579,12 +6579,24 @@ export function mountCampLab(
       setHint(`${work}${encounterText()}`, true);
       return;
     }
+    raidedLastNight = true;
+    if (world.hazards.encounter !== null) {
+      // A dragon on the map attacks the moment the raid is over (engine
+      // 0.51.0; owner, on build 361: "Can't attack the dragon and he stuck
+      // around when the combat was over"). The troops went home and are
+      // deployed again: the deploy card comes back up (`showDeploy`).
+      showDeploy();
+      setHint(
+        `🏴 The raid is over. 🐉 Now the dragon: ${encounterText().replace('🐉 ', '')}`,
+        true,
+      );
+      return;
+    }
     // As after a dragon: the troops still on the map have gone home.
     setHint(
       `${raidText(result.raid).trim()}${troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : ''}`,
       !result.raid.turnedAway,
     );
-    raidedLastNight = true;
     showTutorial();
     openMarket();
   }
