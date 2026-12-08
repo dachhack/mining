@@ -1216,9 +1216,17 @@ export function strikeRefusal(world: CampWorld, troop: number, marauder: number)
   return engineStrikeRefusal(toFrontier(world), troop, marauder);
 }
 
-/** Troop `troop` strikes marauder `marauder`: no tap; the very same world if it cannot. */
-export function strikeWith(world: CampWorld, troop: number, marauder: number): CampWorld {
-  return act(world, { kind: 'strikeMarauder', troop, marauder }).world;
+/**
+ * Troop `troop` strikes marauder `marauder`: no tap; the very same world if
+ * it cannot. `raid` is what the raid came to, if that beat the last marauder.
+ */
+export function strikeWith(
+  world: CampWorld,
+  troop: number,
+  marauder: number,
+): { world: CampWorld; raid: Raid | null } {
+  const result = act(world, { kind: 'strikeMarauder', troop, marauder });
+  return { world: result.world, raid: result.raid };
 }
 
 /** Why troop `troop` cannot strike the dragon of a dragon encounter (the engine's reason), or `null` if it can. */

@@ -12,6 +12,9 @@ export const CAMP_LOOK = {
   startCells: 14,
   /** How far an off-screen dragon's pointer keeps from the map's top and bottom edges, in CSS pixels: the HUD and buttons sit there. */
   pointerInsets: [56, 62] as [number, number],
+  // How often the buttons over the map are measured, so a pointer can be
+  // kept out from under them (milliseconds).
+  coverCheckMs: 250,
   /** How far the soft edge of the lit ring reaches into a lit square, as a part of the square. */
   edgeWidth: 0.55,
   /** How dark the soft edge is, right at the border. */
@@ -54,7 +57,7 @@ export const CAMP_LOOK = {
    * move, red where it could strike, a heavy red one on a foe it can strike
    * now; a foe's way this round in orange and the squares it threatens in
    * dashed red. Over a troop's head, a blue pip while it can still
-   * move and a red one while it can still strike; one that is done is faded.
+   * move and a red one while it can still strike; one with neither is done.
    */
   /** The outline of each square the kind picked on the deploy card can be deployed on: light blue. */
   deploySquare: '#9ad8ff',
@@ -65,7 +68,6 @@ export const CAMP_LOOK = {
   foeThreat: '#ff6b6f',
   movePip: '#5aa0ff',
   strikePip: '#e5484d',
-  troopDone: 0.5,
   pipFull: '#e5484d',
   pipEmpty: '#3a2a22',
   pipEdge: '#1b1410',

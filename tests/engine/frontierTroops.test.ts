@@ -391,11 +391,9 @@ describe('orders in an encounter', () => {
     const loot = [{ item: 'wood' as const, count: 12 }];
     let w = battle(1, [{ x: MID + 3, y: MID, leaving: true, loot, hits: 1 }], { wood: 30 });
     w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
-    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
-    expect(w.inventory.get('wood')).toBe(42);
-    expect(w.hazards.encounter?.wonBack).toEqual(loot);
-    // Nobody is left: the round's end ends the raid, and says what was won back.
-    const out = frontierAct(w, { kind: 'endRound' });
+    // Nobody is left: the strike ends the raid (engine 0.54.0), and says what was won back.
+    const out = frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(out.state.inventory.get('wood')).toBe(42);
     const raid: Raid | undefined = out.raid;
     expect(out.state.hazards.encounter).toBeNull();
     expect(raid?.beaten).toBe(1);
@@ -435,8 +433,8 @@ describe('orders in an encounter', () => {
   it('when the raid is over the troops go home, and can be deployed in the next', () => {
     let w = battle(1, [{ x: MID + 3, y: MID, hits: 1 }]);
     w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    // The strike that beats the last marauder ends the raid (engine 0.54.0).
     w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
-    w = must(w, { kind: 'endRound' });
     expect(w.hazards.encounter).toBeNull();
     expect(w.camps[0]?.guards).toBe(1);
     const again = startRaid(w, 1, 1, { s: 3 });

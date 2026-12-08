@@ -110,7 +110,11 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
           if (verb === 'endShift' && next.cube !== state.cube) seen.add('rain');
           const ends = verb === 'endShift';
           // Raids: the round that ends one says what it came to (encounters.ts).
-          const raid = verb === 'endRound' ? frontierAct(state, actionOf(step)).raid : null;
+          // A raid ends at a round's end, or at the strike that beats its last marauder (engine 0.54.0).
+          const raid =
+            verb === 'endRound' || verb === 'strikeMarauder'
+              ? frontierAct(state, actionOf(step)).raid
+              : null;
           // Upkeep not paid: the next shift has fewer taps (owner, after the 0.22.0 build).
           if (ends && next.tapsLeft < tapsPerShift(next.inventory)) seen.add('hungry');
           if (raid !== null && raid !== undefined)

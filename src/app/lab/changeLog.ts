@@ -19,6 +19,14 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.54.0',
+    title: 'A raid ends with its last marauder',
+    points: [
+      'Beating the last marauder ends the raid at once: no more waiting on Next round.',
+      'The pointer at a marauder or dragon off the screen is never under a button.',
+    ],
+  },
+  {
     version: '0.53.0',
     title: 'Guard dogs',
     points: [
