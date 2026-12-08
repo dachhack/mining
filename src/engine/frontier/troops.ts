@@ -43,6 +43,8 @@ import {
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_TROOPS,
+  FRONTIER_DOGS,
+  HIRED_KINDS,
 } from '../../data/frontier';
 import type { TroopKind } from '../../data/frontier';
 import { canAfford, pay } from './camps';
@@ -82,6 +84,8 @@ export function buildBarracks(state: FrontierState, id: number): FrontierState {
 
 /** How many troops of `kind` camp `camp` has hired, wounded ones too. */
 export function troopsOf(camp: FrontierCamp, kind: TroopKind): number {
+  // Dogs are not hired: they come with the camp's defenses (FRONTIER_DOGS).
+  if (kind === 'dog') return camp.defense >= FRONTIER_DOGS.defenseLevel ? FRONTIER_DOGS.count : 0;
   if (kind === 'archer') return camp.archers;
   if (kind === 'knight') return camp.knights;
   return camp.guards;
@@ -89,6 +93,7 @@ export function troopsOf(camp: FrontierCamp, kind: TroopKind): number {
 
 /** For each wounded troop of `kind` at `camp`, the shifts it still rests. */
 export function healingOf(camp: FrontierCamp, kind: TroopKind): number[] {
+  if (kind === 'dog') return camp.dogsHealing;
   if (kind === 'archer') return camp.archersHealing;
   if (kind === 'knight') return camp.knightsHealing;
   return camp.guardsHealing;
@@ -101,6 +106,8 @@ function withTroops(
   count: number,
   healing: number[],
 ): FrontierCamp {
+  // A camp's dogs are not counted in its state: only those resting are.
+  if (kind === 'dog') return { ...camp, dogsHealing: healing };
   if (kind === 'archer') return { ...camp, archers: count, archersHealing: healing };
   if (kind === 'knight') return { ...camp, knights: count, knightsHealing: healing };
   return { ...camp, guards: count, guardsHealing: healing };
@@ -112,7 +119,15 @@ export function woundTroop(camp: FrontierCamp, kind: TroopKind): FrontierCamp {
   return withTroops(camp, kind, troopsOf(camp, kind), healing);
 }
 
-/** Every troop hired at `camp`, of any kind: a barracks holds FRONTIER_BARRACKS.capacity. */
+/**
+ * Does a troop of `kind` from `camp` still have a home there? A hired troop's
+ * is the barracks; a dog's is the camp's defenses. One without is off the map.
+ */
+export function hasHome(camp: FrontierCamp, kind: TroopKind): boolean {
+  return kind === 'dog' ? troopsOf(camp, 'dog') > 0 : camp.barracks;
+}
+
+/** Every troop hired at `camp`, of any hired kind (not its dogs): a barracks holds FRONTIER_BARRACKS.capacity. */
 export function troopsAt(camp: FrontierCamp): number {
   return camp.guards + camp.archers + camp.knights;
 }
@@ -122,15 +137,17 @@ export function troopsAt(camp: FrontierCamp): number {
  * - 'missing': there is no such camp;
  * - 'noBarracks': the camp has no barracks;
  * - 'full': the barracks holds FRONTIER_BARRACKS.capacity troops already;
- * - 'cost': the store does not hold the kind's coins and goods.
+ * - 'cost': the store does not hold the kind's coins and goods;
+ * - 'notHired': the kind is not one a barracks hires (a guard dog).
  */
-export type GuardRefusal = 'missing' | 'noBarracks' | 'full' | 'cost';
+export type GuardRefusal = 'missing' | 'noBarracks' | 'full' | 'cost' | 'notHired';
 
 export function troopRefusal(
   state: FrontierState,
   id: number,
   kind: TroopKind,
 ): GuardRefusal | null {
+  if (!HIRED_KINDS.includes(kind)) return 'notHired';
   const camp = state.camps.find((c) => c.id === id);
   if (camp === undefined) return 'missing';
   if (!camp.barracks) return 'noBarracks';
@@ -186,7 +203,10 @@ export function readyGuards(camp: FrontierCamp, encounter: FrontierEncounter | n
 /** The night's rest: each wounded troop is a shift nearer to being ready; those at 0 are ready. */
 export function restGuards(state: FrontierState): FrontierState {
   const resting = (c: FrontierCamp): number =>
-    c.guardsHealing.length + c.archersHealing.length + c.knightsHealing.length;
+    c.guardsHealing.length +
+    c.archersHealing.length +
+    c.knightsHealing.length +
+    c.dogsHealing.length;
   if (state.camps.every((c) => resting(c) === 0)) return state;
   const rest = (list: number[]): number[] => list.map((n) => n - 1).filter((n) => n > 0);
   return {
@@ -196,6 +216,7 @@ export function restGuards(state: FrontierState): FrontierState {
       guardsHealing: rest(c.guardsHealing),
       archersHealing: rest(c.archersHealing),
       knightsHealing: rest(c.knightsHealing),
+      dogsHealing: rest(c.dogsHealing),
     })),
   };
 }
@@ -319,23 +340,26 @@ export function deploySquares(state: FrontierState, kind: TroopKind): { x: numbe
 }
 
 /**
- * The squares troop `troopId` can walk to in a move: every square it can
- * reach for no more than its kind's `steps` squares of movement, stepping
- * between face neighbours that a troop can stand on (`free`), so a tree,
- * water, a barricade, another troop or a marauder is walked round, not
- * through. A level step costs 1, a climb more (tactics.ts, `stepCost`). Its
- * own square is not one. Row by row. Empty if there is no such troop.
+ * Where troop `troopId` can walk in a move: for each square in reach (by its
+ * index, x + width * y), the least movement that gets there (`spent`) and the
+ * square it is stepped onto from on that cheapest way (`from`). `null` if
+ * there is no such troop. See `troopReach` for what a step is.
  */
-export function troopReach(state: FrontierState, troopId: number): { x: number; y: number }[] {
+function troopWalk(
+  state: FrontierState,
+  troopId: number,
+): { spent: Map<number, number>; from: Map<number, number>; start: number } | null {
   const e = state.hazards.encounter;
   const troop = e?.troops.find((t) => t.id === troopId);
-  if (e === null || troop === undefined) return [];
+  if (e === null || troop === undefined) return null;
   const width = state.cube.size.x;
   const most = FRONTIER_TROOPS[troop.kind].steps;
+  const start = troop.x + width * troop.y;
   // `spent` is the least movement that reaches each square found so far. A
   // square is looked at again whenever a cheaper way to it turns up, so the
   // costs settle (steps cost 1 or more, and there are few squares in reach).
-  const spent = new Map<number, number>([[troop.x + width * troop.y, 0]]);
+  const spent = new Map<number, number>([[start, 0]]);
+  const from = new Map<number, number>();
   const queue = [{ x: troop.x, y: troop.y }];
   for (let k = 0; k < queue.length; k += 1) {
     const at = queue[k];
@@ -353,13 +377,60 @@ export function troopReach(state: FrontierState, troopId: number): { x: number; 
       const known = spent.get(to.x + width * to.y);
       if (cost > most || (known !== undefined && known <= cost)) continue;
       spent.set(to.x + width * to.y, cost);
+      from.set(to.x + width * to.y, at.x + width * at.y);
       queue.push(to);
     }
   }
-  spent.delete(troop.x + width * troop.y);
-  return [...spent.keys()]
+  return { spent, from, start };
+}
+
+/**
+ * The squares troop `troopId` can walk to in a move: every square it can
+ * reach for no more than its kind's `steps` squares of movement, stepping
+ * between face neighbours that a troop can stand on (`free`), so a tree,
+ * water, a barricade, another troop or a marauder is walked round, not
+ * through. A level step costs 1, a climb more (tactics.ts, `stepCost`). Its
+ * own square is not one. Row by row. Empty if there is no such troop.
+ */
+export function troopReach(state: FrontierState, troopId: number): { x: number; y: number }[] {
+  const walk = troopWalk(state, troopId);
+  if (walk === null) return [];
+  const width = state.cube.size.x;
+  return [...walk.spent.keys()]
+    .filter((i) => i !== walk.start)
     .map((i) => ({ x: i % width, y: Math.floor(i / width) }))
     .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * The way troop `troopId` walks to (x, y): the squares it steps onto, in
+ * order, each a face neighbour of the one before, ending on (x, y). It is
+ * the cheapest way there (the fewest squares on level ground), round
+ * whatever is in the way; of two equally cheap ways, the one found first
+ * (east, west, south, north at each square). `null` if (x, y) is not in its
+ * reach. The rules do not use it (a move is still one order, `moveTroop`);
+ * the screen walks the troop along it (owner, on build 367).
+ */
+export function troopPath(
+  state: FrontierState,
+  troopId: number,
+  x: number,
+  y: number,
+): { x: number; y: number }[] | null {
+  const walk = troopWalk(state, troopId);
+  if (walk === null) return null;
+  const width = state.cube.size.x;
+  if (x < 0 || x >= width) return null;
+  let at = x + width * y;
+  if (at === walk.start || !walk.spent.has(at)) return null;
+  const path: { x: number; y: number }[] = [];
+  while (at !== walk.start) {
+    path.push({ x: at % width, y: Math.floor(at / width) });
+    const back = walk.from.get(at);
+    if (back === undefined) return null;
+    at = back;
+  }
+  return path.reverse();
 }
 
 /**

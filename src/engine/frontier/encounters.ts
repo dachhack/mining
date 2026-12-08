@@ -44,7 +44,7 @@ import type { RngState } from '../rng';
 import { plunder } from './raids';
 import type { Raid } from './raids';
 import { stepCost, strikePower } from './tactics';
-import { beside, footing, woundTroop } from './troops';
+import { beside, footing, hasHome, woundTroop } from './troops';
 import type { FrontierEncounter, FrontierMarauder, FrontierState, FrontierTroop } from './state';
 
 /** The face neighbours, in the order ties are broken: north, east, south, west. */
@@ -407,9 +407,13 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     }
     const looted = plunder(next, e.campId, 1);
     next = looted.state;
-    // A barracks it tore down takes its troops with it, those on the map too.
-    const homes = new Set(next.camps.filter((c) => c.barracks).map((c) => c.id));
-    troops = troops.filter((t) => homes.has(t.campId));
+    // A barracks it tore down takes its troops with it, those on the map too
+    // (not the dogs: their home is the camp's defenses).
+    const campsNow = next.camps;
+    troops = troops.filter((t) => {
+      const home = campsNow.find((c) => c.id === t.campId);
+      return home !== undefined && hasHome(home, t.kind);
+    });
     e = {
       ...e,
       looters: e.looters + 1,

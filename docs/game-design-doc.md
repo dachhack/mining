@@ -295,6 +295,8 @@ The owner (2026-11-24): "Marauders can come and steal things from your camps and
 
   Each eats 1 food when the crew eats and rests 3 shifts when wounded. A marauder strikes only a troop beside it, so an archer out of reach is safe. In a raid a button in Undo's place says which kind the next tap deploys, and a tap on it goes to the next kind that is ready (question 219).
 
+- **Guard dogs** (owner, on build 367: "Let's have a level of camp defenses come with guard dogs"; decision note 0121; engine 0.53.0; `FRONTIER_DOGS`, `FRONTIER_DOG`): a camp whose defenses are at level 2, the **stone wall**, or more has guard dogs [Decided: asked, "Stone wall, level 2"]. They **fight as free troops** [Decided: asked, "Fight as free troops"]: deployed and ordered like a guard in a raid or a dragon's morning, with no barracks, no hiring and no food. They do not count against the barracks' 3. As a raid never takes defenses down, it never takes the dogs. All [Default] (question 235): [Default] 2 dogs a camp; a dog takes 2 hits, moves 7 squares a round, and strikes for 1 on the 8 squares round it; a beaten dog rests 2 shifts and is then back.
+
 ## 5. The crew
 
 There is no avatar. The crew is abstract: it has no position, and it does the work the player taps.

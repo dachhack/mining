@@ -2077,7 +2077,7 @@ export const FRONTIER_GUARD: TroopDef = {
 };
 
 /** A kind of troop (FRONTIER_TROOPS). */
-export type TroopKind = 'guard' | 'archer' | 'knight';
+export type TroopKind = 'guard' | 'archer' | 'knight' | 'dog';
 
 /** What one kind of troop costs and can do. */
 export interface TroopDef {
@@ -2147,15 +2147,49 @@ export const FRONTIER_KNIGHT: TroopDef = {
   foodEach: 1,
 };
 
-/** Every kind of troop, in the order the screen lists them. A barracks holds FRONTIER_BARRACKS.capacity of them in all. */
+/**
+ * A guard dog (owner, on build 367: "Let's have a level of camp defenses
+ * come with guard dogs"; asked: "Fight as free troops"). It is not hired:
+ * a camp's dogs come with its defenses (FRONTIER_DOGS), cost nothing and eat
+ * nothing. In a fight it is deployed and ordered as any troop. It runs
+ * further than a guard, and is weaker: it takes fewer hits. A beaten dog
+ * rests `woundedShifts` shifts, as a wounded guard does. All [Default].
+ */
+export const FRONTIER_DOG: TroopDef = {
+  name: 'Guard dog',
+  coins: 0,
+  cost: [],
+  steps: 7,
+  hits: 2,
+  strike: 1,
+  range: 1,
+  woundedShifts: 2,
+  foodEach: 0,
+};
+
+/**
+ * Where guard dogs come from (owner, asked which level: "Stone wall, level
+ * 2" [Decided]): a camp whose defenses are at level `defenseLevel` or more
+ * has `count` dogs [Default], with no barracks needed.
+ */
+export const FRONTIER_DOGS = {
+  defenseLevel: 2,
+  count: 2,
+};
+
+/** Every kind of troop, in the order the screen lists them. A barracks holds FRONTIER_BARRACKS.capacity of the hired kinds in all. */
 export const FRONTIER_TROOPS: Record<TroopKind, TroopDef> = {
   guard: FRONTIER_GUARD,
   archer: FRONTIER_ARCHER,
   knight: FRONTIER_KNIGHT,
+  dog: FRONTIER_DOG,
 };
 
 /** The kinds of troop, in that order. */
-export const TROOP_KINDS: TroopKind[] = ['guard', 'archer', 'knight'];
+export const TROOP_KINDS: TroopKind[] = ['guard', 'archer', 'knight', 'dog'];
+
+/** The kinds hired at a barracks (a dog is not: FRONTIER_DOGS). */
+export const HIRED_KINDS: TroopKind[] = ['guard', 'archer', 'knight'];
 
 /**
  * The combat playtest (owner, on build 341: "We need a combat playtest APK";

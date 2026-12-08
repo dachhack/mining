@@ -552,12 +552,13 @@ export function checkStep(
     const held = troopsAt(camp);
     if (held > FRONTIER_BARRACKS.capacity) say(`camp ${camp.id} has ${held} troops`);
     if (held > 0 && !camp.barracks) say(`camp ${camp.id} has troops and no barracks`);
+    // (TROOP_KINDS has the dogs too: a camp's come with its defenses.)
     for (const kind of TROOP_KINDS) {
       const out = (after.hazards.encounter?.troops ?? []).filter(
         (t) => t.campId === camp.id && t.kind === kind,
       ).length;
       if (out + healingOf(camp, kind).length > troopsOf(camp, kind))
-        say(`camp ${camp.id} has more ${kind}s out and resting than it hired`);
+        say(`camp ${camp.id} has more ${kind}s out and resting than it has`);
     }
   }
   const troops = after.hazards.encounter?.troops ?? [];

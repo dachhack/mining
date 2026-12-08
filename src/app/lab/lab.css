@@ -2246,3 +2246,15 @@ body[data-screen='lab2'] {
 .lab .lab2-take-back-raised {
   bottom: 56px;
 }
+
+/* Wounded troops, drawn resting in the camp panel: one frame of the troop's
+   sheet each (see restingPicture in campScreen.ts). */
+.lab2-resting-troop {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  vertical-align: middle;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}

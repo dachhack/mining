@@ -43,7 +43,8 @@ export const CAMP_LOOK = {
   /** How long each frame of a marauder's walk shows. */
   marauderFrameMs: 110,
   /** A troop's step and its strike (encounters PR 2): how long each takes on the screen. */
-  troopStepMs: 260,
+  /** How long a troop takes to walk one square of its way. */
+  troopSquareMs: 130,
   strikeMs: 440,
   /** The ring round the picked troop, and the pips of hits left under someone hurt. */
   troopRing: '#ffd65a',

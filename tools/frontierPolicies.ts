@@ -138,8 +138,10 @@ function fightStep(state: FrontierState): FrontierStep {
   }
   if (e.marauders.length === 0) return 'endRound';
   for (const camp of state.camps) {
-    // The kind to send: a knight before a guard before an archer.
-    const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
+    // The kind to send: a knight before a guard before a dog before an archer.
+    const kind = (['knight', 'guard', 'dog', 'archer'] as const).find(
+      (k) => readyTroops(camp, e, k) > 0,
+    );
     if (kind === undefined) continue;
     let best: { x: number; y: number } | null = null;
     const reach = FRONTIER_ENCOUNTER.deployReach;
@@ -189,7 +191,9 @@ function dragonFightStep(
   const far = (sq: { x: number; y: number }): number =>
     Math.max(Math.abs(sq.x - target.x), Math.abs(sq.y - target.y));
   for (const camp of state.camps) {
-    const kind = (['knight', 'guard', 'archer'] as const).find((k) => readyTroops(camp, e, k) > 0);
+    const kind = (['knight', 'guard', 'dog', 'archer'] as const).find(
+      (k) => readyTroops(camp, e, k) > 0,
+    );
     if (kind === undefined) continue;
     const reach = FRONTIER_ENCOUNTER.deployReach;
     let best: { x: number; y: number } | null = null;

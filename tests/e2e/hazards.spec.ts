@@ -21,6 +21,7 @@ import {
   saveFrontier,
   startDragonFight,
   startRaid,
+  troopPath,
   troopReach,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
@@ -442,6 +443,49 @@ test('marauders walk the map in rounds while the day waits (encounters PR 1)', a
   await expect(page.getByTestId('lab-hint')).toContainText('stole 19 wood');
 });
 
+test('a stone wall comes with two guard dogs, deployed in a raid with no barracks (owner, on build 367)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  // Owner: "Let's have a level of camp defenses come with guard dogs".
+  const state: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, defense: 1 })),
+    inventory: new Map([
+      ['wood', 30],
+      ['stone', 30],
+    ]),
+  };
+  const camp = state.camps[0] ?? { id: 1, x: 0, y: 0 };
+  const canvas = await openGame(page, state);
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await page.getByTestId('lab2-camp-tab-defense').click();
+  // Before the wall: the panel says what it comes with.
+  await expect(page.getByTestId('lab2-camp-dogs')).toContainText(
+    'Stone wall comes with 2 guard dogs',
+  );
+  await page.getByTestId('lab2-build-defense').click();
+  await expect(page.getByTestId('lab2-camp-defense')).toContainText('Stone wall · 2/4');
+  await expect(page.getByTestId('lab2-camp-dogs')).toHaveAttribute('data-dogs', '2');
+  await expect(page.getByTestId('lab2-camp-dogs')).toContainText('2 guard dogs');
+
+  // In a raid they are on the deploy card, with no barracks and no hiring;
+  // one that is resting is drawn in the panel and is not on the card.
+  const walled: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, defense: 2, dogsHealing: [2] })),
+  };
+  const raid = startRaid(walled, camp.id, 3, { s: 7 });
+  const fight = await openGame(page, raid);
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await expect(page.getByTestId('lab2-deploy-pick-dog')).toHaveText('🐕 Guard dog ×1');
+  await page.getByTestId('lab2-deploy-pick-dog').click();
+  await expect(fight).toHaveAttribute(
+    'data-deploy-squares',
+    String(deploySquares(raid, 'dog').length),
+  );
+});
+
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({
   page,
 }) => {
@@ -687,6 +731,14 @@ test('a troop moves once a round over its blue squares, and the move can be take
   await tapSquare(page, canvas, first.x, first.y);
   await expect(canvas).toHaveAttribute('data-troops', `${first.x},${first.y}`);
   await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
+  // It walks there square by square, by the engine's shortest way (owner, on
+  // build 367): five steps, each to a face neighbour.
+  const way = troopPath(fresh, 1, first.x, first.y) ?? [];
+  expect(way).toHaveLength(FRONTIER_GUARD.steps);
+  await expect(canvas).toHaveAttribute(
+    'data-troop-way',
+    way.map((sq) => `${sq.x},${sq.y}`).join(' '),
+  );
   await expect(canvas).toHaveAttribute('data-troop-reach', '0');
   await tapSquare(page, canvas, at.x + 1, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('It has moved this round');
