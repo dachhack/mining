@@ -7813,7 +7813,6 @@ export function mountCampLab(
       artDrawWaiting = requestAnimationFrame(drawForArt);
     }
   });
-  });
 
   // ----- The end of a run (runEnd.ts) -----
 
