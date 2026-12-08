@@ -3927,7 +3927,7 @@ export function mountCampLab(
     list.append(tip, another);
     section('Playtest');
     line(
-      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders or a dragon come every morning.',
+      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders or a dragon come every morning, never both.',
       'lab2-options-combat-about',
     );
     const combat = button('lab2-pack', '⚔️ Start the combat playtest');
@@ -6550,7 +6550,11 @@ export function mountCampLab(
       // troops disappeared").
       const back = troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : '';
       if (m.left) {
-        setHint(`🐉 It has lost interest and flown off.${back}`, true);
+        // After its last attack it goes too (engine 0.51.0): it never waits on the map.
+        const full = m.attacks.length >= FRONTIER_DRAGON.passes;
+        const why = full ? 'It has had its fill' : 'It has lost interest';
+        const hurt = m.wounded > 0 ? ` ${m.wounded} wounded.` : '';
+        setHint(`🐉 ${why} and flown off.${hurt}${back}`, true);
         showTutorial();
         openMarket();
         return;
@@ -6579,12 +6583,12 @@ export function mountCampLab(
       setHint(`${work}${encounterText()}`, true);
       return;
     }
+    raidedLastNight = true;
     // As after a dragon: the troops still on the map have gone home.
     setHint(
       `${raidText(result.raid).trim()}${troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : ''}`,
       !result.raid.turnedAway,
     );
-    raidedLastNight = true;
     showTutorial();
     openMarket();
   }

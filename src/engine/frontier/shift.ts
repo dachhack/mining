@@ -450,8 +450,9 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(rested, rng);
   const raidedOnly =
     coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
-  // A dragon on the map attacks in the morning, unless marauders did
-  // (dragons.ts). Not on the night the run ends.
+  // A dragon on the map attacks in the morning (dragons.ts). Marauders never
+  // come on such a morning (raids.ts `rollRaid`), so a morning has one fight
+  // or none. Not on the night the run ends.
   const raided =
     state.shift >= FRONTIER_RUN.shifts ? raidedOnly : startDragonFight(raidedOnly, rng);
   const dragon = { ...dragoned, state: raided };

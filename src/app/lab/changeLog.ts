@@ -19,6 +19,17 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.51.0',
+    title: 'A raid or a dragon, never both',
+    points: [
+      'Marauders no longer raid on a morning a dragon is on the map: that morning is its fight.',
+      'A dragon flies off after its 3 attacks. It no longer waits at the edge of the map.',
+      'The combat playtest picks one at random each night: marauders or a dragon.',
+      'A camp with a barracks shows it on the map, below the tent.',
+      "Taking back a troop's move is a small Undo chip in the corner.",
+    ],
+  },
+  {
     version: '0.50.0',
     title: 'Troops deploy by their camp',
     points: [

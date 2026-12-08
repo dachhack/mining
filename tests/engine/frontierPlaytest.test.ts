@@ -67,6 +67,11 @@ describe('the combat playtest world', () => {
         const encounter = outcome.state.hazards.encounter;
         expect(encounter, `seed ${seed}, night ${night + 1}`).not.toBeNull();
         if (encounter !== null) kinds.add(encounter.kind);
+        // Never both (owner, on build 361: "Let's never have both happen"):
+        // on the marauders' morning no dragon is on the map.
+        if (encounter?.kind === 'raid') {
+          expect(outcome.state.hazards.dragons, `seed ${seed}, night ${night + 1}`).toEqual([]);
+        }
         s = fightOut(outcome.state);
         if (s.marketOpen) s = frontierAct(s, { kind: 'closeMarket' }).state;
         if (s.status !== 'active') break;

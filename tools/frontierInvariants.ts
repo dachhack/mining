@@ -504,9 +504,12 @@ export function checkStep(
     for (const d of before.hazards.dragons) {
       if (after.hazards.dragons.some((a) => a.id === d.id)) continue;
       // Only the troops' last strike takes a dragon off the map, or the end
-      // of a round with no animal in the open to stay for (dragons.ts).
+      // of a round: after its last attack, or with no animal in the open to
+      // stay for (dragons.ts).
       const beaten = verb === 'strikeDragon' && outcome.dragon?.beaten === true;
-      const flewOff = verb === 'endRound' && outcome.dragon?.left === true && !dragonBait(after);
+      const lastAttack = (outcome.dragon?.attacks.length ?? 0) >= FRONTIER_DRAGON.passes;
+      const flewOff =
+        verb === 'endRound' && outcome.dragon?.left === true && (lastAttack || !dragonBait(after));
       if (!beaten && !flewOff) say(`dragon ${d.id} left by "${step}"`);
     }
   }
@@ -570,6 +573,13 @@ export function checkStep(
   });
   if (!endsShift && before.hazards.encounter === null && after.hazards.encounter !== null)
     say('an encounter started without a night');
+  // A dragon is on the map only in its own encounter (owner, on build 361:
+  // "Sitting in the map noninteractive is weird").
+  if (after.hazards.dragons.length > 0 && after.hazards.encounter?.kind !== 'dragon')
+    say('a dragon is on the map outside its encounter');
+  // A morning has a raid or a dragon, never both (owner, on build 361).
+  if (after.hazards.encounter?.kind === 'raid' && after.hazards.dragons.length > 0)
+    say('a raid is on with a dragon on the map');
   if (verb === 'endRound' && outcome.done) {
     if (after.tapsLeft !== before.tapsLeft) say('a round cost taps');
     for (const [item, count] of after.inventory) {

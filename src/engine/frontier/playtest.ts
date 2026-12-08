@@ -7,10 +7,11 @@
 // actions (upgrade, barracks, lantern, watch tower, pen, hiring, barricades), so the
 // world is one the player could have reached and every rule about it holds.
 // It is marked `playtest: 'combat'`, which changes two night rolls only
-// (raids.ts `rollRaid`, dragons.ts `nightOfDragons`): a dragon flies in
-// whenever none is on the map, and marauders raid at
-// FRONTIER_PLAYTEST.raidChance, both from the first night. So every morning
-// starts with an encounter: the marauders', or else the dragon's.
+// (dragons.ts `nightOfDragons`, raids.ts `rollRaid`): from the first night,
+// each night draws one fight for the morning (owner, on build 361: "let's
+// just randomly pick one each shift"): the marauders' with chance
+// FRONTIER_PLAYTEST.raidChance, else a dragon's. (A dragon left on the map
+// by a run saved before engine 0.51.0 flies off on a marauders' night.)
 //
 // The numbers are in src/data/frontier.ts (FRONTIER_PLAYTEST).
 
