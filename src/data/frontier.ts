@@ -1869,6 +1869,16 @@ export const FRONTIER_DRAGON = {
   passes: 3,
   hits: 6,
   strike: 1,
+  /**
+   * What a beaten dragon drops, straight into the store (owner, on build
+   * 373: "Let's make the dragon drop some loot"): its hoard. One that flies
+   * off drops nothing.
+   */
+  loot: [
+    { item: 'coin', count: 100 },
+    { item: 'goldIngot', count: 2 },
+    { item: 'ruby', count: 1 },
+  ] as ItemStack[],
   campChance: 1 / 20,
   /**
    * With no animal in the open: the chance it goes for the animals in an
@@ -2001,7 +2011,7 @@ export const FRONTIER_TACTICS = {
 };
 
 /** A kind of marauder (FRONTIER_MARAUDER_KINDS). */
-export type MarauderKind = 'thief' | 'raider' | 'brute' | 'captain';
+export type MarauderKind = 'thief' | 'raider' | 'brute' | 'captain' | 'troll';
 
 /** What one kind of marauder can do. */
 export interface MarauderKindDef {
@@ -2033,7 +2043,40 @@ export const FRONTIER_MARAUDER_KINDS: MarauderKindDef[] = [
   { kind: 'raider', name: 'Raider', hits: 2, steps: 3, strike: 1, weight: 4 },
   { kind: 'brute', name: 'Brute', hits: 4, steps: 2, strike: 2, weight: 2 },
   { kind: 'captain', name: 'Captain', hits: 3, steps: 3, strike: 2, weight: 1 },
+  // The cave troll (FRONTIER_TROLL): never drawn for a raid (weight 0); it
+  // comes alone, out of the mine. Slow, and very hard to beat.
+  { kind: 'troll', name: 'Cave troll', hits: 8, steps: 2, strike: 2, weight: 0 },
 ];
+
+/**
+ * Cave trolls (owner, on build 373: "Let's have cave trolls demolish a mine
+ * able block at level 12 or lower and appear at night"; asked: it should
+ * "Smash the camp", and what it smashes is "Lost"). All [Default] but those
+ * two choices.
+ *
+ * At End shift, on a night with no other fight coming, if some square is dug
+ * to a depth of `fromDepth` or more, a troll comes with a chance of `chance`
+ * (in the combat playtest: `playtestChance`, drawn before the raid or dragon).
+ * It smashes the top block of one such square (not one of `spares`), which
+ * is lost with what it held, and stands in the hole. In the morning it is
+ * fought as a raid of one (FRONTIER_MARAUDER_KINDS, 'troll'): it walks to
+ * the nearest camp it has a way to. Defenses do not turn it away. If it gets
+ * there it tears down `upgradesTorn` of the camp's upgrades, steals nothing,
+ * and walks back to its hole and is gone. Beaten, it drops `loot` into the
+ * store.
+ */
+export const FRONTIER_TROLL = {
+  fromDepth: 12,
+  chance: 1 / 8,
+  playtestChance: 1 / 3,
+  upgradesTorn: 2,
+  /** Blocks it never smashes: the old hold's own, which a run may need. */
+  spares: ['holdStone', 'hoard', 'keystone', 'relic', 'bedrock'] as string[],
+  loot: [
+    { item: 'coin', count: 60 },
+    { item: 'crystal', count: 2 },
+  ] as ItemStack[],
+};
 
 /**
  * The barracks (encounters plan, PR 2; owner: "You need to deploy troops or
@@ -2210,6 +2253,14 @@ export const FRONTIER_PLAYTEST = {
   troops: ['guard', 'archer', 'knight'] as TroopKind[],
   barricades: 4,
   barricadeReach: 3,
+  /**
+   * A pit `pitSide` squares square, dug `pitDepth` deep, its middle
+   * `pitAway` squares from the camp's middle, so cave trolls (FRONTIER_TROLL)
+   * come in the playtest too.
+   */
+  pitDepth: 12,
+  pitSide: 7,
+  pitAway: 8,
   inventory: [
     { item: 'wood', count: 300 },
     { item: 'stone', count: 300 },

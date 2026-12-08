@@ -93,6 +93,7 @@ import {
   strikeRefusal,
 } from './troops';
 import { buildDefense, defenseRefusal, rollRaid } from './raids';
+import { rollTroll, startTrollRaid } from './trolls';
 import type { Raid } from './raids';
 import { breedPens, penAct, penRefusal } from './pens';
 import { isMarketDay, trade, tradeRefusal } from './market';
@@ -267,6 +268,8 @@ export interface ShiftReport {
    * `endRound` that ends it.
    */
   raidComing: { campId: number; strength: number } | null;
+  /** A cave troll smashed its way out this night (trolls.ts): the camp it makes for, the square of its hole and how deep that now is. `null` if none came. */
+  trollCame: { campId: number; x: number; y: number; depth: number } | null;
 }
 
 /**
@@ -438,18 +441,26 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   // Water with no pump on it spreads (water.ts).
   const wetter = spreadWater({ ...burnt, hazards: drainedOnly.hazards });
   const pumped = { ...drainedOnly, hazards: wetter.hazards };
+  // A cave troll may smash its way out of the mine (trolls.ts): then the
+  // morning is its own, and no dragon or marauder is rolled for.
+  // Not on the night the run ends: there is no morning to play it in.
+  const nightState = { ...burnt, hazards: pumped.hazards, animals, inventory: pumped.inventory };
+  const troll = state.shift >= FRONTIER_RUN.shifts ? null : rollTroll(nightState, rng);
   // A new dragon may fly in (dragons.ts).
-  const dragoned = nightOfDragons(
-    { ...burnt, hazards: pumped.hazards, animals, inventory: pumped.inventory },
-    rng,
-  );
+  const dragoned =
+    troll === null ? nightOfDragons(nightState, rng) : { state: nightState, came: false };
   // Marauders may raid a camp (raids.ts).
   // Not on the night the run ends: there is no morning to play it in.
   // Wounded guards rest a night (troops.ts).
   const rested = restGuards(dragoned.state);
-  const coming = state.shift >= FRONTIER_RUN.shifts ? null : rollRaid(rested, rng);
+  const coming =
+    state.shift >= FRONTIER_RUN.shifts || troll !== null ? null : rollRaid(rested, rng);
   const raidedOnly =
-    coming === null ? rested : startRaid(rested, coming.campId, coming.strength, rng);
+    troll !== null
+      ? startTrollRaid(rested, troll)
+      : coming === null
+        ? rested
+        : startRaid(rested, coming.campId, coming.strength, rng);
   // A dragon on the map attacks in the morning (dragons.ts). Marauders never
   // come on such a morning (raids.ts `rollRaid`), so a morning has one fight
   // or none. Not on the night the run ends.
@@ -459,13 +470,17 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   const pumping = { ...pumped, hazards: dragon.state.hazards };
   // Rain, last, so the morning shows where it fell (rain.ts). It does not
   // fill a flooded or burning square.
+  // (The cube is the night's own: a cave troll may have smashed a block of
+  // it, and the hole it stands in is not filled.)
+  const nightCube = dragon.state.cube;
   const rain = rainfall(
-    state.cube,
+    nightCube,
     burnt.camps,
     rng,
     (x, y) =>
-      isFlooded({ cube: state.cube, hazards: pumping.hazards }, x, y) ||
-      pumping.hazards.fires[x + width * y] === true,
+      isFlooded({ cube: nightCube, hazards: pumping.hazards }, x, y) ||
+      pumping.hazards.fires[x + width * y] === true ||
+      (troll !== null && troll.x === x && troll.y === y),
   );
   const beforeMushrooms: FrontierState = {
     ...state,
@@ -542,6 +557,15 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       dragonAttacks: raided.hazards.encounter?.kind === 'dragon',
       // `null` too when they found no way to the camp (encounters.ts).
       raidComing: raidedOnly.hazards.encounter === null ? null : coming,
+      trollCame:
+        troll === null
+          ? null
+          : {
+              campId: troll.campId,
+              x: troll.x,
+              y: troll.y,
+              depth: depthAt(raidedOnly.cube, troll.x, troll.y),
+            },
     },
   };
 }
@@ -724,7 +748,8 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
   }
   const feats = earnFeats(outcome.state, {
     dragonDriven: outcome.dragon?.beaten === true,
-    raidTurnedAway: outcome.raid?.turnedAway === true,
+    // A cave troll that never reached the camp is not a raid turned away.
+    raidTurnedAway: outcome.raid?.turnedAway === true && !outcome.raid.troll,
     dug,
     // A hoard was the top block of a square the action dug, and is gone.
     hoardOpened: dug.some((sq) => {

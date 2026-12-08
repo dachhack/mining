@@ -64,6 +64,7 @@
 
 import { FRONTIER_DRAGON, FRONTIER_PLAYTEST, FRONTIER_TROOPS } from '../../data/frontier';
 import { nextFloat, nextInt } from '../rng';
+import type { ItemStack } from '../../data';
 import type { RngState } from '../rng';
 import { coverLevels } from './camps';
 import { isCombustible, stripCamp, withFires } from './fire';
@@ -96,6 +97,8 @@ export interface DragonMorning {
   hitsLeft: number;
   /** Troops it wounded. */
   wounded: number;
+  /** What it dropped into the store: FRONTIER_DRAGON.loot if it was beaten, else nothing. */
+  loot: ItemStack[];
 }
 
 /** The dragon on square (x, y), or `null`. */
@@ -248,6 +251,7 @@ function fightOf(dragon: DragonFight): FrontierEncounter {
     wonBack: [],
     bridged: [],
     breaking: [],
+    hole: null,
   };
 }
 
@@ -290,13 +294,15 @@ function morningOf(
   left = false,
 ): DragonMorning {
   const dragon = state.hazards.dragons.find((d) => d.id === fight.dragonId);
+  const beaten = dragon === undefined && !left;
   return {
     dragonId: fight.dragonId,
     attacks: fight.attacks,
-    beaten: dragon === undefined && !left,
+    beaten,
     left,
     hitsLeft: dragon?.hits ?? 0,
     wounded: e.wounded,
+    loot: beaten ? FRONTIER_DRAGON.loot.map((s) => ({ ...s })) : [],
   };
 }
 
@@ -496,7 +502,12 @@ export function strikeDragon(
     };
   }
   const dragons = state.hazards.dragons.filter((d) => d.id !== dragon.id);
-  const gone = { ...state, hazards: { ...state.hazards, dragons, encounter: null } };
+  // Beaten: what it drops goes straight into the store (FRONTIER_DRAGON.loot).
+  const inventory = new Map(state.inventory);
+  for (const stack of FRONTIER_DRAGON.loot) {
+    inventory.set(stack.item, (inventory.get(stack.item) ?? 0) + stack.count);
+  }
+  const gone = { ...state, inventory, hazards: { ...state.hazards, dragons, encounter: null } };
   return { state: gone, morning: morningOf(gone, { ...e, troops, beaten: 1 }, fight) };
 }
 

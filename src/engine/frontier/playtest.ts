@@ -19,7 +19,10 @@ import { FRONTIER_PLAYTEST, FRONTIER_SHIFT } from '../../data/frontier';
 import { createFrontier } from './generation';
 import { frontierAct } from './shift';
 import type { FrontierAction } from './shift';
+import { NO_FEATURE } from './state';
 import type { FrontierState } from './state';
+import { smashTop } from './trolls';
+import { depthAt } from '../heightmap';
 
 /** `state` after `action` if the game allows it, or `state` itself if not. */
 function attempt(state: FrontierState, action: FrontierAction): FrontierState {
@@ -73,6 +76,40 @@ export function createCombatPlaytest(seed: number): FrontierState {
       });
       if (state.buildings.length > before) built += 1;
     }
+  }
+  // A pit for cave trolls to come out of (trolls.ts): `pitSide` squares
+  // square, dug `pitDepth` deep with steep sides, its middle `pitAway`
+  // squares east of the camp's middle (west, if the map's edge is nearer
+  // there). A troll smashes only a block the level rule would let be mined,
+  // so the squares inside the pit's rim are its holes. (Dug here, not with
+  // taps: the playtest's camp could not have mined that deep yet.)
+  if (camp !== undefined) {
+    const half = Math.floor(plan.pitSide / 2);
+    const east = camp.x + plan.pitAway + half < state.cube.size.x;
+    const cx = east ? camp.x + plan.pitAway : camp.x - plan.pitAway;
+    let cube = state.cube;
+    const features = [...state.features];
+    const apples = [...state.apples];
+    const inPit = (x: number, y: number): boolean =>
+      Math.abs(x - cx) <= half && Math.abs(y - camp.y) <= half;
+    for (let y = camp.y - half; y <= camp.y + half; y += 1) {
+      for (let x = cx - half; x <= cx + half; x += 1) {
+        if (x < 0 || y < 0 || x >= cube.size.x || y >= cube.size.y) continue;
+        while (depthAt(cube, x, y) < plan.pitDepth) cube = smashTop(cube, x, y);
+        // Whatever grew there is dug away with it.
+        features[x + cube.size.x * y] = NO_FEATURE;
+        apples[x + cube.size.x * y] = 0;
+      }
+    }
+    state = {
+      ...state,
+      cube,
+      features,
+      apples,
+      // Nothing stands or roams where the pit is.
+      animals: state.animals.filter((a) => !inPit(a.x, a.y)),
+      buildings: state.buildings.filter((b) => !inPit(b.x, b.y)),
+    };
   }
   // The day starts fresh: the full store again, and a full shift of taps.
   return { ...state, inventory: stocked(), tapsLeft: FRONTIER_SHIFT.taps };

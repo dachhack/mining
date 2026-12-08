@@ -1222,9 +1222,12 @@ test('night between shifts: End shift shows the night, with the moon of the shif
   const hud = page.getByTestId('lab2-hud');
   const night = page.getByTestId('lab2-night');
   await page.getByTestId('lab2-end-shift').click();
-  // The state has moved on already; the night only shows it.
-  await expect(hud).toHaveAttribute('data-shift', '2');
+  // Nothing on the screen moves on until the night is over (owner, on build
+  // 373: "no changes to the map or view before the night scene"): the HUD
+  // still says the shift that ended.
   await expect(night).toBeVisible();
+  await expect(hud).toHaveAttribute('data-shift', '1');
+  await expect(page.getByTestId('lab2-end-shift')).toHaveText('End shift');
   await expect(night).toHaveAttribute('data-night', '1');
   await expect(night).toHaveAttribute('data-phase', String(moonPhase(1)));
   await expect(page.getByTestId('lab2-night-phase')).toHaveText(MOON_PHASES[moonPhase(1)] ?? '');
@@ -1242,6 +1245,8 @@ test('night between shifts: End shift shows the night, with the moon of the shif
   await night.click();
   await expect(night).toHaveCount(0);
   await expect(page.locator('.lab')).toHaveJSProperty('inert', false);
+  // The morning: now the HUD counts the new shift.
+  await expect(hud).toHaveAttribute('data-shift', '2');
   // The next night has the next phase: one step a shift.
   await page.getByTestId('lab2-end-shift').click();
   await expect(night).toHaveAttribute('data-night', '2');

@@ -412,6 +412,14 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 22 for 26 shifts: gas sets a fire and it puts the fire out (seed 18 for 22 shifts until engine 0.43.0; added with engine 0.38.0, when raids became encounters and no other run put one out any more)',
   },
   {
+    name: 'careful-seed-31-dragon',
+    seed: 31,
+    policy: 'careful',
+    maxShifts: 30,
+    description:
+      'The careful policy on seed 31 for 30 shifts: a dragon comes and its troops beat it (added with cave trolls, engine 0.55.0: the full run on seed 10 now meets and beats a cave troll, and no longer beats a dragon)',
+  },
+  {
     name: 'careful-seed-28-guards',
     seed: 28,
     policy: 'careful',

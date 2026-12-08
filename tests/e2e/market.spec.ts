@@ -99,15 +99,17 @@ test('the run is over after its last shift, scored in coins', async ({ page }) =
   await openGame(page, worldOn(FRONTIER_RUN.shifts, { wood: 10, grass: 30, coin: 42 }));
   await page.getByTestId('lab2-end-shift').click();
   const over = page.getByTestId('lab2-over');
-  await expect(over).toBeVisible();
-  await expect(over).toContainText('🪙 42 coins');
-  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-status', 'finished');
-  await expect(page.getByTestId('lab2-end-shift')).toBeDisabled();
+  // Nothing changes behind the night as it falls (owner, on build 373).
+  await expect(page.getByTestId('lab2-night')).toBeVisible();
+  await expect(over).toBeHidden();
   // After the last night, the whole screen says how the run went (owner, on
   // that banner: "Fuller end please").
   await page.getByTestId('lab2-night').click();
   const end = page.getByTestId('lab2-end');
   await expect(end).toBeVisible();
+  await expect(over).toContainText('🪙 42 coins');
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-status', 'finished');
+  await expect(page.getByTestId('lab2-end-shift')).toBeDisabled();
   await expect(end).toContainText('Winter closes the pass');
   // No heirloom came up: the picture is the pass closing in the snow.
   await expect(page.getByTestId('lab2-end-art')).toHaveAttribute('data-scene', 'winter');

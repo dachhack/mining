@@ -66,3 +66,9 @@ With dragons setting far fewer fires, `random-seed-23-fire`
 became `digger-seed-7-fire` (30 shifts) and `careful-seed-18-fire-out`
 became `careful-seed-22-fire-out` (26 shifts): both fires are gas fires.
 The coverage item 'dragonBeaten' is now a `strikeDragon` that beats one.
+
+## Changed after build 373
+
+The owner: "Combat is pretty good. Let's make the dragon drop some loot."
+
+Engine 0.55.0: a beaten dragon drops its hoard straight into the store, as a beaten marauder's loot goes back to it: by default 100 coins, 2 gold ingots and a ruby (`FRONTIER_DRAGON.loot` in `src/data/frontier.ts`; question 236). The strike's outcome says what was dropped (`loot` on the dragon's morning) and the hint lists it. A dragon that flies off drops nothing. The state's shape is unchanged. The golden runs that beat a dragon were recorded again.

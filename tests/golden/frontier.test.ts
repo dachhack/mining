@@ -50,7 +50,7 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
     });
   }
 
-  it('between them, they place camps, upgrade one, build a smelter, load it to smelt, load tin for bronze, make a pickaxe, make or buy the drills, mine with them, hang a lantern, reach level 4, catch animals, take plants, mine clay, sell and buy at the market, plant saplings, make hay, keep a pen that breeds, take and deliver contracts, place a deep camp, buy an axe, build a saw house and fell trees for more wood, grow maples, tap their sap and boil it into syrup at a sugar shack, press cider at a cider house, saw lumber, deliver a surface contract, pick mushrooms, fill a square with dirt, sow seeds and harvest the crops, hire miners and dig a 3 x 3 with them, build a work camp and hire a worker, see rain fill a pit, hit water and pump it out, set off gas and put out its fires, let a fire burn, meet a dragon and beat one with troops, build defenses, be raided and turn raiders away, finish a run, and go short of upkeep, so a shift has fewer taps', () => {
+  it('between them, they place camps, upgrade one, build a smelter, load it to smelt, load tin for bronze, make a pickaxe, make or buy the drills, mine with them, hang a lantern, reach level 4, catch animals, take plants, mine clay, sell and buy at the market, plant saplings, make hay, keep a pen that breeds, take and deliver contracts, place a deep camp, buy an axe, build a saw house and fell trees for more wood, grow maples, tap their sap and boil it into syrup at a sugar shack, press cider at a cider house, saw lumber, deliver a surface contract, pick mushrooms, fill a square with dirt, sow seeds and harvest the crops, hire miners and dig a 3 x 3 with them, build a work camp and hire a worker, see rain fill a pit, hit water and pump it out, set off gas and put out its fires, let a fire burn, meet a dragon and beat one with troops, meet a cave troll and beat it, build defenses, be raided and turn raiders away, finish a run, and go short of upkeep, so a shift has fewer taps', () => {
     const seen = new Set<string>();
     const fireCount = (x: FrontierState): number => x.hazards.fires.filter((f) => f).length;
     for (const name of files) {
@@ -117,8 +117,12 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
               : null;
           // Upkeep not paid: the next shift has fewer taps (owner, after the 0.22.0 build).
           if (ends && next.tapsLeft < tapsPerShift(next.inventory)) seen.add('hungry');
-          if (raid !== null && raid !== undefined)
+          if (raid !== null && raid !== undefined && !raid.troll)
             seen.add(raid.turnedAway ? 'turnedAway' : 'raided');
+          // A cave troll came in the night, and one beaten by the troops (trolls.ts).
+          if (ends && next.hazards.encounter?.hole != null) seen.add('trollCame');
+          if (raid !== null && raid !== undefined && raid.troll && raid.beaten > 0)
+            seen.add('trollBeaten');
           if (ends && fireCount(state) > 0) seen.add('burned');
           if (ends && next.hazards.dragons.length > state.hazards.dragons.length)
             seen.add('dragonCame');
@@ -158,6 +162,8 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
         'burned',
         'dragonCame',
         'dragonBeaten',
+        'trollCame',
+        'trollBeaten',
         'buildDefense',
         'raided',
         'turnedAway',

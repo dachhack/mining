@@ -476,6 +476,23 @@ describe('troops against a dragon', () => {
     expect(out.state.animals).toHaveLength(1);
   });
 
+  it('a beaten dragon drops its loot into the store (owner, on build 373)', () => {
+    // Owner: "Let's make the dragon drop some loot."
+    const landed = end(morning(field(0, 0, 1)));
+    const w = withTroops(landed, [{ x: BAIT_AT.x + 1, y: BAIT_AT.y }]);
+    const out = frontierAct(w, { kind: 'strikeDragon', troop: 1 });
+    expect(FRONTIER_DRAGON.loot.length).toBeGreaterThan(0);
+    expect(out.dragon?.loot).toEqual(FRONTIER_DRAGON.loot);
+    for (const stack of FRONTIER_DRAGON.loot) {
+      const had = w.inventory.get(stack.item) ?? 0;
+      expect(out.state.inventory.get(stack.item)).toBe(had + stack.count);
+    }
+    // One that is only hurt, or flies off, drops nothing.
+    const whole = withTroops(end(morning(field(0, 0))), [{ x: BAIT_AT.x + 1, y: BAIT_AT.y }]);
+    const hurt = frontierAct(whole, { kind: 'strikeDragon', troop: 1 });
+    expect(hurt.state.inventory).toEqual(whole.inventory);
+  });
+
   it('keeps the hits it has lost from one morning to the next', () => {
     // Two animals in the open, so it does not fly off after the first.
     const f = field();

@@ -308,6 +308,9 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.raidComing === null
       ? ''
       : `${report.raidComing.strength} marauder(s) are on the map, making for camp ${report.raidComing.campId}: "round" ends a round`,
+    report.trollCame === null
+      ? ''
+      : `a cave troll smashed its way out at ${report.trollCame.x},${report.trollCame.y} (now ${report.trollCame.depth} deep), making for camp ${report.trollCame.campId}: "round" ends a round`,
     report.trendStarted === null
       ? ''
       : `word is, demand for ${report.trendStarted.item} is ${report.trendStarted.up ? 'UP' : 'DOWN'} through shift ${report.trendStarted.until}`,
@@ -452,7 +455,7 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
     const d = outcome.state.hazards.dragons[0];
     lines.push(
       outcome.dragon?.beaten === true
-        ? `${step}: the dragon is beaten, and gone for good.`
+        ? `${step}: the dragon is beaten, and gone for good. It dropped ${outcome.dragon.loot.map((st) => `${st.count} ${itemName(st.item)}`).join(', ')}.`
         : `${step}: a hit; the dragon can take ${d?.hits ?? 0} more.`,
     );
   } else if (action.kind === 'strikeMarauder') {

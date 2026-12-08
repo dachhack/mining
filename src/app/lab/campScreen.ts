@@ -617,6 +617,11 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     coming === null
       ? ''
       : ` Marauders 🏴 are coming for camp ${coming.campId}: ${coming.strength} of them.`;
+  // A cave troll (trolls.ts): it has smashed a block of the mine already.
+  const troll =
+    report.trollCame === null
+      ? ''
+      : ` A cave troll 🧌 smashed its way out of the mine, ${report.trollCame.depth} deep, and makes for camp ${report.trollCame.campId}!`;
   // Mushrooms (owner, after the 0.17.0 build) come up some nights after rain.
   const mushrooms =
     report.mushroomsCame > 0
@@ -649,7 +654,7 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
       (t) => ` Demand for ${itemName(t.item).toLowerCase()} is back to normal.`,
     ),
   ].join('');
-  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${trends}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
+  const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${troll}${trends}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
     return `${start}. That was the last shift: the run is over.`;
   }
@@ -1648,6 +1653,13 @@ export function mountCampLab(
    * before the night scene ... It should redraw after the night scene").
    */
   let mapHeld = false;
+  /**
+   * The world as it will be in the morning, from End shift until the night
+   * is over; `null` otherwise. `world` stays the evening's until then, so
+   * nothing on the screen changes behind the night as it falls. It is what
+   * is saved meanwhile.
+   */
+  let dawn: CampWorld | null = null;
   function holdMap(on: boolean): void {
     mapHeld = on;
     canvas.dataset['held'] = String(on);
@@ -4099,7 +4111,7 @@ export function mountCampLab(
     list.append(tip, another);
     section('Playtest');
     line(
-      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades and a full store. Marauders or a dragon come every morning, never both.',
+      'Combat playtest: a level-3 camp with a barracks, a guard, an archer and a knight, a watch tower, a full pen, barricades, a pit 12 deep and a full store. Marauders, a dragon or a cave troll come every morning, never both.',
       'lab2-options-combat-about',
     );
     const combat = button('lab2-pack', '⚔️ Start the combat playtest');
@@ -5607,7 +5619,8 @@ export function mountCampLab(
     window.clearTimeout(saveTimer);
     if (!unsaved || !asGame) return;
     unsaved = false;
-    saveRun(world);
+    // In the night the run saved is the morning's (see `dawn`).
+    saveRun(dawn ?? world);
   }
 
   /** Something was done: save the run once the player pauses. */
@@ -6145,38 +6158,46 @@ export function mountCampLab(
     if (result.report === null) {
       return;
     }
-    history = emptyHistory(result.world);
-    showUndo();
-    effects = [];
-    mode = { kind: 'idle' };
-    preview = new Set();
-    // The map keeps the evening's picture until the night is over.
+    const report = result.report;
+    // Nothing on the screen changes until the night is over (owner, on build
+    // 373: "Let's have the night screen come first so there are no changes to
+    // the map or view before the night scene"): the morning's world is kept
+    // in `dawn` and shown only when the night ends. Until then the map, the
+    // HUD, the counts, the hint and the fight's cards are the evening's.
+    dawn = result.world;
     holdMap(true);
-    setWorld(result.world);
     if (asGame) {
       saveRun(result.world); // saved every shift (question 152)
     }
     // The prospectors' word comes with the night's news (prospectText.ts).
     const text =
-      shiftText(result.report, result.world.turn) +
+      shiftText(report, result.world.turn) +
       readyText(campsBefore, result.world.camps) +
       prospectsText(campProspects(result.world));
-    setHint(text, result.report.unpaid.length > 0);
     // Night (owner, after the playtest of PR #146): the state has moved on
     // already; the night only shows it. The animals slide to where they
     // stepped once it is morning.
     night?.skip();
     night = showNight(root, {
-      shift: result.report.shift,
+      shift: report.shift,
       summary: text,
-      rain: result.report.rained,
-      dragon: result.report.dragonCame,
-      raid: result.report.raidComing !== null,
+      rain: report.rained,
+      dragon: report.dragonCame,
+      raid: report.raidComing !== null || report.trollCame !== null,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {
         night = null;
+        dawn = null;
+        // The morning: the Undo history is emptied, and the world is the new one.
+        history = emptyHistory(result.world);
+        showUndo();
+        effects = [];
+        mode = { kind: 'idle' };
+        preview = new Set();
         holdMap(false);
+        setWorld(result.world);
+        setHint(text, report.unpaid.length > 0);
         noteSteps(before);
         noteFlights(dragonsBefore);
         draw(); // the morning: the map as the night left it
@@ -6238,11 +6259,17 @@ export function mountCampLab(
     ].filter((part) => part !== '');
     // With guards, the line is the orders: a phone's hint holds about 50 letters.
     const ready = guardsReady();
-    const round = `🏴 Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}`;
+    // A cave troll's fight has its own flag (trolls.ts).
+    const flag = e.hole === null ? '🏴' : '🧌';
+    const round = `${flag} Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}`;
     if (ready > 0) {
       return `${round}: ⚔️ ${ready} ready to deploy`;
     }
     if (e.troops.length > 0) return `${round}: ⚔️ tap a troop, then a square or a foe`;
+    if (e.hole !== null) {
+      const back = leaving > 0 ? 'going back to its hole' : `making for camp ${e.campId}`;
+      return `🧌 Cave troll! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${back}.`;
+    }
     return `🏴 Marauders! Round ${e.round} of ${FRONTIER_ENCOUNTER.rounds}: ${parts.join(', ')}.`;
   }
 
@@ -6456,7 +6483,14 @@ export function mountCampLab(
           at,
         });
         pickedTroop = null;
-        setHint('🐉 The dragon is beaten ⚔️. It will not be back.', false);
+        // What it dropped is in the store already (FRONTIER_DRAGON.loot): say so.
+        const loot = struck.dragon.loot
+          .map((stack) => `${stack.count} ${itemName(stack.item).toLowerCase()}`)
+          .join(', ');
+        setHint(
+          `🐉 The dragon is beaten ⚔️. It will not be back.${loot === '' ? '' : ` It dropped ${loot}.`}`,
+          false,
+        );
         showTutorial();
         openMarket();
         return;
@@ -6491,7 +6525,8 @@ export function mountCampLab(
         pickedTroop = null;
         raidedLastNight = true;
         setHint(
-          `${name} beaten ⚔️. ${raidText(struck.raid).trim()} ⚔️ Troops are back at camp.`,
+          // A troll's own line says it is beaten, and what it dropped.
+          `${struck.raid.troll ? '' : `${name} beaten ⚔️. `}${raidText(struck.raid).trim()} ⚔️ Troops are back at camp.`,
           !struck.raid.turnedAway,
         );
         showTutorial();

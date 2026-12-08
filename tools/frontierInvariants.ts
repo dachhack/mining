@@ -285,6 +285,8 @@ export function checkStep(
         now.push(depthAt(after.cube, x, y));
       }
     }
+    // The hole of a cave troll that came this night, or `null`.
+    const trollHole = endsShift ? (after.hazards.encounter?.hole ?? null) : null;
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         const i = x + w * y;
@@ -321,7 +323,10 @@ export function checkStep(
           else if (deeper) say(`filled ${x},${y}, beside a deeper square`);
           else if (campAt(after.camps, x, y) !== null) say(`filled ${x},${y}, a camp's ground`);
         } else if (!endsShift) say(`${x},${y} went from depth ${d} to ${n} without a mining tap`);
-        else if (n !== d - 1) say(`rain took ${x},${y} from depth ${d} to ${n}`);
+        else if (trollHole !== null && trollHole.x === x && trollHole.y === y) {
+          // A cave troll smashed this square's top block in the night (trolls.ts): 1 deeper.
+          if (n !== d + 1) say(`a troll took ${x},${y} from depth ${d} to ${n}`);
+        } else if (n !== d - 1) say(`rain took ${x},${y} from depth ${d} to ${n}`);
         else if (deeper || !shallower) say(`rain filled ${x},${y}, which was not a low spot`);
         else if (campAt(after.camps, x, y) !== null) say(`rain filled ${x},${y}, a camp's ground`);
         else if (after.hazards.flooded[i] === true) say(`rain filled flooded ${x},${y}`);
