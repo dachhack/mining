@@ -11,6 +11,8 @@ const base = {
   beaten: 0,
   wonBack: [],
   wounded: 0,
+  troll: false,
+  loot: [],
 };
 
 describe('the raid line of the night message', () => {

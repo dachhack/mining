@@ -32,7 +32,8 @@ function troopsSummary(raid: Raid): string {
       raid.wonBack.length > 0
         ? ` and won back ${raid.wonBack.map((st) => `${st.count} ${nameOf(st.item)}`).join(', ')}`
         : '';
-    parts.push(`Your troops ⚔️ beat ${raid.beaten}${back}.`);
+    // A beaten troll is said in the raid's own line.
+    if (!raid.troll) parts.push(`Your troops ⚔️ beat ${raid.beaten}${back}.`);
   }
   if (raid.wounded > 0) {
     parts.push(
@@ -43,6 +44,18 @@ function troopsSummary(raid: Raid): string {
 }
 
 function raidSummary(raid: Raid): string {
+  if (raid.troll) {
+    // A cave troll (trolls.ts): no strength against defenses, and nothing stolen.
+    const dropped =
+      raid.loot.length > 0
+        ? ` It dropped ${raid.loot.map((st) => `${st.count} ${nameOf(st.item)}`).join(', ')}.`
+        : '';
+    if (raid.beaten > 0) return ` The cave troll 🧌 is beaten.${dropped}`;
+    if (raid.upgradesLost === 0) {
+      return ` The cave troll 🧌 went back down its hole: it did not reach camp ${raid.campId}.`;
+    }
+    return ` The cave troll 🧌 tore down ${raid.upgradesLost === 1 ? 'an upgrade' : `${raid.upgradesLost} upgrades`} at camp ${raid.campId} and went back down its hole.`;
+  }
   const versus = `strength ${raid.strength} against ${
     raid.defense === 0 ? 'no defenses' : defenseText(raid.defense)
   }`;

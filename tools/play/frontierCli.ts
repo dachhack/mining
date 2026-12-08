@@ -308,6 +308,9 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.raidComing === null
       ? ''
       : `${report.raidComing.strength} marauder(s) are on the map, making for camp ${report.raidComing.campId}: "round" ends a round`,
+    report.trollCame === null
+      ? ''
+      : `a cave troll smashed its way out at ${report.trollCame.x},${report.trollCame.y} (now ${report.trollCame.depth} deep), making for camp ${report.trollCame.campId}: "round" ends a round`,
     report.trendStarted === null
       ? ''
       : `word is, demand for ${report.trendStarted.item} is ${report.trendStarted.up ? 'UP' : 'DOWN'} through shift ${report.trendStarted.until}`,

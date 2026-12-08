@@ -114,6 +114,10 @@ const SPRITES = {
   marauder2: { file: 'marauder-2', frames: 4, rows: 8 },
   marauder3: { file: 'marauder-3', frames: 4, rows: 8 },
   marauder4: { file: 'marauder-4', frames: 4, rows: 8 },
+  // The cave troll (owner, on build 373: "Let's have cave trolls"): the
+  // marauders' eight rows. Its "loot" row is its walk again: it carries
+  // nothing off. Made with the owner's Gemini key, as the dragons' hit rows.
+  troll: { file: 'troll', frames: 4, rows: 8 },
   // The defenders (owner: "The defenders need sprites too"), for the troops
   // of the encounters plan: a guard, an archer, a knight and a guard dog
   // (owner: "knights, dogs, guards, archers"). Rows (SPRITE_ROWS.defender):
@@ -168,6 +172,8 @@ export const MARAUDER_LOOKS: Record<MarauderKind, SpriteName> = {
   brute: 'marauder2',
   raider: 'marauder3',
   captain: 'marauder4',
+  // The cave troll (owner, on build 373): its own sheet, with the marauders' rows.
+  troll: 'troll',
 };
 /** How many dragon looks the `dragons` sheet has: each dragon keeps one, by its number. */
 export const DRAGON_LOOKS = 4;

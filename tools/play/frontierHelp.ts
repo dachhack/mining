@@ -24,6 +24,7 @@ import {
   FRONTIER_DEEP_CAMP,
   FRONTIER_FOODS,
   FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROLL,
   FRONTIER_BARRICADE,
   FRONTIER_TRENCH,
   FRONTIER_TROOPS,
@@ -58,6 +59,9 @@ import { ENGINE_VERSION } from '../../src/engine';
 function cost(stacks: { item: string; count: number }[]): string {
   return stacks.map((s) => `${s.count} ${s.item}`).join(', ');
 }
+
+/** The cave troll's numbers (FRONTIER_MARAUDER_KINDS). */
+const TROLL_KIND = FRONTIER_MARAUDER_KINDS.find((d) => d.kind === 'troll');
 
 export function frontierHelpText(): string {
   const s = FRONTIER_SHIFT;
@@ -128,11 +132,15 @@ export function frontierHelpText(): string {
     '  A tap on a dragon does nothing; a sword no longer drives one off.',
     `  Marauders: from shift ${FRONTIER_RAID.fromShift}, about ${Math.round(FRONTIER_RAID.chance * 100)}% of nights they come for one camp at random, 1 to ${FRONTIER_RAID.strengthChances.length} of them`,
     `  (${FRONTIER_RAID.strengthChances.map((p, k) => `${k + 1}: ${Math.round(p * 100)}%`).join(', ')}). They stand on the map's edge and the day waits: "round" ends a round (no tap),`,
-    `  and each walks to the camp. Kinds (${FRONTIER_MARAUDER_KINDS.map((d) => `${d.kind}: ${d.hits} hit(s), ${d.steps} steps, strikes for ${d.strike}`).join('; ')}). Its defenses turn away one for each level. Each one that gets in steals ` +
+    `  and each walks to the camp. Kinds (${FRONTIER_MARAUDER_KINDS.filter((d) => d.weight > 0)
+      .map((d) => `${d.kind}: ${d.hits} hit(s), ${d.steps} steps, strikes for ${d.strike}`)
+      .join('; ')}). Its defenses turn away one for each level. Each one that gets in steals ` +
       `${Math.round(FRONTIER_RAID.stealShare * 100)}% of each stack (never coins or tools),`,
     `  Guards: "barracks N" builds a barracks at camp N of level ${FRONTIER_BARRACKS.minLevel} or more (${cost(FRONTIER_BARRACKS.cost)}); "guard N" hires a guard there (${FRONTIER_GUARD.coins} coins and a sword; up to ${FRONTIER_BARRACKS.capacity}; each eats ${FRONTIER_GUARD.foodEach} food when the crew eats).`,
     `  "archer N" and "knight N" hire the other kinds; the barracks holds ${FRONTIER_BARRACKS.capacity} troops in all. ${HIRED_KINDS.map((k) => `${FRONTIER_TROOPS[k].name}: ${FRONTIER_TROOPS[k].coins} coins and ${cost(FRONTIER_TROOPS[k].cost)}; takes ${FRONTIER_TROOPS[k].hits} hit(s), moves ${FRONTIER_TROOPS[k].steps} squares, strikes for ${FRONTIER_TROOPS[k].strike} up to ${FRONTIER_TROOPS[k].range} away`).join('. ')}.`,
     `  "deploy N X,Y archer" (or knight) deploys that kind.`,
+    `  Cave trolls: with a square dug ${FRONTIER_TROLL.fromDepth} deep or more, about ${Math.round(FRONTIER_TROLL.chance * 100)}% of nights with no other fight one smashes the top block of such a square (lost) and comes out. It is fought as a raid of one: ${TROLL_KIND?.hits ?? 0} hits, ${TROLL_KIND?.steps ?? 0} steps, strikes for ${TROLL_KIND?.strike ?? 0}.`,
+    `  Defenses do not turn it away. At the camp it tears down ${FRONTIER_TROLL.upgradesTorn} upgrades and steals nothing, then walks back to its hole. Beaten, it drops ${cost(FRONTIER_TROLL.loot)}.`,
     `  Guard dogs: a camp with defenses at level ${FRONTIER_DOGS.defenseLevel} or more has ${FRONTIER_DOGS.count}, not hired and not fed; "deploy N X,Y dog" deploys one (takes ${FRONTIER_DOG.hits} hits, moves ${FRONTIER_DOG.steps} squares, strikes for ${FRONTIER_DOG.strike}; a beaten one rests ${FRONTIER_DOG.woundedShifts} shifts).`,
     `  Fieldworks: "barricade X,Y" (${cost(FRONTIER_BARRICADE.cost)}; X on the map) is not walked through: marauders go round it, or with no way at all break it (${FRONTIER_BARRICADE.hits} hits) as they bridge water or a tree (a round each).`,
     `  "trench X,Y" (${cost(FRONTIER_TRENCH.cost)}; U on the map) stops a marauder that steps into it for the round.`,

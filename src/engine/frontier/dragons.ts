@@ -251,6 +251,7 @@ function fightOf(dragon: DragonFight): FrontierEncounter {
     wonBack: [],
     bridged: [],
     breaking: [],
+    hole: null,
   };
 }
 

@@ -297,6 +297,18 @@ The owner (2026-11-24): "Marauders can come and steal things from your camps and
 
 - **Guard dogs** (owner, on build 367: "Let's have a level of camp defenses come with guard dogs"; decision note 0121; engine 0.53.0; `FRONTIER_DOGS`, `FRONTIER_DOG`): a camp whose defenses are at level 2, the **stone wall**, or more has guard dogs [Decided: asked, "Stone wall, level 2"]. They **fight as free troops** [Decided: asked, "Fight as free troops"]: deployed and ordered like a guard in a raid or a dragon's morning, with no barracks, no hiring and no food. They do not count against the barracks' 3. As a raid never takes defenses down, it never takes the dogs. All [Default] (question 235): [Default] 2 dogs a camp; a dog takes 2 hits, moves 7 squares a round, and strikes for 1 on the 8 squares round it; a beaten dog rests 2 shifts and is then back.
 
+### 4.9 Cave trolls [Decided; numbers Default]
+
+The owner (2026-12-08, on build 373): "Let's have cave trolls demolish a mine able block at level 12 or lower and appear at night." Decision note 0122; engine 0.55.0; `FRONTIER_TROLL` and the `troll` kind of `FRONTIER_MARAUDER_KINDS`; code in `src/engine/frontier/trolls.ts`.
+
+- **When** [Decided: at night, from a square dug 12 deep or more]: at End shift, if some square is dug [Default] 12 deep or more (`fromDepth`), and no dragon or marauders are coming, a cave troll comes on [Default] 1 night in 8 (`chance`; question 238). The troll is rolled for first: on its night no dragon or raid is rolled, so a morning still has one fight or none. Not on the run's last night.
+- **The block** [Decided: asked, "Lost"]: it smashes the top block of one such square, drawn at random, and stands in the hole. The block is gone with whatever it held: nothing goes to the store. It never smashes the old hold's masonry, a hoard, a keystone or an heirloom (`spares`; question 239), nor a square under water or under a camp. It smashes only a block that could be mined ("a mine able block"): the level rule must allow it, so no neighbour of the square is shallower and the square ends at most 1 deeper than each of them.
+- **The fight** [Decided: asked, "Smash the camp"]: in the morning it is fought in rounds like a raid of one (section 4.8), with the same troops, orders and counterattacks. A troll takes [Default] 8 hits, steps 2 squares a round and strikes for 2. It walks to the nearest camp it has a way to.
+- **Defenses do not turn it away** [Default; question 237]: only troops stop it.
+- **At the camp** it tears down [Default] 2 of the camp's upgrades (`upgradesTorn`), in the order a raid takes them, and steals nothing. Then it walks back to its hole, and is gone when it gets there (or when the rounds run out).
+- **Beaten**, it drops [Default] 60 coins and 2 crystal into the store (`loot`).
+- **The combat playtest** has a pit 7 squares square dug 12 deep, 8 squares from its camp, and there a troll comes on 1 night in 3 (`playtestChance`), drawn before the raid or the dragon.
+
 ## 5. The crew
 
 There is no avatar. The crew is abstract: it has no position, and it does the work the player taps.

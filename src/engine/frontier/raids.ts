@@ -115,6 +115,10 @@ export interface Raid {
   beaten: number;
   wonBack: ItemStack[];
   wounded: number;
+  /** True if it was a cave troll's raid (trolls.ts): it steals nothing, and defenses do not turn it away. */
+  troll: boolean;
+  /** What a beaten troll dropped into the store (FRONTIER_TROLL.loot), or nothing. */
+  loot: ItemStack[];
 }
 
 /**
@@ -198,6 +202,8 @@ export function raidCamp(
     beaten: 0,
     wonBack: [],
     wounded: 0,
+    troll: false,
+    loot: [] as ItemStack[],
   };
   if (shortfall <= 0) {
     return { state, raid: { ...base, turnedAway: true } };

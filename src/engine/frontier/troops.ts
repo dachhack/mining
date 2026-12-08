@@ -42,6 +42,7 @@ import {
   FRONTIER_BARRACKS,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROLL,
   FRONTIER_TROOPS,
   FRONTIER_DOGS,
   HIRED_KINDS,
@@ -650,6 +651,12 @@ export function strikeMarauder(
   }
   // Beaten: its loot goes back into the store.
   const inventory = new Map(state.inventory);
+  // A beaten cave troll drops its own loot there too (FRONTIER_TROLL.loot).
+  if (marauder.kind === 'troll') {
+    for (const stack of FRONTIER_TROLL.loot) {
+      inventory.set(stack.item, (inventory.get(stack.item) ?? 0) + stack.count);
+    }
+  }
   const wonBack = new Map(e.wonBack.map((s) => [s.item as string, s.count]));
   for (const stack of marauder.loot) {
     inventory.set(stack.item, (inventory.get(stack.item) ?? 0) + stack.count);

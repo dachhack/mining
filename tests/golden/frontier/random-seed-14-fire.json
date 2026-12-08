@@ -4,7 +4,7 @@
   "engineVersion": "0.55.0",
   "seed": 14,
   "stepCount": 1433,
-  "expectedHash": "66de668abf4d0e4c",
+  "expectedHash": "1a53a9746b5f8028",
   "steps": [
     "digArea 22,21",
     "tap 17,20",

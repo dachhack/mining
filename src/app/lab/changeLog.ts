@@ -20,9 +20,12 @@ export interface ChangeLogEntry {
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
     version: '0.55.0',
-    title: 'Dragon loot',
+    title: 'Cave trolls, and dragon loot',
     points: [
+      'Dig 12 deep and a cave troll may smash its way out at night: the block it breaks is lost.',
+      'It walks to your camp through any defenses and tears down 2 upgrades. Beat it for loot.',
       'A beaten dragon drops its hoard into your store: 100 coins, 2 gold ingots and a ruby.',
+      'The night comes first: nothing on the screen changes until the night is over.',
     ],
   },
   {

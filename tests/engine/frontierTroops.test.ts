@@ -481,7 +481,12 @@ describe('orders in an encounter', () => {
         expect(m.hits).toBe(marauderDef(m.kind).hits);
       }
     }
-    expect([...seen].sort()).toEqual(FRONTIER_MARAUDER_KINDS.map((d) => d.kind).sort());
+    // (All but the cave troll, which never comes with a raid: its weight is 0.)
+    expect([...seen].sort()).toEqual(
+      FRONTIER_MARAUDER_KINDS.filter((d) => d.weight > 0)
+        .map((d) => d.kind)
+        .sort(),
+    );
     // A thief leaving runs further in a round than a brute.
     for (const kind of ['thief', 'brute'] as const) {
       const w = must(battle(0, [{ x: MID + 3, y: MID, leaving: true, kind }]), {

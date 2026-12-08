@@ -22,6 +22,8 @@ import {
   startDragonFight,
   createCombatPlaytest,
   startRaid,
+  startTrollRaid,
+  trollHoles,
   troopPath,
   troopReach,
 } from '../../src/engine';
@@ -562,6 +564,36 @@ test('a fight shows only after the night: nothing changes behind the night as it
   await expect(hud).toHaveAttribute('data-shift', '2');
   await expect(button).toHaveText('Next round');
   await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+});
+
+test('a cave troll comes out of the mine and is fought like a raid (owner, on build 373)', async ({
+  page,
+}) => {
+  // Owner: "Let's have cave trolls demolish a mine able block at level 12 or
+  // lower and appear at night." The combat playtest has a pit 12 deep.
+  const start = createCombatPlaytest(7);
+  const hole = trollHoles(start)[0];
+  const camp = start.camps[0];
+  if (hole === undefined || camp === undefined) throw new Error('no hole');
+  const state = startTrollRaid(start, { ...hole, campId: camp.id });
+  const canvas = await openGame(page, state);
+  // The fight is the raid's: the deploy card, Next round, one foe on the map.
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  const button = page.getByTestId('lab2-end-shift');
+  await expect(button).toHaveText('Next round');
+  await expect(canvas).toHaveAttribute('data-marauders', `${hole.x},${hole.y}`);
+  await expect(page.getByTestId('lab-hint')).toContainText('🧌');
+  // Fight with nobody deployed: the hint says whose fight it is, and the troll walks.
+  await page.getByTestId('lab2-deploy-done').click();
+  await button.click();
+  await expect(canvas).not.toHaveAttribute('data-marauders', `${hole.x},${hole.y}`);
+  // Played out with no troops, it reaches the camp, tears things down and goes home.
+  for (let round = 2; round <= FRONTIER_ENCOUNTER.rounds; round += 1) {
+    if ((await button.textContent()) !== 'Next round') break;
+    await button.click();
+  }
+  await expect(button).toHaveText('End shift');
+  await expect(page.getByTestId('lab-hint')).toContainText('cave troll');
 });
 
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({

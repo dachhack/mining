@@ -36,11 +36,13 @@ import {
   FRONTIER_BARRICADE,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
+  FRONTIER_TROLL,
   FRONTIER_TROOPS,
 } from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
 import type { RngState } from '../rng';
+import { stripCamp } from './fire';
 import { plunder } from './raids';
 import type { Raid } from './raids';
 import { stepCost, strikePower } from './tactics';
@@ -132,6 +134,11 @@ function stepsToCamp(
   );
 }
 
+/** How many steps (x, y) is from camp `campId` over open ground, or -1 if there is no way (for trolls.ts). */
+export function wayToCamp(state: FrontierState, campId: number, x: number, y: number): number {
+  return stepsToCamp(state, campId, [])[x + state.cube.size.x * y] ?? -1;
+}
+
 /** What marauders of kind `kind` can do (FRONTIER_MARAUDER_KINDS). */
 export function marauderDef(kind: MarauderKind): MarauderKindDef {
   const def = FRONTIER_MARAUDER_KINDS.find((d) => d.kind === kind);
@@ -212,6 +219,7 @@ export function startRaid(
     wonBack: [],
     bridged: [],
     breaking: [],
+    hole: null,
   };
   return { ...state, hazards: { ...state.hazards, encounter } };
 }
@@ -247,11 +255,21 @@ function marauderWalk(
   marauder: FrontierMarauder,
 ): MarauderWalk | null {
   const width = state.cube.size.x;
+  const hole = e.hole;
   // A looted camp is still the same camp, but the marauder before may have
   // bridged water or broken a barricade: the tables are worked out each time.
   const table = (breach: boolean): number[] =>
     marauder.leaving
-      ? stepsTo(state, (gx, gy) => onEdge(state, gx, gy), e.bridged, breach)
+      ? stepsTo(
+          state,
+          // A troll goes back to its hole (trolls.ts); a marauder to the map's edge.
+          (gx, gy) =>
+            hole !== null && marauder.kind === 'troll'
+              ? gx === hole.x && gy === hole.y
+              : onEdge(state, gx, gy),
+          e.bridged,
+          breach,
+        )
       : stepsToCamp(state, e.campId, e.bridged, breach);
   let { x, y } = marauder;
   let far = table(false);
@@ -399,13 +417,16 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
       e = { ...e, stolen: addStacks(e.stolen, marauder.loot) };
       continue;
     }
-    // At the camp. Its defenses turn away one marauder for each level.
+    // At the camp. Its defenses turn away one marauder for each level
+    // (never a troll: it goes through walls).
     const camp = next.camps.find((c) => c.id === e.campId);
-    if (camp === undefined || e.turnedAway < camp.defense) {
+    const troll = marauder.kind === 'troll';
+    if (camp === undefined || (!troll && e.turnedAway < camp.defense)) {
       e = { ...e, turnedAway: e.turnedAway + 1 };
       continue;
     }
-    const looted = plunder(next, e.campId, 1);
+    // A marauder loots; a troll only tears things down (trolls.ts).
+    const looted = troll ? smash(next, camp.id) : plunder(next, e.campId, 1);
     next = looted.state;
     // A barracks it tore down takes its troops with it, those on the map too
     // (not the dogs: their home is the camp's defenses).
@@ -444,8 +465,27 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     beaten: e.beaten,
     wonBack: e.wonBack,
     wounded: e.wounded + wounded,
+    troll: e.hole !== null,
+    // A beaten troll's loot went into the store when it fell (troops.ts).
+    loot: e.hole !== null && e.beaten > 0 ? FRONTIER_TROLL.loot.map((s) => ({ ...s })) : [],
   };
   return { state: { ...next, hazards: { ...next.hazards, encounter: null } }, raid };
+}
+
+/** A troll at camp `campId`: FRONTIER_TROLL.upgradesTorn of its upgrades torn down, nothing stolen. */
+function smash(
+  state: FrontierState,
+  campId: number,
+): { state: FrontierState; stolen: ItemStack[]; upgradesLost: number; animalsTaken: number } {
+  const camp = state.camps.find((c) => c.id === campId);
+  if (camp === undefined) return { state, stolen: [], upgradesLost: 0, animalsTaken: 0 };
+  const stripped = stripCamp(camp, FRONTIER_TROLL.upgradesTorn);
+  return {
+    state: { ...state, camps: state.camps.map((c) => (c.id === campId ? stripped.camp : c)) },
+    stolen: [],
+    upgradesLost: stripped.taken,
+    animalsTaken: stripped.animalsLost,
+  };
 }
 
 /**
