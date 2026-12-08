@@ -1869,6 +1869,16 @@ export const FRONTIER_DRAGON = {
   passes: 3,
   hits: 6,
   strike: 1,
+  /**
+   * What a beaten dragon drops, straight into the store (owner, on build
+   * 373: "Let's make the dragon drop some loot"): its hoard. One that flies
+   * off drops nothing.
+   */
+  loot: [
+    { item: 'coin', count: 100 },
+    { item: 'goldIngot', count: 2 },
+    { item: 'ruby', count: 1 },
+  ] as ItemStack[],
   campChance: 1 / 20,
   /**
    * With no animal in the open: the chance it goes for the animals in an

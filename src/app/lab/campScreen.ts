@@ -6456,7 +6456,14 @@ export function mountCampLab(
           at,
         });
         pickedTroop = null;
-        setHint('🐉 The dragon is beaten ⚔️. It will not be back.', false);
+        // What it dropped is in the store already (FRONTIER_DRAGON.loot): say so.
+        const loot = struck.dragon.loot
+          .map((stack) => `${stack.count} ${itemName(stack.item).toLowerCase()}`)
+          .join(', ');
+        setHint(
+          `🐉 The dragon is beaten ⚔️. It will not be back.${loot === '' ? '' : ` It dropped ${loot}.`}`,
+          false,
+        );
         showTutorial();
         openMarket();
         return;

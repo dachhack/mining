@@ -452,7 +452,7 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
     const d = outcome.state.hazards.dragons[0];
     lines.push(
       outcome.dragon?.beaten === true
-        ? `${step}: the dragon is beaten, and gone for good.`
+        ? `${step}: the dragon is beaten, and gone for good. It dropped ${outcome.dragon.loot.map((st) => `${st.count} ${itemName(st.item)}`).join(', ')}.`
         : `${step}: a hit; the dragon can take ${d?.hits ?? 0} more.`,
     );
   } else if (action.kind === 'strikeMarauder') {

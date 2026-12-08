@@ -19,6 +19,13 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.55.0',
+    title: 'Dragon loot',
+    points: [
+      'A beaten dragon drops its hoard into your store: 100 coins, 2 gold ingots and a ruby.',
+    ],
+  },
+  {
     version: '0.54.0',
     title: 'A raid ends with its last marauder',
     points: [
