@@ -938,6 +938,16 @@ export function mountCampLab(
   const lastStrike = new Map<number, { x: number; y: number; at: number }>();
   /** When each marauder was last hit: it plays its hit frames. */
   const lastHit = new Map<number, number>();
+  /** When each troop was last hurt: it plays its hit frames too (owner, on build 367: "Receive damage"). */
+  const lastTroopHurt = new Map<number, number>();
+  /** Note every troop of `after` with fewer hits than it had in `before`. */
+  function noteTroopHurt(before: FrontierTroop[], after: FrontierTroop[]): void {
+    const at = performance.now();
+    for (const troop of after) {
+      const was = before.find((t) => t.id === troop.id);
+      if (was !== undefined && troop.hits < was.hits) lastTroopHurt.set(troop.id, at);
+    }
+  }
   /** Where each marauder stood before the last round, and when it ended: it walks from there (encounters). */
   const lastMarch = new Map<number, { x: number; y: number; at: number }>();
 
@@ -1580,6 +1590,7 @@ export function mountCampLab(
       [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
+      [...lastTroopHurt.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     const preview = (mode.kind === 'placing' && mode.target !== null) || held !== null;
     const stillKey: unknown[] = [
@@ -2133,6 +2144,11 @@ export function mountCampLab(
         row = rows.attack;
         frame = Math.min(3, Math.floor(((now - struck.at) / CAMP_LOOK.strikeMs) * 4));
         mirror = struck.x < troop.x;
+      } else if (now - (lastTroopHurt.get(troop.id) ?? -Infinity) < CAMP_LOOK.strikeMs) {
+        // Just hurt: its hit frames, for a moment, as a marauder's are.
+        const hurtAge = now - (lastTroopHurt.get(troop.id) ?? 0);
+        row = rows.hit;
+        frame = Math.min(3, Math.floor((hurtAge / CAMP_LOOK.strikeMs) * 4));
       } else if (walking) {
         const dx = stepTo.x - stepFrom.x;
         const dy = stepTo.y - stepFrom.y;
@@ -3166,6 +3182,7 @@ export function mountCampLab(
       [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
+      [...lastTroopHurt.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
     return effects.length > 0 || sliding || (mode.kind === 'placing' && mode.target !== null);
   });
@@ -6156,6 +6173,8 @@ export function mountCampLab(
 
   /** The world after an order to a troop: orders cannot be undone, and are saved at once. */
   function afterOrder(next: CampWorld): void {
+    // A troop struck back at by the foe it hit shows it.
+    noteTroopHurt(world.hazards.encounter?.troops ?? [], next.hazards.encounter?.troops ?? []);
     history = emptyHistory(next);
     showUndo();
     setWorld(next);
@@ -6575,6 +6594,8 @@ export function mountCampLab(
       }
     }
     if (!troopsNow.some((t) => t.id === pickedTroop)) pickedTroop = null;
+    // Those hurt this round and still standing show it.
+    noteTroopHurt(troopsBefore, troopsNow);
     cues.start();
     if (asGame) saveRun(result.world);
     if (fightBefore !== null) {
