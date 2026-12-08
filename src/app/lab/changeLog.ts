@@ -20,10 +20,11 @@ export interface ChangeLogEntry {
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
     version: '0.51.0',
-    title: 'A dragon attacks after a raid',
+    title: 'A raid or a dragon, never both',
     points: [
-      'When marauders raid and a dragon is on the map, the dragon attacks once the raid is over.',
-      'Before, it waited a day at the edge of the map, where no troop could strike it.',
+      'Marauders no longer raid on a morning a dragon is on the map: that morning is its fight.',
+      'Before, the dragon waited a day at the edge of the map, where no troop could strike it.',
+      'The combat playtest picks one at random each night: marauders or a dragon.',
       'A camp with a barracks shows it on the map, below the tent.',
       "Taking back a troop's move is a small Undo chip in the corner.",
     ],

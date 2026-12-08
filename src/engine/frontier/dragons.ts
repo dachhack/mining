@@ -11,9 +11,10 @@
 //   in at a square of the map's edge with a chance of FRONTIER_DRAGON.chance.
 //   A dragon does nothing else at night, and nothing between taps.
 // - Every morning a dragon is on the map it attacks in an encounter
-//   (`startDragonFight`); on a morning marauders raid, once their raid is
-//   over (shift.ts; since engine 0.51.0: before, it waited a day, on the map
-//   where no troop could strike it). The shift is paused as in a raid, and the
+//   (`startDragonFight`). Marauders never raid on such a morning (raids.ts,
+//   since engine 0.51.0; before, the raid went first and the dragon waited a
+//   day, on the map where no troop could strike it; owner, on build 361:
+//   "Let's never have both happen"). The shift is paused as in a raid, and the
 //   player's troops are deployed, step and strike in the same way (troops.ts).
 // - It makes FRONTIER_DRAGON.passes attacks. For each:
 //   1. a round **circling** on its edge square with its target marked;
@@ -55,7 +56,7 @@
 // The rolls use the night's generator (the first target) and the state's own
 // (the later ones). The numbers are in src/data/frontier.ts.
 
-import { FRONTIER_DRAGON, FRONTIER_TROOPS } from '../../data/frontier';
+import { FRONTIER_DRAGON, FRONTIER_PLAYTEST, FRONTIER_TROOPS } from '../../data/frontier';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
 import { coverLevels } from './camps';
@@ -500,14 +501,22 @@ export function nightOfDragons(state: FrontierState, rng: RngState): DragonNight
   const width = state.cube.size.x;
   const height = state.cube.size.y;
   const { dragons, nextDragonId } = state.hazards;
-  // A combat playtest has a dragon on the map every morning (playtest.ts).
-  const combat = state.playtest === 'combat';
-  const fromShift = combat ? 1 : FRONTIER_DRAGON.fromShift;
-  const chance = combat ? 1 : FRONTIER_DRAGON.chance;
-  if (
-    state.shift < fromShift ||
+  if (state.playtest === 'combat') {
+    // A combat playtest draws one fight for every morning (owner, on build
+    // 361: "let's just randomly pick one each shift"): the marauders' with
+    // chance FRONTIER_PLAYTEST.raidChance, else a dragon's.
+    if (nextFloat(rng) < FRONTIER_PLAYTEST.raidChance) {
+      // The marauders' morning: a dragon still on the map flies off in the
+      // night, so the two never meet (raids.ts `rollRaid` then raids).
+      if (dragons.length === 0) return { state, came: false };
+      return { state: { ...state, hazards: { ...state.hazards, dragons: [] } }, came: false };
+    }
+    // The dragon's morning: the one on the map, or a new one flies in (below).
+    if (dragons.length > 0) return { state, came: false };
+  } else if (
+    state.shift < FRONTIER_DRAGON.fromShift ||
     dragons.length >= FRONTIER_DRAGON.most ||
-    nextFloat(rng) >= chance
+    nextFloat(rng) >= FRONTIER_DRAGON.chance
   ) {
     return { state, came: false };
   }

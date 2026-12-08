@@ -11,8 +11,9 @@ import {
   FRONTIER_GUARD,
   FRONTIER_MARKET,
   FRONTIER_RECIPES,
+  FRONTIER_RAID,
 } from '../../src/data/frontier';
-import { frontierAct, previewTap, startDragonFight, startRaid } from '../../src/engine';
+import { frontierAct, previewTap, rollRaid, startDragonFight, startRaid } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { nightOfDragons } from '../../src/engine/frontier/dragons';
 import { GRASS } from '../../src/engine/frontier/state';
@@ -150,34 +151,23 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     expect(startDragonFight(raided, createRng(1))).toBe(raided);
   });
 
-  it('comes the same morning, once the raid is over (owner, on build 361)', () => {
+  it('marauders never raid on a morning a dragon is on the map (owner, on build 361)', () => {
     // Owner: "Can't attack the dragon and he stuck around when the combat
-    // was over and bandits were gone." Until engine 0.51.0 the dragon waited
-    // a day when a raid came, on the map all day where no troop could strike it.
-    let w = startRaid(field(1), 1, 1, createRng(7));
-    let raid = undefined;
-    for (let i = 0; i < 40 && raid === undefined; i += 1) {
-      expect(w.hazards.encounter?.kind).toBe('raid');
-      const out = frontierAct(w, { kind: 'endRound' });
-      w = out.state;
-      raid = out.raid;
+    // was over and bandits were gone", then: "Let's never have both happen."
+    // Until engine 0.51.0 the raid went first and the dragon waited a day,
+    // on the map where no troop could strike it.
+    const w = { ...field(1), shift: FRONTIER_RAID.fromShift, inventory: new Map([['wood', 9]]) };
+    const calm = { ...w, hazards: { ...w.hazards, dragons: [] } };
+    let raids = 0;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      // With the dragon: its morning, whatever the night rolls.
+      expect(rollRaid(w, createRng(seed))).toBeNull();
+      const out = frontierAct({ ...w, rng: createRng(seed) }, { kind: 'endShift' });
+      expect(out.state.hazards.encounter?.kind, `seed ${seed}`).toBe('dragon');
+      // Without it, the same rolls do bring raids.
+      if (rollRaid(calm, createRng(seed)) !== null) raids += 1;
     }
-    expect(raid).toBeDefined();
-    const e = w.hazards.encounter;
-    expect(e?.kind).toBe('dragon');
-    expect(e?.dragon).toMatchObject({ phase: 'circling', passesLeft: FRONTIER_DRAGON.passes });
-    expect(e?.round).toBe(1);
-    // The troops went home after the raid, and are deployed again.
-    expect(e?.troops).toEqual([]);
-  });
-
-  it('a raid with no dragon on the map ends the encounter', () => {
-    const w0 = field(1);
-    let w = startRaid({ ...w0, hazards: { ...w0.hazards, dragons: [] } }, 1, 1, createRng(7));
-    for (let i = 0; i < 40 && w.hazards.encounter !== null; i += 1) {
-      w = frontierAct(w, { kind: 'endRound' }).state;
-    }
-    expect(w.hazards.encounter).toBeNull();
+    expect(raids).toBeGreaterThan(0);
   });
 
   it('each pass: a round circling, it lands on its target for a round, then it eats it', () => {

@@ -2165,9 +2165,9 @@ export const TROOP_KINDS: TroopKind[] = ['guard', 'archer', 'knight'];
  * camp up to `campLevel` with a barracks, a lantern, a watch tower, a pen holding
  * `penned` animals, the `troops` hired, and `barricades` barricades
  * `barricadeReach` squares out from the camp, and fills the store with
- * `inventory`. Then every morning brings a fight, from the first night: a
- * dragon flies in whenever none is on the map, and marauders raid with
- * chance `raidChance` (a morning without them is the dragon's).
+ * `inventory`. Then every morning brings one fight, from the first night,
+ * drawn each night: the marauders' with chance `raidChance`, else a dragon's
+ * (never both: owner, on build 361).
  */
 export const FRONTIER_PLAYTEST = {
   raidChance: 0.5,

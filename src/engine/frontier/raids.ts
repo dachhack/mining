@@ -28,12 +28,7 @@
 // src/data/frontier.ts.
 
 import type { ItemStack } from '../../data';
-import {
-  FRONTIER_DEFENSE,
-  FRONTIER_DEFENSE_MIN_LEVEL,
-  FRONTIER_PLAYTEST,
-  FRONTIER_RAID,
-} from '../../data/frontier';
+import { FRONTIER_DEFENSE, FRONTIER_DEFENSE_MIN_LEVEL, FRONTIER_RAID } from '../../data/frontier';
 import { depthAt } from '../heightmap';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
@@ -131,12 +126,16 @@ export function rollRaid(
   state: FrontierState,
   rng: RngState,
 ): { campId: number; strength: number } | null {
-  // A combat playtest raids from the first night, at its own odds (playtest.ts).
+  // Never on a morning a dragon is on the map: that morning is the dragon's
+  // (owner, on build 361: "Let's never have both happen"). No roll is made.
+  if (state.hazards.dragons.length > 0) return null;
+  // A combat playtest has a fight every morning from the first: the night's
+  // dragons (dragons.ts `nightOfDragons`, which runs first) drew which, and
+  // with no dragon on the map the morning is the marauders'.
   const combat = state.playtest === 'combat';
   const fromShift = combat ? 1 : FRONTIER_RAID.fromShift;
-  const chance = combat ? FRONTIER_PLAYTEST.raidChance : FRONTIER_RAID.chance;
   if (state.shift < fromShift || state.camps.length === 0) return null;
-  if (nextFloat(rng) >= chance) return null;
+  if (!combat && nextFloat(rng) >= FRONTIER_RAID.chance) return null;
   const camp = state.camps[nextInt(rng, state.camps.length)];
   if (camp === undefined) return null;
   return { campId: camp.id, strength: drawRaidStrength(rng) };
