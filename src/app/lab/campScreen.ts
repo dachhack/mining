@@ -1427,7 +1427,7 @@ export function mountCampLab(
   let drawnView = '';
   /** How many times the ground has been drawn, and whether last time it was all of it or a part: for the e2e tests. */
   let groundDraws = 0;
-  let groundDrawn: 'all' | 'part' = 'all';
+  let groundDrawn: 'all' | 'part' | 'strip' = 'all';
   /** The timer that draws the ground again once a pan stops. */
   let settleTimer = 0;
 
@@ -1518,7 +1518,77 @@ export function mountCampLab(
     if (ctx === null) {
       return;
     }
-    if (viewKey !== drawnView || tooFar || (settle && moved)) {
+    // A pan with the same zoom and canvas: the picture is shifted by whole
+    // device pixels and only the strips the shift bared are drawn (owner, on
+    // build 377: "Game is slowing down again on the full map"; drawing the
+    // whole ground each time a pan crossed the margin was the longest pause
+    // measured). The ground's camera moves by exactly the shift, so what is
+    // kept and what is drawn line up; it may then differ from the real camera
+    // by under half a device pixel, which the copy each frame rounds away.
+    let shifted = false;
+    if (viewKey === drawnView && (tooFar || (settle && moved))) {
+      const dx = Math.round(shiftX * ratio);
+      const dy = Math.round(shiftY * ratio);
+      if (dx === 0 && dy === 0) {
+        shifted = true; // under half a device pixel: nothing to do
+      } else if (Math.abs(dx) < ground.width && Math.abs(dy) < ground.height && c > 0) {
+        shifted = true;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        // "copy" replaces every pixel: what the shift bares is left clear.
+        ctx.globalCompositeOperation = 'copy';
+        ctx.drawImage(ground, dx, dy);
+        ctx.restore();
+        groundCamera = {
+          ...groundCamera,
+          x: groundCamera.x - dx / (ratio * c),
+          y: groundCamera.y - dy / (ratio * c),
+        };
+        groundDraws += 1;
+        groundDrawn = 'strip';
+        // The bared strips, in device pixels: one down a side, one along the top or bottom.
+        const strips: { left: number; top: number; w: number; h: number }[] = [];
+        if (dx !== 0) {
+          strips.push({
+            left: dx > 0 ? 0 : ground.width + dx,
+            top: 0,
+            w: Math.abs(dx),
+            h: ground.height,
+          });
+        }
+        if (dy !== 0) {
+          strips.push({
+            left: 0,
+            top: dy > 0 ? 0 : ground.height + dy,
+            w: ground.width,
+            h: Math.abs(dy),
+          });
+        }
+        atGroundCamera(() => {
+          for (const strip of strips) {
+            // The squares the strip touches: device pixels back to squares.
+            const squareX = (px: number): number =>
+              groundCamera.x + (px / ratio - GROUND_MARGIN) / c;
+            const squareY = (py: number): number =>
+              groundCamera.y + (py / ratio - GROUND_MARGIN) / c;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.beginPath();
+            ctx.rect(strip.left, strip.top, strip.w, strip.h);
+            ctx.clip();
+            ctx.setTransform(ratio, 0, 0, ratio, GROUND_MARGIN * ratio, GROUND_MARGIN * ratio);
+            drawGroundOn(ctx, {
+              x0: Math.floor(squareX(strip.left)) - GROUND_SPILL,
+              y0: Math.floor(squareY(strip.top)) - GROUND_SPILL,
+              x1: Math.ceil(squareX(strip.left + strip.w)) + GROUND_SPILL,
+              y1: Math.ceil(squareY(strip.top + strip.h)) + GROUND_SPILL,
+            });
+            ctx.restore();
+          }
+        });
+      }
+    }
+    if (viewKey !== drawnView || (!shifted && (tooFar || (settle && moved)))) {
       // All of it, for the camera as it is now.
       if (ground.width !== pixelWidth || ground.height !== pixelHeight) {
         ground.width = pixelWidth;
@@ -1676,7 +1746,9 @@ export function mountCampLab(
     const ratio = window.devicePixelRatio || 1;
     drawGround(ready.width, ready.height, ratio, settle);
     const off = groundShift();
-    if (Math.abs(off.x) > GROUND_STILL || Math.abs(off.y) > GROUND_STILL) {
+    // Under half a device pixel is where a shifted ground rests (see `drawGroundTall`).
+    const rest = 0.5 / ratio + GROUND_STILL;
+    if (Math.abs(off.x) > rest || Math.abs(off.y) > rest) {
       // Panning: once the camera stops, draw the ground for where it stopped.
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
@@ -1777,6 +1849,8 @@ export function mountCampLab(
 
   /** The picture of what stands still, as last drawn; what it was drawn for; and what the last frame was drawn for. */
   const still = document.createElement('canvas');
+  /** A small canvas a figure down a pit is drawn and dimmed on, before it is copied to the map. */
+  const pitScratch = document.createElement('canvas');
   let stillFor: unknown[] = [];
   let stillSeen: unknown[] = [];
   /** The map's gestures, once attached (at the end of this function). */
@@ -2021,7 +2095,7 @@ export function mountCampLab(
       y: number,
       cx: number,
       cy: number,
-      draw: (size: number) => void,
+      draw: (on: CanvasRenderingContext2D, size: number) => void,
     ): void => {
       const depth = Math.max(0, world.lab.depths.depths[x + world.lab.state.size.x * y] ?? 0);
       ctx.save();
@@ -2031,13 +2105,43 @@ export function mountCampLab(
         ctx.ellipse(cx, cy + c * 0.4, c * 0.3, c * 0.09, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.translate(cx, cy);
-        draw(c);
+        draw(ctx, c);
       } else {
         const scale = Math.max(CAMP_LOOK.pitScaleLeast, 1 - CAMP_LOOK.pitScalePerLevel * depth);
         const dim = Math.max(CAMP_LOOK.pitDimLeast, CAMP_LOOK.pitDimPerLevel ** depth);
-        ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
-        ctx.filter = `brightness(${dim})`;
-        draw(c * scale);
+        // Dimmed on a small canvas of its own, then copied: black laid over
+        // the figure's own pixels ("source-atop"), which is what
+        // `filter = brightness()` did, but a filter is slow on a phone, and
+        // every figure in a pit had one on every frame (owner, on build 377:
+        // "Game is slowing down again on the full map").
+        const side = Math.ceil(c * 2 * ratio);
+        const sctx = pitScratch.getContext('2d');
+        if (sctx === null || side === 0) {
+          ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
+          draw(ctx, c * scale);
+        } else {
+          if (pitScratch.width !== side || pitScratch.height !== side) {
+            pitScratch.width = side;
+            pitScratch.height = side;
+          }
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.globalCompositeOperation = 'source-over';
+          sctx.clearRect(0, 0, side, side);
+          sctx.setTransform(ratio, 0, 0, ratio, side / 2, side / 2);
+          draw(sctx, c * scale);
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.globalCompositeOperation = 'source-atop';
+          sctx.fillStyle = `rgba(0, 0, 0, ${1 - dim})`;
+          sctx.fillRect(0, 0, side, side);
+          const half = side / ratio / 2;
+          ctx.drawImage(
+            pitScratch,
+            cx - half,
+            cy + c * CAMP_LOOK.pitDrop - half,
+            half * 2,
+            half * 2,
+          );
+        }
       }
       ctx.restore();
     };
@@ -2119,9 +2223,9 @@ export function mountCampLab(
           : walking
             ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
             : 0;
-      drawAtDepth(marauder.x, marauder.y, mx, my, (size) => {
-        if (!drawSprite(ctx, look, row, frame, 0, 0, size, dx < 0)) {
-          if (!drawIcon(ctx, 'marauder', 0, 0, size)) drawMarauder(ctx, 0, 0, size);
+      drawAtDepth(marauder.x, marauder.y, mx, my, (on, size) => {
+        if (!drawSprite(on, look, row, frame, 0, 0, size, dx < 0)) {
+          if (!drawIcon(on, 'marauder', 0, 0, size)) drawMarauder(on, 0, 0, size);
         }
       });
       // Hurt: a pip for each hit it can still take.
@@ -2289,9 +2393,9 @@ export function mountCampLab(
       // read as a fault (owner, on build 371: "Why are they transparent?"):
       // it is drawn whole now, and the pips over its head say what it has left.
       ctx.save();
-      drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
-        if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
-          drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
+      drawAtDepth(troop.x, troop.y, tx, ty, (on, size) => {
+        if (!drawSprite(on, troop.kind, row, frame, 0, 0, size, mirror)) {
+          drawIcon(on, 'troopBadge', 0, 0, size * 0.8);
         }
       });
       ctx.restore();
@@ -2905,9 +3009,18 @@ export function mountCampLab(
     //   smelter          | barracks | level
     const my = cy;
     const tagOff = c * 0.95;
+    // The disc's soft shadow, as a gradient ring: a blurred shadow
+    // (`shadowBlur`) is slow on a phone, and each camp had one on every frame
+    // drawn in full.
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = c * 0.2;
+    const soft = c * 0.2;
+    const shade = ctx.createRadialGradient(cx, my, Math.max(0, r - soft * 0.5), cx, my, r + soft);
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(cx, my, r + soft, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = CAMP_MARKS.markerDisc;
     ctx.beginPath();
     ctx.arc(cx, my, r, 0, Math.PI * 2);
