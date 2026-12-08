@@ -20,6 +20,7 @@ import {
   frontierAct,
   saveFrontier,
   startDragonFight,
+  createCombatPlaytest,
   startRaid,
   troopPath,
   troopReach,
@@ -532,6 +533,35 @@ test('a pointer at a marauder off the screen is never under a button or the depl
     return found;
   });
   expect(under).toEqual([]);
+});
+
+test('a fight shows only after the night: nothing changes behind the night as it falls (owner, on build 373)', async ({
+  page,
+}) => {
+  // Owner: "Right now the combat view and map is drawn before the night
+  // screen. Let's have the night screen come first so there are no changes
+  // to the map or view before the night scene."
+  // The combat playtest: every night brings a fight.
+  const canvas = await openGame(page, createCombatPlaytest(7));
+  const hud = page.getByTestId('lab2-hud');
+  const button = page.getByTestId('lab2-end-shift');
+  const hintBefore = await page.getByTestId('lab-hint').textContent();
+  await button.click();
+  const night = page.getByTestId('lab2-night');
+  await expect(night).toBeVisible();
+  // Behind the night it is still the evening: no deploy card, no Next round,
+  // the same shift, the same hint, no fight on the map.
+  await expect(page.getByTestId('lab2-deploy')).toBeHidden();
+  await expect(button).toHaveText('End shift');
+  await expect(hud).toHaveAttribute('data-shift', '1');
+  await expect(page.getByTestId('lab-hint')).toHaveText(hintBefore ?? '');
+  await expect(canvas).toHaveAttribute('data-marauders', '');
+  // The morning: the fight is there.
+  await night.click();
+  await expect(night).toHaveCount(0);
+  await expect(hud).toHaveAttribute('data-shift', '2');
+  await expect(button).toHaveText('Next round');
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
 });
 
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({

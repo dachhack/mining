@@ -1648,6 +1648,13 @@ export function mountCampLab(
    * before the night scene ... It should redraw after the night scene").
    */
   let mapHeld = false;
+  /**
+   * The world as it will be in the morning, from End shift until the night
+   * is over; `null` otherwise. `world` stays the evening's until then, so
+   * nothing on the screen changes behind the night as it falls. It is what
+   * is saved meanwhile.
+   */
+  let dawn: CampWorld | null = null;
   function holdMap(on: boolean): void {
     mapHeld = on;
     canvas.dataset['held'] = String(on);
@@ -5607,7 +5614,8 @@ export function mountCampLab(
     window.clearTimeout(saveTimer);
     if (!unsaved || !asGame) return;
     unsaved = false;
-    saveRun(world);
+    // In the night the run saved is the morning's (see `dawn`).
+    saveRun(dawn ?? world);
   }
 
   /** Something was done: save the run once the player pauses. */
@@ -6145,38 +6153,46 @@ export function mountCampLab(
     if (result.report === null) {
       return;
     }
-    history = emptyHistory(result.world);
-    showUndo();
-    effects = [];
-    mode = { kind: 'idle' };
-    preview = new Set();
-    // The map keeps the evening's picture until the night is over.
+    const report = result.report;
+    // Nothing on the screen changes until the night is over (owner, on build
+    // 373: "Let's have the night screen come first so there are no changes to
+    // the map or view before the night scene"): the morning's world is kept
+    // in `dawn` and shown only when the night ends. Until then the map, the
+    // HUD, the counts, the hint and the fight's cards are the evening's.
+    dawn = result.world;
     holdMap(true);
-    setWorld(result.world);
     if (asGame) {
       saveRun(result.world); // saved every shift (question 152)
     }
     // The prospectors' word comes with the night's news (prospectText.ts).
     const text =
-      shiftText(result.report, result.world.turn) +
+      shiftText(report, result.world.turn) +
       readyText(campsBefore, result.world.camps) +
       prospectsText(campProspects(result.world));
-    setHint(text, result.report.unpaid.length > 0);
     // Night (owner, after the playtest of PR #146): the state has moved on
     // already; the night only shows it. The animals slide to where they
     // stepped once it is morning.
     night?.skip();
     night = showNight(root, {
-      shift: result.report.shift,
+      shift: report.shift,
       summary: text,
-      rain: result.report.rained,
-      dragon: result.report.dragonCame,
-      raid: result.report.raidComing !== null,
+      rain: report.rained,
+      dragon: report.dragonCame,
+      raid: report.raidComing !== null,
       page,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       onDone: () => {
         night = null;
+        dawn = null;
+        // The morning: the Undo history is emptied, and the world is the new one.
+        history = emptyHistory(result.world);
+        showUndo();
+        effects = [];
+        mode = { kind: 'idle' };
+        preview = new Set();
         holdMap(false);
+        setWorld(result.world);
+        setHint(text, report.unpaid.length > 0);
         noteSteps(before);
         noteFlights(dragonsBefore);
         draw(); // the morning: the map as the night left it
