@@ -30,7 +30,10 @@ import {
   FRONTIER_BARRACKS,
   FRONTIER_BARRICADE,
   FRONTIER_GUARD,
+  FRONTIER_DOG,
+  FRONTIER_DOGS,
   FRONTIER_TROOPS,
+  HIRED_KINDS,
   TROOP_KINDS,
   FRONTIER_DEFENSE,
   FRONTIER_DEFENSE_MIN_LEVEL,
@@ -939,8 +942,17 @@ export function mountCampLab(
   /** How long the walk along `path` takes to draw. */
   const walkMs = (path: { x: number; y: number }[]): number =>
     Math.max(1, path.length - 1) * CAMP_LOOK.troopSquareMs;
-  /** Each troop's last strike: when, and the square it struck at. It plays its attack frames. */
-  const lastStrike = new Map<number, { x: number; y: number; at: number }>();
+  /**
+   * Each troop's last strike: when, and the square it struck at. It plays its
+   * attack frames; `second` for its other attack (a shield bash, a kneeling
+   * shot, a thrust, a bark), which is how it strikes back. `at` may be a
+   * moment ahead: an answer comes after the blow it answers.
+   */
+  const lastStrike = new Map<number, { x: number; y: number; at: number; second?: boolean }>();
+  /** When each marauder last struck (a troop, or a barricade in its way): it plays its attack frames. */
+  const lastMarauderStrike = new Map<number, number>();
+  /** When each dragon was last struck and not beaten: it plays its hit frames. */
+  const lastDragonHit = new Map<number, number>();
   /** When each marauder was last hit: it plays its hit frames. */
   const lastHit = new Map<number, number>();
   /** When each troop was last hurt: it plays its hit frames too (owner, on build 367: "Receive damage"). */
@@ -1594,6 +1606,8 @@ export function mountCampLab(
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
       [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
+      [...lastMarauderStrike.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
+      [...lastDragonHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       [...lastTroopHurt.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
@@ -1828,12 +1842,23 @@ export function mountCampLab(
         const flying = flight !== undefined && now - flight.at < flight.ms;
         const beat = flying ? Math.floor(now / CAMP_LOOK.dragonFrameMs) : 0;
         const breathFrame = Math.floor(breathAge / CAMP_LOOK.breathFrameMs);
+        // Just struck: it takes the hit and shakes it off (its hit frames).
+        const dragonHitAge = now - (lastDragonHit.get(dragon.id) ?? -Infinity);
+        const dragonHit = !breathing && dragonHitAge < CAMP_LOOK.strikeMs;
         const hasPicture =
           drawSprite(
             ctx,
             'dragons',
-            (breathing ? SPRITE_ROWS.dragon.breath : SPRITE_ROWS.dragon.fly) + look,
-            breathing ? Math.min(3, breathFrame) : beat,
+            (breathing
+              ? SPRITE_ROWS.dragon.breath
+              : dragonHit
+                ? SPRITE_ROWS.dragon.hit
+                : SPRITE_ROWS.dragon.fly) + look,
+            breathing
+              ? Math.min(3, breathFrame)
+              : dragonHit
+                ? Math.min(3, Math.floor((dragonHitAge / CAMP_LOOK.strikeMs) * 4))
+                : beat,
             0,
             0,
             c * 2.2,
@@ -1980,24 +2005,32 @@ export function mountCampLab(
       // Just struck by a troop: its hit frames, for a moment.
       const hitAge = now - (lastHit.get(marauder.id) ?? -Infinity);
       const hit = hitAge < CAMP_LOOK.strikeMs;
+      // Striking a troop or a barricade: its attack frames (they were in the
+      // sheet and never played until build 367).
+      const swingAge = now - (lastMarauderStrike.get(marauder.id) ?? -Infinity);
+      const swing = !hit && swingAge >= 0 && swingAge < CAMP_LOOK.strikeMs;
       const row = hit
         ? rows.hit
-        : marauder.leaving
-          ? rows.loot
-          : !walking
-            ? rows.guard
-            : upDown
-              ? dy < 0
-                ? rows.back
-                : rows.front
-              : rows.side;
+        : swing
+          ? rows.attack
+          : marauder.leaving
+            ? rows.loot
+            : !walking
+              ? rows.guard
+              : upDown
+                ? dy < 0
+                  ? rows.back
+                  : rows.front
+                : rows.side;
       // Its picture is its kind (owner, on build 320: "use the existing images as strengths").
       const look = MARAUDER_LOOKS[marauder.kind];
       const frame = hit
         ? Math.min(3, Math.floor((hitAge / CAMP_LOOK.strikeMs) * 4))
-        : walking
-          ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
-          : 0;
+        : swing
+          ? Math.min(3, Math.floor((swingAge / CAMP_LOOK.strikeMs) * 4))
+          : walking
+            ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
+            : 0;
       drawAtDepth(marauder.x, marauder.y, mx, my, (size) => {
         if (!drawSprite(ctx, look, row, frame, 0, 0, size, dx < 0)) {
           if (!drawIcon(ctx, 'marauder', 0, 0, size)) drawMarauder(ctx, 0, 0, size);
@@ -2145,8 +2178,8 @@ export function mountCampLab(
       let row: number = rows.guard;
       let frame = 0;
       let mirror = false;
-      if (struck !== undefined && now - struck.at < CAMP_LOOK.strikeMs) {
-        row = rows.attack;
+      if (struck !== undefined && now >= struck.at && now - struck.at < CAMP_LOOK.strikeMs) {
+        row = struck.second === true ? rows.attack2 : rows.attack;
         frame = Math.min(3, Math.floor(((now - struck.at) / CAMP_LOOK.strikeMs) * 4));
         mirror = struck.x < troop.x;
       } else if (now - (lastTroopHurt.get(troop.id) ?? -Infinity) < CAMP_LOOK.strikeMs) {
@@ -3187,6 +3220,8 @@ export function mountCampLab(
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
       [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
+      [...lastMarauderStrike.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
+      [...lastDragonHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       [...lastTroopHurt.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
@@ -5212,6 +5247,26 @@ export function mountCampLab(
       } else {
         say('Every level built: it turns any raid away');
       }
+      // Guard dogs come with one of the levels: say so before it is built,
+      // and say who is here (and who is resting) after.
+      const dogLevel = FRONTIER_DEFENSE[FRONTIER_DOGS.defenseLevel - 1];
+      if (camp.defense < FRONTIER_DOGS.defenseLevel) {
+        say(
+          `🐕 ${dogLevel?.name ?? 'A later level'} comes with ${FRONTIER_DOGS.count} guard dogs`,
+          'lab2-camp-dogs',
+        );
+      } else {
+        const restingDogs = healingOf(camp, 'dog');
+        const dogs = say(
+          `🐕 ${troopsOf(camp, 'dog')} guard dogs${restingDogs.length > 0 ? ` · ${restingDogs.length} 🩹` : ''}`,
+          'lab2-camp-dogs',
+        );
+        dogs.dataset['dogs'] = String(troopsOf(camp, 'dog'));
+        dogs.title = `Guard dogs fight raids and dragons as troops: deploy them like guards. They cost nothing and eat nothing. A beaten one rests ${FRONTIER_DOG.woundedShifts} shifts.`;
+        for (const shifts of restingDogs) {
+          dogs.append(restingPicture('dog', shifts));
+        }
+      }
     }
 
     // The barracks (encounters PR 2): built here, then guards hired at it.
@@ -5226,11 +5281,22 @@ export function mountCampLab(
     } else if (open === 'guards') {
       // Who is here: "⚔️ 1 · 🏹 1 · 🛡️ 0 of 3", and the wounded.
       const held = troopsAt(camp);
-      const wounded = TROOP_KINDS.reduce((n, k) => n + healingOf(camp, k).length, 0);
+      const wounded = HIRED_KINDS.reduce((n, k) => n + healingOf(camp, k).length, 0);
       const has = say(
-        `${TROOP_KINDS.map((k) => `${TROOP_FACES[k]} ${troopsOf(camp, k)}`).join(' · ')} of ${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} 🩹` : ''}`,
+        `${HIRED_KINDS.map((k) => `${TROOP_FACES[k]} ${troopsOf(camp, k)}`).join(' · ')} of ${FRONTIER_BARRACKS.capacity}${wounded > 0 ? ` · ${wounded} 🩹` : ''}`,
         'lab2-camp-guards',
       );
+      // The wounded, drawn resting: the "wounded" frame of each one's sheet.
+      if (wounded > 0) {
+        const resting = element('p', 'lab2-panel-line lab2-resting');
+        resting.dataset['testid'] = 'lab2-camp-resting';
+        for (const k of HIRED_KINDS) {
+          for (const shifts of healingOf(camp, k)) {
+            resting.append(restingPicture(k, shifts));
+          }
+        }
+        words.append(resting);
+      }
       has.dataset['troops'] = String(held);
       has.title = `In a raid, tap a square near the camp to deploy a troop. A wounded one rests ${FRONTIER_GUARD.woundedShifts} shifts. Each eats ${FRONTIER_GUARD.foodEach} food when the crew eats.`;
       if (held < FRONTIER_BARRACKS.capacity) {
@@ -5244,7 +5310,7 @@ export function mountCampLab(
         kind.title = `${def.name}: takes ${def.hits} ${def.hits === 1 ? 'hit' : 'hits'}, moves ${def.steps}, strikes for ${def.strike}${def.range > 1 ? ` up to ${def.range} squares away` : ''}. Tap for the next kind.`;
         kind.addEventListener('click', () => {
           hireKind =
-            TROOP_KINDS[(TROOP_KINDS.indexOf(hireKind) + 1) % TROOP_KINDS.length] ?? 'guard';
+            HIRED_KINDS[(HIRED_KINDS.indexOf(hireKind) + 1) % HIRED_KINDS.length] ?? 'guard';
           const next = FRONTIER_TROOPS[hireKind];
           setHint(
             `${TROOP_FACES[hireKind]} ${next.name}: takes ${next.hits} ${next.hits === 1 ? 'hit' : 'hits'}, moves ${next.steps}, strikes for ${next.strike}${next.range > 1 ? ` from ${next.range} squares` : ''}`,
@@ -5749,10 +5815,31 @@ export function mountCampLab(
     remember({ kind: 'buildDefense', id });
     setWorld(next);
     const level = next.camps.find((c) => c.id === id)?.defense ?? 0;
+    const dogs =
+      level === FRONTIER_DOGS.defenseLevel
+        ? ` ${FRONTIER_DOGS.count} guard dogs 🐕 came with it: deploy them in a raid.`
+        : '';
     setHint(
-      `Camp ${id} has a ${FRONTIER_DEFENSE[level - 1]?.name.toLowerCase() ?? 'defense'} 🛡: it turns away marauders up to ${level} strong.`,
+      `Camp ${id} has a ${FRONTIER_DEFENSE[level - 1]?.name.toLowerCase() ?? 'defense'} 🛡: it turns away marauders up to ${level} strong.${dogs}`,
       false,
     );
+  }
+
+  /**
+   * A small picture of a troop resting: the first "wounded" frame of its
+   * sheet, cut out with CSS (the sheet is 4 frames wide and 9 rows tall, so
+   * it is drawn at 400% by 900% and shifted to the row). Falls back to
+   * nothing drawn but the title when the sheet is missing.
+   */
+  function restingPicture(kind: TroopKind, shifts: number): HTMLElement {
+    const picture = element('span', 'lab2-resting-troop');
+    const rows = 9;
+    picture.style.backgroundImage = `url("${artUrl(`sprites/${kind}.webp`)}")`;
+    picture.style.backgroundSize = `400% ${rows * 100}%`;
+    picture.style.backgroundPosition = `0% ${(SPRITE_ROWS.defender.wounded / (rows - 1)) * 100}%`;
+    picture.title = `${FRONTIER_TROOPS[kind].name}: resting ${shifts} more shift${shifts === 1 ? '' : 's'}`;
+    picture.dataset['kind'] = kind;
+    return picture;
   }
 
   /** Build a barracks at camp `id` (encounters PR 2). */
@@ -6294,6 +6381,7 @@ export function mountCampLab(
         openMarket();
         return;
       }
+      lastDragonHit.set(beast.id, at);
       const left = world.hazards.dragons.find((d) => d.id === beast.id)?.hits ?? 0;
       setHint(`A hit ⚔️ on the dragon! ${left} more will beat it.`, false);
       return;
@@ -6324,6 +6412,8 @@ export function mountCampLab(
       return;
     }
     lastHit.set(marauder.id, at);
+    // It hits back, after taking the blow: its attack frames.
+    if (result.counter > 0) lastMarauderStrike.set(marauder.id, at + CAMP_LOOK.strikeMs);
     if (result.wounded) {
       // The answer wounded the troop: it falls where it stood.
       fallen.push({
@@ -6602,6 +6692,28 @@ export function mountCampLab(
     if (!troopsNow.some((t) => t.id === pickedTroop)) pickedTroop = null;
     // Those hurt this round and still standing show it.
     noteTroopHurt(troopsBefore, troopsNow);
+    // A marauder that stood its ground beside a troop struck it, and one
+    // with a barricade to break struck that: its attack frames. A troop it
+    // struck that is still standing answers with its second attack.
+    const breakingNow = (world.hazards.encounter?.breaking.length ?? 0) > 0;
+    for (const m of world.hazards.encounter?.marauders ?? []) {
+      const was = before.find((b) => b.id === m.id);
+      if (was === undefined || was.leaving || was.x !== m.x || was.y !== m.y) continue;
+      const foe = troopsBefore.find(
+        (t) => Math.max(Math.abs(t.x - was.x), Math.abs(t.y - was.y)) === 1,
+      );
+      if (foe === undefined && !breakingNow) continue;
+      lastMarauderStrike.set(m.id, at);
+      const standing = foe === undefined ? undefined : troopsNow.find((t) => t.id === foe.id);
+      if (standing !== undefined && standing.hits < (foe?.hits ?? 0)) {
+        lastStrike.set(standing.id, {
+          x: m.x,
+          y: m.y,
+          at: at + CAMP_LOOK.strikeMs,
+          second: true,
+        });
+      }
+    }
     cues.start();
     if (asGame) saveRun(result.world);
     if (fightBefore !== null) {

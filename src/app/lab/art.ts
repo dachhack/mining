@@ -126,9 +126,12 @@ const SPRITES = {
   dog: { file: 'dog', frames: 4, rows: 9 },
   // Four dragons ("Same for dragons"), seen from above with the head down the
   // picture. Rows 0 to 3: each dragon's wing beat; 4 to 7: it opens its jaws
-  // to breathe (no flame: that is `breath`); 8 to 11: its defeat
+  // to breathe (no flame: that is `breath`); 8 to 11: its defeat; 12 to 15:
+  // it takes a hit and shakes it off (owner, on build 367: "Let's build the
+  // new sprites"; made here with the owner's Gemini key from the sheet's own
+  // dragons)
   // (SPRITE_ROWS.dragon gives the first row of each set).
-  dragons: { file: 'dragons', frames: 4, rows: 12 },
+  dragons: { file: 'dragons', frames: 4, rows: 16 },
   // The dragons' breath, apart from the dragon (owner: "Maybe we make the
   // dragon fire a separate sprite so it can have its own movement"). It blows
   // down the picture from the top centre of its frame, where the mouth is.
@@ -151,7 +154,7 @@ export const SPRITE_ROWS = {
     defeat: 7,
     wounded: 8,
   },
-  dragon: { fly: 0, breath: 4, defeat: 8 },
+  dragon: { fly: 0, breath: 4, defeat: 8, hit: 12 },
   breath: { fireStart: 0, fire: 1, frostStart: 2, frost: 3 },
 } as const;
 
