@@ -76,6 +76,7 @@ import {
   deployRefusal as engineDeployRefusal,
   deploySquares as engineDeploySquares,
   moveRefusal as engineMoveRefusal,
+  troopPath as engineTroopPath,
   troopReach as engineTroopReach,
   unmoveRefusal as engineUnmoveRefusal,
   strikePreview as engineStrikePreview,
@@ -1163,6 +1164,16 @@ export function moveRefusal(world: CampWorld, troop: number, x: number, y: numbe
 /** The squares troop `troop` can move to this round (the engine's `troopReach`). */
 export function troopReach(world: CampWorld, troop: number): { x: number; y: number }[] {
   return engineTroopReach(toFrontier(world), troop);
+}
+
+/** The squares troop `troop` steps onto on its way to (x, y), in order, or `null` (the engine's `troopPath`). */
+export function troopPath(
+  world: CampWorld,
+  troop: number,
+  x: number,
+  y: number,
+): { x: number; y: number }[] | null {
+  return engineTroopPath(toFrontier(world), troop, x, y);
 }
 
 /** Step troop `troop` to (x, y): no tap; the very same world if it cannot. */

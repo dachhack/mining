@@ -81,3 +81,9 @@ strike preview keeps its bar. No rule changed.
 The owner: "Can't really see the movement and attack highlights. Let's go with square outlines again." The ranges were washes of colour over the squares, which were lost on grass and dirt. They are outlines now, as the deploy squares are: blue where the picked troop can move, red where it could strike, a heavier red one on a foe it can strike now; a tapped foe's way in orange and the squares it threatens in dashed red. Each line has a dark line under it so it shows on any ground.
 
 In the same message: "Let's have the dragon never in the air and always attackable from adjacent ground troops." While the dragon waits at the map's edge a troop beside it strikes it, as when it has landed (engine 0.52.0; before, only an archer could). The dragon still flies from the edge to its target and back between rounds; it is only never out of reach.
+
+## Changed after build 367
+
+The owner: "Let's have troops follow square by square paths moving to adjacent cardinal squares to get to their destination. Pathfind to the shortest route."
+
+The rules already moved a troop that way: its reach is every square it can get to within its steps, going between face neighbours and round whatever is in the way. But the screen slid the troop in a straight line from where it stood to where it was sent, over trees and barricades. The engine now also gives the route (`troopPath` in `troops.ts`: the cheapest way, the same search that finds the reach), and the screen walks the troop along it a square at a time, facing the way it steps. Taking the move back walks it back the same way. No rule changed, so the engine version did not.

@@ -21,6 +21,7 @@ import {
   saveFrontier,
   startDragonFight,
   startRaid,
+  troopPath,
   troopReach,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
@@ -687,6 +688,14 @@ test('a troop moves once a round over its blue squares, and the move can be take
   await tapSquare(page, canvas, first.x, first.y);
   await expect(canvas).toHaveAttribute('data-troops', `${first.x},${first.y}`);
   await expect(canvas).toHaveAttribute('data-troop-turns', 'm-');
+  // It walks there square by square, by the engine's shortest way (owner, on
+  // build 367): five steps, each to a face neighbour.
+  const way = troopPath(fresh, 1, first.x, first.y) ?? [];
+  expect(way).toHaveLength(FRONTIER_GUARD.steps);
+  await expect(canvas).toHaveAttribute(
+    'data-troop-way',
+    way.map((sq) => `${sq.x},${sq.y}`).join(' '),
+  );
   await expect(canvas).toHaveAttribute('data-troop-reach', '0');
   await tapSquare(page, canvas, at.x + 1, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('It has moved this round');

@@ -690,6 +690,7 @@ export {
   hireGuard,
   moveRefusal,
   moveTroop,
+  troopPath,
   troopReach,
   unmoveRefusal,
   unmoveTroop,

@@ -20,6 +20,7 @@ import {
   startRaid,
   strikePreview,
   strikeRefusal,
+  troopPath,
   troopReach,
   upkeepDue,
 } from '../../src/engine';
@@ -299,6 +300,32 @@ describe('orders in an encounter', () => {
     expect(has(MID + 4, MID + 1)).toBe(true);
     // Every square in reach can be moved to.
     for (const sq of reach) expect(moveRefusal(w, 1, sq.x, sq.y)).toBeNull();
+    // Its way to each is square by square between face neighbours, round
+    // the wall, and as short as any (owner, on build 367: "Let's have troops
+    // follow square by square paths moving to adjacent cardinal squares to
+    // get to their destination. Pathfind to the shortest route.").
+    expect(troopPath(w, 1, MID + 4, MID + 1)).toEqual([
+      { x: MID + 2, y: MID + 1 },
+      { x: MID + 2, y: MID + 2 },
+      { x: MID + 3, y: MID + 2 },
+      { x: MID + 4, y: MID + 2 },
+      { x: MID + 4, y: MID + 1 },
+    ]);
+    for (const sq of reach) {
+      const path = troopPath(w, 1, sq.x, sq.y);
+      if (path === null) throw new Error(`no way to ${sq.x},${sq.y}`);
+      expect(path[path.length - 1]).toEqual(sq);
+      expect(path.length).toBeLessThanOrEqual(FRONTIER_GUARD.steps);
+      let at = { x: MID + 2, y: MID };
+      for (const step of path) {
+        expect(Math.abs(step.x - at.x) + Math.abs(step.y - at.y)).toBe(1);
+        expect(reach.some((r) => r.x === step.x && r.y === step.y)).toBe(true);
+        at = step;
+      }
+    }
+    // No way to a square out of reach, or to its own.
+    expect(troopPath(w, 1, MID + 4, MID)).toBeNull();
+    expect(troopPath(w, 1, MID + 2, MID)).toBeNull();
   });
 
   // Owner, on the build of pull request 204: "Raiders should be able to go

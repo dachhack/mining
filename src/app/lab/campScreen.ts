@@ -107,6 +107,7 @@ import {
   deploySquares,
   deployGuard,
   moveRefusal,
+  troopPath,
   troopReach,
   stepTroop,
   unmoveRefusal,
@@ -926,7 +927,13 @@ export function mountCampLab(
     squares: { x: number; y: number }[];
   } | null = null;
   /** Where each troop stood before its last step, and when it stepped: it walks from there. */
-  const lastTroopStep = new Map<number, { x: number; y: number; at: number }>();
+  // Each troop's last walk: the squares of its way, the one it left first,
+  // and when it set off. It is drawn walking them one at a time (owner, on
+  // build 367: "Let's have troops follow square by square paths").
+  const lastTroopStep = new Map<number, { path: { x: number; y: number }[]; at: number }>();
+  /** How long the walk along `path` takes to draw. */
+  const walkMs = (path: { x: number; y: number }[]): number =>
+    Math.max(1, path.length - 1) * CAMP_LOOK.troopSquareMs;
   /** Each troop's last strike: when, and the square it struck at. It plays its attack frames. */
   const lastStrike = new Map<number, { x: number; y: number; at: number }>();
   /** When each marauder was last hit: it plays its hit frames. */
@@ -1570,7 +1577,7 @@ export function mountCampLab(
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
-      [...lastTroopStep.values()].some((t) => now - t.at < CAMP_LOOK.troopStepMs) ||
+      [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
@@ -2093,11 +2100,18 @@ export function mountCampLab(
       const struck = lastStrike.get(troop.id);
       let fx = troop.x;
       let fy = troop.y;
-      const walking = stepped !== undefined && now - stepped.at < CAMP_LOOK.troopStepMs;
+      const walking = stepped !== undefined && now - stepped.at < walkMs(stepped.path);
+      // The step of its way it is on now: from one square to its neighbour.
+      let stepFrom = { x: troop.x, y: troop.y };
+      let stepTo = stepFrom;
       if (walking) {
-        const t = (now - stepped.at) / CAMP_LOOK.troopStepMs;
-        fx = stepped.x + (troop.x - stepped.x) * t;
-        fy = stepped.y + (troop.y - stepped.y) * t;
+        const along = (now - stepped.at) / CAMP_LOOK.troopSquareMs;
+        const k = Math.min(stepped.path.length - 2, Math.floor(along));
+        stepFrom = stepped.path[k] ?? stepFrom;
+        stepTo = stepped.path[k + 1] ?? stepFrom;
+        const t = Math.min(1, along - k);
+        fx = stepFrom.x + (stepTo.x - stepFrom.x) * t;
+        fy = stepFrom.y + (stepTo.y - stepFrom.y) * t;
       }
       const { px, py } = toPx(fx, fy);
       const tx = px + c / 2;
@@ -2120,8 +2134,8 @@ export function mountCampLab(
         frame = Math.min(3, Math.floor(((now - struck.at) / CAMP_LOOK.strikeMs) * 4));
         mirror = struck.x < troop.x;
       } else if (walking) {
-        const dx = troop.x - stepped.x;
-        const dy = troop.y - stepped.y;
+        const dx = stepTo.x - stepFrom.x;
+        const dy = stepTo.y - stepFrom.y;
         row = dx !== 0 ? rows.side : dy < 0 ? rows.back : rows.front;
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
@@ -3149,7 +3163,7 @@ export function mountCampLab(
       [...lastFlight.values()].some((f) => now - f.at < f.ms) ||
       [...lastMarch.values()].some((m) => now - m.at < CAMP_LOOK.marauderStepMs) ||
       [...breaths.values()].some((b) => now - b.at < CAMP_LOOK.breathMs) ||
-      [...lastTroopStep.values()].some((t) => now - t.at < CAMP_LOOK.troopStepMs) ||
+      [...lastTroopStep.values()].some((t) => now - t.at < walkMs(t.path)) ||
       [...lastStrike.values()].some((t) => now - t.at < CAMP_LOOK.strikeMs) ||
       [...lastHit.values()].some((at) => now - at < CAMP_LOOK.strikeMs) ||
       fallen.some((f) => now - f.at < CAMP_LOOK.defeatMs);
@@ -6209,7 +6223,14 @@ export function mountCampLab(
   function takeBack(): void {
     const picked = world.hazards.encounter?.troops.find((t) => t.id === pickedTroop);
     if (picked === undefined || unmoveRefusal(world, picked.id) !== null) return;
-    lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at: performance.now() });
+    // It walks back the way it came, if that way is still known.
+    const came = lastTroopStep.get(picked.id)?.path ?? [];
+    const end = came[came.length - 1];
+    const back =
+      end !== undefined && end.x === picked.x && end.y === picked.y && picked.from !== null
+        ? [...came].reverse()
+        : [{ x: picked.x, y: picked.y }, picked.from ?? { x: picked.x, y: picked.y }];
+    lastTroopStep.set(picked.id, { path: back, at: performance.now() });
     afterOrder(takeBackMove(world, picked.id));
     setHint(`${troopName(picked)} is back where it stood: it can move again`, false);
     draw();
@@ -6428,7 +6449,10 @@ export function mountCampLab(
     if (picked !== undefined) {
       const why = moveRefusal(world, picked.id, x, y);
       if (why === null) {
-        lastTroopStep.set(picked.id, { x: picked.x, y: picked.y, at });
+        // Its way there, square by square (the engine's shortest route).
+        const way = troopPath(world, picked.id, x, y) ?? [{ x, y }];
+        lastTroopStep.set(picked.id, { path: [{ x: picked.x, y: picked.y }, ...way], at });
+        canvas.dataset['troopWay'] = way.map((sq) => `${sq.x},${sq.y}`).join(' ');
         afterOrder(stepTroop(world, picked.id, x, y));
         setHint(`${troopName(picked)} moved: tap a foe on red to strike, or ↶ Undo`, false);
         return;

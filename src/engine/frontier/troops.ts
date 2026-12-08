@@ -319,23 +319,26 @@ export function deploySquares(state: FrontierState, kind: TroopKind): { x: numbe
 }
 
 /**
- * The squares troop `troopId` can walk to in a move: every square it can
- * reach for no more than its kind's `steps` squares of movement, stepping
- * between face neighbours that a troop can stand on (`free`), so a tree,
- * water, a barricade, another troop or a marauder is walked round, not
- * through. A level step costs 1, a climb more (tactics.ts, `stepCost`). Its
- * own square is not one. Row by row. Empty if there is no such troop.
+ * Where troop `troopId` can walk in a move: for each square in reach (by its
+ * index, x + width * y), the least movement that gets there (`spent`) and the
+ * square it is stepped onto from on that cheapest way (`from`). `null` if
+ * there is no such troop. See `troopReach` for what a step is.
  */
-export function troopReach(state: FrontierState, troopId: number): { x: number; y: number }[] {
+function troopWalk(
+  state: FrontierState,
+  troopId: number,
+): { spent: Map<number, number>; from: Map<number, number>; start: number } | null {
   const e = state.hazards.encounter;
   const troop = e?.troops.find((t) => t.id === troopId);
-  if (e === null || troop === undefined) return [];
+  if (e === null || troop === undefined) return null;
   const width = state.cube.size.x;
   const most = FRONTIER_TROOPS[troop.kind].steps;
+  const start = troop.x + width * troop.y;
   // `spent` is the least movement that reaches each square found so far. A
   // square is looked at again whenever a cheaper way to it turns up, so the
   // costs settle (steps cost 1 or more, and there are few squares in reach).
-  const spent = new Map<number, number>([[troop.x + width * troop.y, 0]]);
+  const spent = new Map<number, number>([[start, 0]]);
+  const from = new Map<number, number>();
   const queue = [{ x: troop.x, y: troop.y }];
   for (let k = 0; k < queue.length; k += 1) {
     const at = queue[k];
@@ -353,13 +356,60 @@ export function troopReach(state: FrontierState, troopId: number): { x: number; 
       const known = spent.get(to.x + width * to.y);
       if (cost > most || (known !== undefined && known <= cost)) continue;
       spent.set(to.x + width * to.y, cost);
+      from.set(to.x + width * to.y, at.x + width * at.y);
       queue.push(to);
     }
   }
-  spent.delete(troop.x + width * troop.y);
-  return [...spent.keys()]
+  return { spent, from, start };
+}
+
+/**
+ * The squares troop `troopId` can walk to in a move: every square it can
+ * reach for no more than its kind's `steps` squares of movement, stepping
+ * between face neighbours that a troop can stand on (`free`), so a tree,
+ * water, a barricade, another troop or a marauder is walked round, not
+ * through. A level step costs 1, a climb more (tactics.ts, `stepCost`). Its
+ * own square is not one. Row by row. Empty if there is no such troop.
+ */
+export function troopReach(state: FrontierState, troopId: number): { x: number; y: number }[] {
+  const walk = troopWalk(state, troopId);
+  if (walk === null) return [];
+  const width = state.cube.size.x;
+  return [...walk.spent.keys()]
+    .filter((i) => i !== walk.start)
     .map((i) => ({ x: i % width, y: Math.floor(i / width) }))
     .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * The way troop `troopId` walks to (x, y): the squares it steps onto, in
+ * order, each a face neighbour of the one before, ending on (x, y). It is
+ * the cheapest way there (the fewest squares on level ground), round
+ * whatever is in the way; of two equally cheap ways, the one found first
+ * (east, west, south, north at each square). `null` if (x, y) is not in its
+ * reach. The rules do not use it (a move is still one order, `moveTroop`);
+ * the screen walks the troop along it (owner, on build 367).
+ */
+export function troopPath(
+  state: FrontierState,
+  troopId: number,
+  x: number,
+  y: number,
+): { x: number; y: number }[] | null {
+  const walk = troopWalk(state, troopId);
+  if (walk === null) return null;
+  const width = state.cube.size.x;
+  if (x < 0 || x >= width) return null;
+  let at = x + width * y;
+  if (at === walk.start || !walk.spent.has(at)) return null;
+  const path: { x: number; y: number }[] = [];
+  while (at !== walk.start) {
+    path.push({ x: at % width, y: Math.floor(at / width) });
+    const back = walk.from.get(at);
+    if (back === undefined) return null;
+    at = back;
+  }
+  return path.reverse();
 }
 
 /**
