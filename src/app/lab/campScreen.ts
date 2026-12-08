@@ -303,6 +303,8 @@ import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
 import { GAME_TITLE, GAME_VERSION } from '../version';
 import { CHANGE_LOG, HOW_TO_PLAY } from './changeLog';
+import { createPerfLog } from './perfLog';
+import type { FrameKind } from './perfLog';
 import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
@@ -513,6 +515,8 @@ function loadJson(key: string): unknown {
 
 /** Where the choice of the map-alone view is kept. */
 const WIDE_KEY = 'mining-game.wide';
+/** Where it is kept whether the performance log is on (perfLog.ts). */
+const PERF_KEY = 'mining-game.perf';
 
 /** Keep `value` as JSON under `key`; nothing happens without storage. */
 function saveJson(key: string, value: unknown): void {
@@ -986,6 +990,89 @@ export function mountCampLab(
   const counter = labCounter();
 
   const frame = element('div', 'lab-map-frame');
+
+  // ----- The performance log (perfLog.ts; owner, on build 377: "Would it
+  // help to put additional logging in the APK? Seems like the display is
+  // laggy") -----
+
+  /** The log itself, and whether it is on (Options turns it on; it stays on over a reload). */
+  const perf = createPerfLog(() => performance.now());
+  let perfOn = loadJson(PERF_KEY) === true;
+  /** How the last frame was made, for the log. */
+  let frameKind: FrameKind = 'full';
+  /** True once the map has been drawn since the last screen refresh the log saw. */
+  let perfDrew = false;
+  /** What is going on, for the log's list of slow things. */
+  function perfContext(): string {
+    const doing = world.hazards.encounter !== null ? 'fight' : mode.kind;
+    return `${doing}, ${Math.round(camera.cells)} squares across`;
+  }
+  /** The small readout over the map while the log is on. */
+  const perfReadout = element('div', 'lab2-perf');
+  perfReadout.dataset['testid'] = 'lab2-perf';
+  perfReadout.hidden = !perfOn;
+  frame.append(perfReadout);
+  /** How often the readout's text is written again, in ms (a look of the readout, not a rule). */
+  const PERF_READOUT_MS = 500;
+  /**
+   * While the log is on, a callback on every screen refresh measures the
+   * time since the last one: the only measure that includes the phone's own
+   * drawing, which the code's timers cannot see.
+   */
+  let perfWatching = false;
+  function watchRefreshes(): void {
+    if (perfWatching || !perfOn) return;
+    perfWatching = true;
+    let last = performance.now();
+    let wrote = last;
+    const step = (now: number): void => {
+      if (!perfOn || !frame.isConnected) {
+        perfWatching = false;
+        return;
+      }
+      // A long gap while the app is hidden is not a slow frame.
+      if (document.visibilityState === 'visible') perf.gap(now - last, perfDrew, perfContext());
+      perfDrew = false;
+      last = now;
+      if (now - wrote > PERF_READOUT_MS) {
+        wrote = now;
+        const recent = perf.recent();
+        perfReadout.textContent = `${recent.fps} fps · worst ${recent.worst} ms`;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function setPerfOn(on: boolean): void {
+    perfOn = on;
+    saveJson(PERF_KEY, on);
+    perfReadout.hidden = !on;
+    if (on) {
+      perf.clear();
+      watchRefreshes();
+    }
+  }
+  /** The log as text, with the phone and the build first. */
+  function perfReport(): string {
+    return perf.report([
+      `${GAME_TITLE} ${GAME_VERSION} · Seed ${world.lab.seed} · Shift ${world.turn.shift}`,
+      `Screen ${window.innerWidth} x ${window.innerHeight} css px at ${window.devicePixelRatio} · map canvas ${canvas.width} x ${canvas.height} px`,
+      navigator.userAgent,
+    ]);
+  }
+  /** Run `work`, and tell the log how long it took, if the log is on. */
+  function timedForLog(what: string, work: () => void): void {
+    if (!perfOn) {
+      work();
+      return;
+    }
+    const startedAt = performance.now();
+    work();
+    perf.timed(what, performance.now() - startedAt);
+  }
+  // On from an earlier visit: it starts watching once the screen is set up.
+  window.setTimeout(watchRefreshes, 0);
+
   const canvas = element('canvas', 'lab-map');
   canvas.dataset['testid'] = 'lab-map';
   frame.append(canvas);
@@ -1079,7 +1166,9 @@ export function mountCampLab(
   endShiftButton.dataset['testid'] = 'lab2-end-shift';
   // During an encounter the same button ends a round instead (encounters).
   endShiftButton.addEventListener('click', () =>
-    world.hazards.encounter === null ? finishShift() : nextRound(),
+    world.hazards.encounter === null
+      ? timedForLog('End shift', finishShift)
+      : timedForLog('Next round', nextRound),
   );
   shiftButtons.append(endShiftButton);
   // Three small buttons over the map's top-right corner, where Close mine
@@ -1265,6 +1354,8 @@ export function mountCampLab(
    */
   type Cover = { left: number; top: number; right: number; bottom: number };
   let coversAt = -Infinity;
+  /** The timer that measures them again after a drawing with pointers (see where the pointers are drawn). */
+  let coverTimer = 0;
   let covers: Cover[] = [];
   function mapCovers(): Cover[] {
     const now = performance.now();
@@ -1709,10 +1800,21 @@ export function mountCampLab(
       return;
     }
     viewInDraw = { width: ready.width, height: ready.height };
+    const drawsBefore = groundDraws;
+    const startedAt = perfOn ? performance.now() : 0;
     try {
       drawFrame(ready, now, settle);
     } finally {
       viewInDraw = null;
+    }
+    if (perfOn) {
+      perf.frame(
+        frameKind,
+        performance.now() - startedAt,
+        groundDraws === drawsBefore ? '' : groundDrawn,
+        perfContext(),
+      );
+      perfDrew = true;
     }
   }
 
@@ -1803,6 +1905,7 @@ export function mountCampLab(
       ctx.drawImage(still, 0, 0);
       ctx.restore();
       stillCopies += 1;
+      frameKind = 'copy';
     } else if (canKeep && stillKey.every((k, i) => k === stillSeen[i])) {
       // The camera and the canvas are as they were last frame, so this
       // picture will be wanted again: draw it into `still`, then copy it.
@@ -1810,6 +1913,7 @@ export function mountCampLab(
         still.width = canvas.width;
         still.height = canvas.height;
       }
+      frameKind = 'keep';
       const sctx = still.getContext('2d');
       if (sctx === null) {
         drawStill(ctx, c, ratio, now);
@@ -1828,6 +1932,7 @@ export function mountCampLab(
     } else {
       // Something moves, or the camera has just moved: draw it all, keep nothing.
       stillFor = [];
+      frameKind = 'full';
       drawStill(ctx, c, ratio, now, preview);
     }
     stillSeen = stillKey;
@@ -2236,6 +2341,19 @@ export function mountCampLab(
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    // A card can come up over the map after this drawing (the tutorial's, a
+    // tip) with nothing to draw the map again: so while pointers show, the
+    // buttons and cards are measured once more a little later, and the map
+    // is drawn again if they have moved.
+    window.clearTimeout(coverTimer);
+    if (marauderPointers > 0) {
+      const drawnFor = JSON.stringify(covers);
+      coverTimer = window.setTimeout(() => {
+        if (JSON.stringify(mapCovers()) === drawnFor) return;
+        stillFor = []; // the kept picture has the pointers where they were
+        draw();
+      }, CAMP_LOOK.coverCheckMs + 20);
     }
     if (canvas.dataset['marauderPointerAt'] !== marauderSpots.join(' ')) {
       canvas.dataset['marauderPointerAt'] = marauderSpots.join(' ');
@@ -4244,6 +4362,52 @@ export function mountCampLab(
       startCombatPlaytest();
     });
     list.append(combat);
+    // The performance log (perfLog.ts): on, play until it lags, then copy the report.
+    section('Performance log');
+    line(
+      'If the game feels slow: turn this on, play until it lags, then come back here and copy the report. A small readout over the map shows screen refreshes a second while it is on.',
+    );
+    const perfToggle = button('lab2-pack', '');
+    perfToggle.dataset['testid'] = 'lab2-options-perf';
+    const perfCopy = button('lab2-pack', 'Copy the report');
+    perfCopy.dataset['testid'] = 'lab2-options-perf-copy';
+    const perfText = document.createElement('textarea');
+    perfText.className = 'lab2-perf-report';
+    perfText.dataset['testid'] = 'lab2-options-perf-report';
+    perfText.readOnly = true;
+    perfText.rows = 12;
+    const showPerf = (): void => {
+      perfToggle.textContent = perfOn ? 'Turn the log off' : 'Turn the log on';
+      perfCopy.hidden = !perfOn;
+      perfText.hidden = !perfOn;
+      perfText.value = perfOn ? perfReport() : '';
+    };
+    perfToggle.addEventListener('click', () => {
+      setPerfOn(!perfOn);
+      showPerf();
+    });
+    perfCopy.addEventListener('click', () => {
+      perfText.value = perfReport();
+      // The report is also in the box below, to select by hand where the
+      // phone does not let a page write to the clipboard.
+      perfText.select();
+      const said = (text: string): void => {
+        perfCopy.textContent = text;
+        window.setTimeout(() => {
+          perfCopy.textContent = 'Copy the report';
+        }, CLOSE_CONFIRM_MS);
+      };
+      if (navigator.clipboard === undefined) {
+        said('Select the text below and copy it');
+        return;
+      }
+      navigator.clipboard.writeText(perfText.value).then(
+        () => said('Copied'),
+        () => said('Select the text below and copy it'),
+      );
+    });
+    showPerf();
+    list.append(perfToggle, perfCopy, perfText);
     section("What's new");
     for (const entry of CHANGE_LOG) {
       const title = element('p', 'lab2-options-version', `v${entry.version} · ${entry.title}`);
@@ -7625,12 +7789,30 @@ export function mountCampLab(
   /** How many times the map has been drawn again for a picture that loaded: part of what the kept picture depends on. */
   let artDraws = 0;
   loadSprites(() => draw());
-  loadIcons(() => {
+  /** The redraw for loaded pictures that waits for the next screen refresh, or 0. */
+  let artDrawWaiting = 0;
+  const drawForArt = (): void => {
+    artDrawWaiting = 0;
     artDraws += 1;
-    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
     // The buildings are in the ground's picture: draw it all again.
     drawnView = '';
     draw(performance.now(), true);
+    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
+  };
+  loadIcons(() => {
+    // The pictures arrive one by one, some forty of them, close together.
+    // Each used to draw the whole ground again at once: forty whole grounds
+    // in the first seconds (seen in the performance log's first report). Now
+    // those that arrive before the next screen refresh share one drawing.
+    // The last one draws at once, so the map is right as soon as it says
+    // its art is ready.
+    if (iconsSettled()) {
+      cancelAnimationFrame(artDrawWaiting);
+      drawForArt();
+    } else if (artDrawWaiting === 0) {
+      artDrawWaiting = requestAnimationFrame(drawForArt);
+    }
+  });
   });
 
   // ----- The end of a run (runEnd.ts) -----
@@ -7695,7 +7877,22 @@ export function mountCampLab(
     // The deploy card stands over the map's left columns: while it is up the
     // map drags that much further right (owner, on build 354).
     leftCover: () => (deployCard.hidden ? 0 : deployCard.offsetLeft + deployCard.offsetWidth),
-    onTap: tap,
+    onTap: (x, y) => {
+      if (!perfOn) {
+        tap(x, y);
+        return;
+      }
+      // For the log: the tap's own code, and the time until the screen has
+      // shown it (the second refresh after it: the first draws, the second
+      // comes once that drawing is on the screen).
+      const startedAt = performance.now();
+      const context = perfContext();
+      tap(x, y);
+      const handled = performance.now() - startedAt;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => perf.tap(handled, performance.now() - startedAt, context));
+      });
+    },
     onHold: hold,
     onHoldMove: holdOver,
     onHoldEnd: holdEnd,

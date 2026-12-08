@@ -49,3 +49,29 @@ the two may sit half a device pixel apart.
 Not done, and what could come next if it is still slow: each frame of a
 tap's cue clears and copies the whole canvas twice (cheap on a graphics
 chip); a frame in which something walks draws every camp and figure again.
+
+## The performance log (added on the same pull request)
+
+The owner, on the question of what to do next: "Would it help to put
+additional logging in the APK? Seems like the display is laggy."
+
+- **Options has a "Performance log" section.** Turned on, it stays on over a
+  reload, a small readout over the map shows screen refreshes a second and
+  the worst gap of the last second, and "Copy the report" puts a text report
+  on the clipboard (and in a box, to select by hand where the phone will not
+  let a page write to the clipboard).
+- **What it counts** (`src/app/lab/perfLog.ts`, which knows nothing of the
+  game): the time between every two screen refreshes, apart for refreshes in
+  which the map was drawn, which is the one measure that includes the phone's
+  own drawing; the drawing code's time for each frame by how it was made
+  (the kept picture copied, made, or everything drawn) and by how much ground
+  it drew; each tap's own code and its time to the screen; End shift and
+  Next round; and the 15 slowest things with what was going on.
+- Off, it costs one check per frame.
+- **Its first report found a stall at start-up**: each of some forty
+  pictures, as it loaded, drew the whole ground again, about forty whole
+  grounds in the first two seconds. Now those that load before the next
+  screen refresh share one drawing: 39 whole-ground draws became 2.
+
+Checked by `tests/app/perfLog.test.ts` and, in the browser,
+`tests/e2e/game.spec.ts` ("the performance log").
