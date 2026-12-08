@@ -1,7 +1,7 @@
 {
   "description": "The digger: a pit next to the first camp, as deep as a base camp digs (dirt and clay, not stone), gathering only for upkeep",
   "recordedWith": "digger",
-  "engineVersion": "0.51.0",
+  "engineVersion": "0.52.0",
   "seed": 5,
   "stepCount": 519,
   "expectedHash": "d17a2c30866246be",
