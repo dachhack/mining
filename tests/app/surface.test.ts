@@ -234,6 +234,7 @@ describe('roaming animals (they move at End shift, plan A4)', () => {
           archersHealing: [],
           knights: 0,
           knightsHealing: [],
+          dogsHealing: [],
           shaft: false,
           pen: false,
           penned: 0,

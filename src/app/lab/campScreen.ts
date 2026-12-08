@@ -308,7 +308,12 @@ const COMBAT_PLAYTEST_HINT = '⚔️ Combat playtest: End shift brings a fight.'
 const STEEP_HINT = 'Too steep: mine the higher blocks around it first.';
 const BOTTOM_HINT = 'Nothing left to mine here: this is the bottom.';
 /** A face for each kind of troop, on buttons and in hints. */
-const TROOP_FACES: Record<TroopKind, string> = { guard: '⚔️', archer: '🏹', knight: '🛡️' };
+const TROOP_FACES: Record<TroopKind, string> = {
+  guard: '⚔️',
+  archer: '🏹',
+  knight: '🛡️',
+  dog: '🐕',
+};
 
 /** What the line under the map says after a tap that took something from the surface. */
 const HARVEST_HINTS = {
@@ -3091,6 +3096,7 @@ export function mountCampLab(
         archersHealing: [],
         knights: 0,
         knightsHealing: [],
+        dogsHealing: [],
         shaft: false,
         pen: false,
         penned: 0,

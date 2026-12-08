@@ -168,7 +168,9 @@ export function actionOf(step: FrontierStep): FrontierAction {
     // "deployTroop CAMP X,Y" is a guard; "deployTroop CAMP X,Y archer" names the kind.
     const troop = step.split(' ')[3];
     const at = { kind: 'deployTroop' as const, id: Number(arg), ...squareOf(third) };
-    return troop === 'archer' || troop === 'knight' || troop === 'guard' ? { ...at, troop } : at;
+    return troop === 'archer' || troop === 'knight' || troop === 'guard' || troop === 'dog'
+      ? { ...at, troop }
+      : at;
   }
   if (verb === 'hireTroop' && arg !== undefined) {
     if (third !== 'archer' && third !== 'knight' && third !== 'guard') {

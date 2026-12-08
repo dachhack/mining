@@ -91,6 +91,7 @@ describe('when the market opens (owner: every 10, 5 or 3 shifts by the best camp
       archersHealing: [],
       knights: 0,
       knightsHealing: [],
+      dogsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,

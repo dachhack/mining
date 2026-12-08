@@ -79,7 +79,7 @@ import type {
   FrontierState,
   FrontierTroop,
 } from './state';
-import { woundTroop } from './troops';
+import { hasHome, woundTroop } from './troops';
 
 export type { DragonAttack } from './state';
 
@@ -402,8 +402,11 @@ export function endDragonRound(state: FrontierState): {
     }
   }
   // A camp that lost its barracks to the fire's first bite keeps only troops with a home.
-  const homes = new Set(next.camps.filter((c) => c.barracks).map((c) => c.id));
-  troops = troops.filter((t) => homes.has(t.campId));
+  const campsNow = next.camps;
+  troops = troops.filter((t) => {
+    const home = campsNow.find((c) => c.id === t.campId);
+    return home !== undefined && hasHome(home, t.kind);
+  });
   // It flies back to the edge.
   const edge = nearestEdge(next, target.x, target.y);
   next = withDragon(next, dragon.id, (d) => ({ ...d, x: edge.x, y: edge.y }));

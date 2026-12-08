@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FRONTIER_ARCHER,
   FRONTIER_GUARD,
-  FRONTIER_KNIGHT,
+  FRONTIER_TROOPS,
   FRONTIER_TACTICS,
 } from '../../src/data/frontier';
 import {
@@ -48,14 +48,13 @@ function fight(
   const w = startRaid(camped, 1, 1, { s: 7 });
   const e = w.hazards.encounter;
   if (e === null) throw new Error('no raid');
-  const defOf = { guard: FRONTIER_GUARD, archer: FRONTIER_ARCHER, knight: FRONTIER_KNIGHT };
   const made: FrontierTroop[] = troops.map((t, i) => ({
     id: i + 1,
     kind: 'guard' as const,
     campId: 1,
     x: 0,
     y: 0,
-    hits: defOf[t.kind ?? 'guard'].hits,
+    hits: FRONTIER_TROOPS[t.kind ?? 'guard'].hits,
     moved: false,
     acted: false,
     from: null,

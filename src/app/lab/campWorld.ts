@@ -451,6 +451,7 @@ export function campWorldFromLab(
       archersHealing: [],
       knights: 0,
       knightsHealing: [],
+      dogsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,

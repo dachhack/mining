@@ -113,6 +113,7 @@ describe('placing a camp (plan A2)', () => {
       archersHealing: [],
       knights: 0,
       knightsHealing: [],
+      dogsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,

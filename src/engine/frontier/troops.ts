@@ -43,6 +43,8 @@ import {
   FRONTIER_ENCOUNTER,
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_TROOPS,
+  FRONTIER_DOGS,
+  HIRED_KINDS,
 } from '../../data/frontier';
 import type { TroopKind } from '../../data/frontier';
 import { canAfford, pay } from './camps';
@@ -82,6 +84,8 @@ export function buildBarracks(state: FrontierState, id: number): FrontierState {
 
 /** How many troops of `kind` camp `camp` has hired, wounded ones too. */
 export function troopsOf(camp: FrontierCamp, kind: TroopKind): number {
+  // Dogs are not hired: they come with the camp's defenses (FRONTIER_DOGS).
+  if (kind === 'dog') return camp.defense >= FRONTIER_DOGS.defenseLevel ? FRONTIER_DOGS.count : 0;
   if (kind === 'archer') return camp.archers;
   if (kind === 'knight') return camp.knights;
   return camp.guards;
@@ -89,6 +93,7 @@ export function troopsOf(camp: FrontierCamp, kind: TroopKind): number {
 
 /** For each wounded troop of `kind` at `camp`, the shifts it still rests. */
 export function healingOf(camp: FrontierCamp, kind: TroopKind): number[] {
+  if (kind === 'dog') return camp.dogsHealing;
   if (kind === 'archer') return camp.archersHealing;
   if (kind === 'knight') return camp.knightsHealing;
   return camp.guardsHealing;
@@ -101,6 +106,8 @@ function withTroops(
   count: number,
   healing: number[],
 ): FrontierCamp {
+  // A camp's dogs are not counted in its state: only those resting are.
+  if (kind === 'dog') return { ...camp, dogsHealing: healing };
   if (kind === 'archer') return { ...camp, archers: count, archersHealing: healing };
   if (kind === 'knight') return { ...camp, knights: count, knightsHealing: healing };
   return { ...camp, guards: count, guardsHealing: healing };
@@ -112,7 +119,15 @@ export function woundTroop(camp: FrontierCamp, kind: TroopKind): FrontierCamp {
   return withTroops(camp, kind, troopsOf(camp, kind), healing);
 }
 
-/** Every troop hired at `camp`, of any kind: a barracks holds FRONTIER_BARRACKS.capacity. */
+/**
+ * Does a troop of `kind` from `camp` still have a home there? A hired troop's
+ * is the barracks; a dog's is the camp's defenses. One without is off the map.
+ */
+export function hasHome(camp: FrontierCamp, kind: TroopKind): boolean {
+  return kind === 'dog' ? troopsOf(camp, 'dog') > 0 : camp.barracks;
+}
+
+/** Every troop hired at `camp`, of any hired kind (not its dogs): a barracks holds FRONTIER_BARRACKS.capacity. */
 export function troopsAt(camp: FrontierCamp): number {
   return camp.guards + camp.archers + camp.knights;
 }
@@ -122,15 +137,17 @@ export function troopsAt(camp: FrontierCamp): number {
  * - 'missing': there is no such camp;
  * - 'noBarracks': the camp has no barracks;
  * - 'full': the barracks holds FRONTIER_BARRACKS.capacity troops already;
- * - 'cost': the store does not hold the kind's coins and goods.
+ * - 'cost': the store does not hold the kind's coins and goods;
+ * - 'notHired': the kind is not one a barracks hires (a guard dog).
  */
-export type GuardRefusal = 'missing' | 'noBarracks' | 'full' | 'cost';
+export type GuardRefusal = 'missing' | 'noBarracks' | 'full' | 'cost' | 'notHired';
 
 export function troopRefusal(
   state: FrontierState,
   id: number,
   kind: TroopKind,
 ): GuardRefusal | null {
+  if (!HIRED_KINDS.includes(kind)) return 'notHired';
   const camp = state.camps.find((c) => c.id === id);
   if (camp === undefined) return 'missing';
   if (!camp.barracks) return 'noBarracks';
@@ -186,7 +203,10 @@ export function readyGuards(camp: FrontierCamp, encounter: FrontierEncounter | n
 /** The night's rest: each wounded troop is a shift nearer to being ready; those at 0 are ready. */
 export function restGuards(state: FrontierState): FrontierState {
   const resting = (c: FrontierCamp): number =>
-    c.guardsHealing.length + c.archersHealing.length + c.knightsHealing.length;
+    c.guardsHealing.length +
+    c.archersHealing.length +
+    c.knightsHealing.length +
+    c.dogsHealing.length;
   if (state.camps.every((c) => resting(c) === 0)) return state;
   const rest = (list: number[]): number[] => list.map((n) => n - 1).filter((n) => n > 0);
   return {
@@ -196,6 +216,7 @@ export function restGuards(state: FrontierState): FrontierState {
       guardsHealing: rest(c.guardsHealing),
       archersHealing: rest(c.archersHealing),
       knightsHealing: rest(c.knightsHealing),
+      dogsHealing: rest(c.dogsHealing),
     })),
   };
 }

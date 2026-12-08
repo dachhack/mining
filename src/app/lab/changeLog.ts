@@ -19,6 +19,16 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.53.0',
+    title: 'Guard dogs',
+    points: [
+      'A camp with a stone wall (defense level 2) has 2 guard dogs: free troops, with no barracks.',
+      'Dogs run far, hit lightly and take 2 hits. A beaten dog rests 2 shifts.',
+      'Troops walk their route square by square, and flinch when they are hurt.',
+      'Marauders swing when they strike, and a struck dragon recoils.',
+    ],
+  },
+  {
     version: '0.52.0',
     title: 'The dragon is never out of reach',
     points: [

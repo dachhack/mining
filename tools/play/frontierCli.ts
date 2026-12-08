@@ -30,7 +30,7 @@ import {
   FRONTIER_RUN,
   FRONTIER_SMELTER,
   FRONTIER_GUARD,
-  TROOP_KINDS,
+  HIRED_KINDS,
 } from '../../src/data/frontier';
 import {
   ENGINE_VERSION,
@@ -209,7 +209,7 @@ function refusalText(refusal: string | null): string {
     hasBarracks: 'That camp has a barracks already.',
     noBarracks: 'That camp has no barracks: "barracks N" builds one.',
     noTroops:
-      'That camp has no troop of that kind ready: none hired, or all wounded or on the map. ("deploy N X,Y archer" or "knight" names the kind; without one it is a guard.)',
+      'That camp has no troop of that kind ready: none hired, or all wounded or on the map. ("deploy N X,Y archer", "knight" or "dog" names the kind; without one it is a guard.)',
     far: 'Too far: a troop deploys near its camp, and moves no further than its kind walks in one action.',
     blocked: 'Nobody can stand there: it is not open ground, or somebody is on it.',
     acted: 'That troop has struck this round: its turn is over.',
@@ -582,8 +582,10 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   const troopHire = /^(archer|knight) (\d+)$/.exec(text);
   if (troopHire !== null) return `hireTroop ${troopHire[2] ?? ''} ${troopHire[1] ?? ''}`;
   // Orders in an encounter: "deploy 1 12,9" (a guard of camp 1), "move 1 12,10" (troop 1), "strike 1 2" (troop 1, marauder 2).
-  // "deploy 1 12,9 archer" names the kind; without one it is a guard.
-  const deploy = /^(deploy|deploytroop) (\d+) (\d+)[ ,]+(\d+)( (guard|archer|knight))?$/.exec(text);
+  // "deploy 1 12,9 archer" names the kind (a camp's guard dogs are "dog"); without one it is a guard.
+  const deploy = /^(deploy|deploytroop) (\d+) (\d+)[ ,]+(\d+)( (guard|archer|knight|dog))?$/.exec(
+    text,
+  );
   if (deploy !== null)
     return `deployTroop ${deploy[2] ?? ''} ${deploy[3] ?? ''},${deploy[4] ?? ''}${deploy[5] ?? ''}`;
   const move = /^(move|movetroop) (\d+) (\d+)[ ,]+(\d+)$/.exec(text);
@@ -919,10 +921,17 @@ export function frontierView(session: FrontierSession): string {
         : '';
     const lantern = camp.lantern ? '; a lantern' : '';
     const barracks = camp.barracks
-      ? `; barracks with ${TROOP_KINDS.map((k) => `${troopsOf(camp, k)} ${k}(s)${healingOf(camp, k).length > 0 ? ` (${healingOf(camp, k).length} wounded)` : ''}`).join(', ')}`
+      ? `; barracks with ${HIRED_KINDS.map((k) => `${troopsOf(camp, k)} ${k}(s)${healingOf(camp, k).length > 0 ? ` (${healingOf(camp, k).length} wounded)` : ''}`).join(', ')}`
       : '';
+    const dogs = troopsOf(camp, 'dog');
+    const dogsText =
+      dogs > 0
+        ? ` with ${dogs} guard dogs${camp.dogsHealing.length > 0 ? ` (${camp.dogsHealing.length} resting)` : ''}`
+        : '';
     const defense =
-      camp.defense > 0 ? `; defenses ${camp.defense}/${FRONTIER_DEFENSE.length}` : '; no defenses';
+      camp.defense > 0
+        ? `; defenses ${camp.defense}/${FRONTIER_DEFENSE.length}${dogsText}`
+        : '; no defenses';
     const pen = camp.pen
       ? `; a pen of ${camp.penned}/${FRONTIER_PEN.capacity}${camp.breedIn > 0 ? `, an animal born in ${camp.breedIn} shift(s) for ${FRONTIER_PEN.hayPerBirth} hay` : ''}`
       : '';

@@ -256,6 +256,7 @@ describe('fire (hazards plan, section 3)', () => {
       archersHealing: [],
       knights: 0,
       knightsHealing: [],
+      dogsHealing: [],
       shaft: false,
       pen: false,
       penned: 0,
