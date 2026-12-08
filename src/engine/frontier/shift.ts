@@ -771,9 +771,18 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     }
     if (action.kind === 'strikeMarauder') {
       const why = strikeRefusal(state, action.troop, action.marauder);
-      return why === null
-        ? free(strikeMarauder(state, action.troop, action.marauder))
-        : refused(state, why);
+      if (why !== null) return refused(state, why);
+      const struck = strikeMarauder(state, action.troop, action.marauder);
+      // The strike that beats the last marauder ends the raid at once, as
+      // beating a dragon ends its morning (owner, on build 371: "Marauders
+      // are finished but it still says next round and waits"). With no
+      // marauder left `endRound` moves nothing: it only closes the raid.
+      if (struck.hazards.encounter?.marauders.length === 0) {
+        const closed = endRound(struck);
+        const done = free(closed.state);
+        return closed.raid === null ? done : { ...done, raid: closed.raid };
+      }
+      return free(struck);
     }
     if (action.kind === 'strikeDragon') {
       const why = dragonStrikeRefusal(state, action.troop);

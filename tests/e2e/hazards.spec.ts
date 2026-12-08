@@ -486,6 +486,54 @@ test('a stone wall comes with two guard dogs, deployed in a raid with no barrack
   );
 });
 
+test('a pointer at a marauder off the screen is never under a button or the deploy card (owner, on build 371)', async ({
+  page,
+}) => {
+  const start = createFrontier(110);
+  const guarded: FrontierState = {
+    ...start,
+    camps: start.camps.map((c) => ({ ...c, level: 2, barracks: true, guards: 1 })),
+  };
+  const raid = startRaid(guarded, guarded.camps[0]?.id ?? 1, 1, { s: 7 });
+  const one = raid.hazards.encounter?.marauders[0];
+  if (raid.hazards.encounter === null || one === undefined) throw new Error('no raid');
+  // Marauders all down the map's left and right edges and along its bottom,
+  // so there is a pointer wherever a button could cover one.
+  const size = raid.cube.size;
+  const marauders = [];
+  for (let y = 0; y < size.y; y += 2) {
+    marauders.push({ ...one, x: 0, y }, { ...one, x: size.x - 1, y });
+  }
+  for (let x = 0; x < size.x; x += 2) {
+    marauders.push({ ...one, x, y: size.y - 1 });
+  }
+  const state: FrontierState = {
+    ...raid,
+    hazards: { ...raid.hazards, encounter: { ...raid.hazards.encounter, marauders } },
+  };
+  const canvas = await openGame(page, state);
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await expect(canvas).not.toHaveAttribute('data-marauder-pointers', '0');
+  // Wait for the buttons to be measured (CAMP_LOOK.coverCheckMs), then read.
+  await page.waitForTimeout(600);
+  const under = await page.evaluate(() => {
+    const map = document.querySelector('[data-testid="lab-map"]');
+    if (!(map instanceof HTMLElement)) return ['no map'];
+    const box = map.getBoundingClientRect();
+    const spots = (map.dataset['marauderPointerAt'] ?? '').split(' ').filter((t) => t !== '');
+    const found: string[] = spots.length === 0 ? ['no pointers'] : [];
+    for (const spot of spots) {
+      const [x, y] = spot.split(',').map(Number);
+      // What is on top of the page at the pointer's middle: it must be the map.
+      const top = document.elementFromPoint(box.left + (x ?? 0), box.top + (y ?? 0));
+      if (top !== map)
+        found.push(`${spot} is under ${top?.getAttribute('data-testid') ?? top?.className ?? '?'}`);
+    }
+    return found;
+  });
+  expect(under).toEqual([]);
+});
+
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({
   page,
 }) => {
@@ -816,7 +864,15 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   await page.getByTestId('lab2-deploy-done').click();
   await expect(page.getByTestId('lab2-deploy')).toBeHidden();
   await expect(page.getByTestId('lab2-deploy-kind')).toHaveText('⚔️ Deploy ×1');
-  // The first tap shows the strike (out of the thief's reach: no answer), the second orders it.
+  // The guard held back is brought out later, from the card.
+  await page.getByTestId('lab2-deploy-kind').click();
+  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
+  await guardRow.click();
+  await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
+  await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
+  // Back to the archer. The first tap on the thief shows the strike (out of
+  // the thief's reach: no answer), the second orders it.
+  await tapSquare(page, canvas, at.x, at.y);
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab2-fight-text')).toContainText(
     'Archer → Thief: 1 damage, beaten',
@@ -824,12 +880,12 @@ test('an archer is picked with the deploy button, and strikes a marauder from af
   await tapSquare(page, canvas, at.x + FRONTIER_ARCHER.range, at.y);
   await expect(page.getByTestId('lab-hint')).toContainText('Thief beaten');
   await expect(canvas).toHaveAttribute('data-marauders', '');
-  // The guard held back is brought out later, from the card.
-  await page.getByTestId('lab2-deploy-kind').click();
-  await expect(page.getByTestId('lab2-deploy')).toBeVisible();
-  await guardRow.click();
-  await tapSquare(page, canvas, at.x, at.y + 1 <= camp.y + 3 ? at.y + 1 : at.y - 1);
-  await expect(canvas).toHaveAttribute('data-troop-kinds', 'archer guard');
+  // That was the last marauder: the raid is over at once, with no round to
+  // end (owner, on build 371: "Marauders are finished but it still says next
+  // round and waits"). The troops are home and the day's button is back.
+  await expect(page.getByTestId('lab2-end-shift')).toHaveText('End shift');
+  await expect(canvas).toHaveAttribute('data-troop-kinds', '');
+  await expect(page.getByTestId('lab-hint')).toContainText('Troops are back at camp');
 });
 
 test('a barricade is built from the build tool; marauders with no way round break it (encounters PR 3)', async ({

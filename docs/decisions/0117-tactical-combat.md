@@ -87,3 +87,13 @@ In the same message: "Let's have the dragon never in the air and always attackab
 The owner: "Let's have troops follow square by square paths moving to adjacent cardinal squares to get to their destination. Pathfind to the shortest route."
 
 The rules already moved a troop that way: its reach is every square it can get to within its steps, going between face neighbours and round whatever is in the way. But the screen slid the troop in a straight line from where it stood to where it was sent, over trees and barricades. The engine now also gives the route (`troopPath` in `troops.ts`: the cheapest way, the same search that finds the reach), and the screen walks the troop along it a square at a time, facing the way it steps. Taking the move back walks it back the same way. No rule changed, so the engine version did not.
+
+## Changed after build 371
+
+The owner, with a screenshot of a raid whose last raider was beaten and the button still saying Next round: "Marauders are finished but it still says next round and waits."
+
+A raid ended only when a round was ended, so beating the last marauder left an empty map to tap through. Engine 0.54.0: the strike that beats the last marauder closes the raid in the same action, as the strike that beats a dragon closes its morning. The strike's outcome carries the raid's result (`raid`), the troops go home, and the day starts. The golden runs were recorded again where a policy beat the last marauder: the round it used to end after that is no longer there.
+
+The owner, the same day: "Marauders pointer gets covered up". The pointer at a marauder or a dragon off the screen was kept clear of the top and bottom of the map by fixed margins, which did not cover the buttons up the right side or the deploy card. The screen now measures every button and card over the map and slides a pointer the shortest way out from under any of them (`pointerSpot` in `src/app/lab/campScreen.ts`). Drawing only.
+
+The owner, the same day, of a guard and a knight that had struck: "Why are they transparent?" A troop that had struck was drawn at half strength to show it was done for the round. It read as a fault in the picture. Troops are drawn whole now; the two pips over a troop's head (blue: can move; red: can strike) already say what it has left. Drawing only.

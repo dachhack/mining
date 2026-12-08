@@ -200,6 +200,28 @@ describe('counterattacks', () => {
     expect(foeOf(hurt)?.hits).toBe(3 - FRONTIER_ARCHER.strike);
   });
 
+  it('the strike that beats the last marauder ends the raid at once (owner, on build 371)', () => {
+    // Owner: "Marauders are finished but it still says next round and waits."
+    const w = fight({}, [{ x: MID + 2, y: MID }], [{ x: MID + 3, y: MID, hits: 1 }]);
+    const out = frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(out.refusal).toBeNull();
+    // No encounter is left to end a round of, and the raid's outcome comes with the strike.
+    expect(out.state.hazards.encounter).toBeNull();
+    expect(out.raid).toMatchObject({ beaten: 1, turnedAway: true, stolen: [] });
+    // With another marauder still on the map the raid goes on.
+    const two = fight(
+      {},
+      [{ x: MID + 2, y: MID }],
+      [
+        { x: MID + 3, y: MID, hits: 1 },
+        { x: 0, y: 0 },
+      ],
+    );
+    const on = frontierAct(two, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(on.state.hazards.encounter?.marauders).toHaveLength(1);
+    expect(on.raid ?? null).toBeNull();
+  });
+
   it('a marauder beaten by the strike does not answer', () => {
     const w = fight(
       {},

@@ -1253,6 +1253,83 @@ export function mountCampLab(
   function view(): ViewSize {
     return viewInDraw ?? { width: canvas.clientWidth, height: canvas.clientHeight };
   }
+  /**
+   * The buttons and cards that lie over the map, as rectangles in the map's
+   * own pixels. Measuring them makes the browser lay the page out, so it is
+   * done at most every CAMP_LOOK.coverCheckMs, not every frame.
+   */
+  type Cover = { left: number; top: number; right: number; bottom: number };
+  let coversAt = -Infinity;
+  let covers: Cover[] = [];
+  function mapCovers(): Cover[] {
+    const now = performance.now();
+    if (now - coversAt < CAMP_LOOK.coverCheckMs) return covers;
+    coversAt = now;
+    const map = canvas.getBoundingClientRect();
+    covers = [];
+    for (const child of Array.from(frame.children)) {
+      if (child === canvas || !(child instanceof HTMLElement)) continue;
+      // A card or a button is measured whole; of a row of buttons each is
+      // measured by itself, so the gaps between them stay free.
+      const parts = child.matches('button, .lab2-fight')
+        ? [child]
+        : Array.from(child.querySelectorAll('button'));
+      for (const part of parts) {
+        const r = part.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue; // hidden
+        covers.push({
+          left: r.left - map.left,
+          top: r.top - map.top,
+          right: r.right - map.left,
+          bottom: r.bottom - map.top,
+        });
+      }
+    }
+    return covers;
+  }
+
+  /**
+   * Where to draw the pointer at something off the screen at (mx, my): on
+   * the map's edge nearest to it, and clear of every button and card over
+   * the map (owner, on build 371: "Marauders pointer gets covered up"). A
+   * pointer under one is slid the shortest way out from under it that stays
+   * on the map.
+   */
+  function pointerSpot(mx: number, my: number, edge: number): { x: number; y: number } {
+    const v = view();
+    const [top, bottom] = CAMP_LOOK.pointerInsets;
+    const lowX = edge;
+    const highX = v.width - edge;
+    const lowY = top + edge;
+    const highY = v.height - bottom - edge;
+    let x = Math.min(highX, Math.max(lowX, mx));
+    let y = Math.min(highY, Math.max(lowY, my));
+    const all = mapCovers();
+    // A few passes: sliding out from under one button can put it under the next.
+    for (let pass = 0; pass < 4; pass += 1) {
+      const under = all.find(
+        (r) => x > r.left - edge && x < r.right + edge && y > r.top - edge && y < r.bottom + edge,
+      );
+      if (under === undefined) break;
+      const ways = [
+        { x: under.left - edge, y },
+        { x: under.right + edge, y },
+        { x, y: under.top - edge },
+        { x, y: under.bottom + edge },
+      ].filter((w) => w.x >= lowX && w.x <= highX && w.y >= lowY && w.y <= highY);
+      let best: { x: number; y: number } | null = null;
+      for (const w of ways) {
+        if (best === null || Math.hypot(w.x - x, w.y - y) < Math.hypot(best.x - x, best.y - y)) {
+          best = w;
+        }
+      }
+      if (best === null) break;
+      x = best.x;
+      y = best.y;
+    }
+    return { x, y };
+  }
+
   function cellPixels(): number {
     return view().width / camera.cells;
   }
@@ -1806,9 +1883,7 @@ export function mountCampLab(
         const edge = size * 0.9;
         // Clear of the HUD and map buttons along the top, and of End shift
         // and Undo along the bottom (CAMP_LOOK.pointerInsets).
-        const [top, bottom] = CAMP_LOOK.pointerInsets;
-        const x = Math.min(v.width - edge, Math.max(edge, mx));
-        const y = Math.min(v.height - bottom - edge, Math.max(top + edge, my));
+        const { x, y } = pointerSpot(mx, my, edge);
         drawDragonPointer(ctx, x, y, Math.atan2(my - y, mx - x), size);
         pointers += 1;
       } else {
@@ -1958,6 +2033,8 @@ export function mountCampLab(
     // the dragons are. Each walks from where it stood before the round.
     const marauders = world.hazards.encounter?.marauders ?? [];
     let marauderPointers = 0;
+    // For the tests: where each pointer was drawn, in the map's own pixels.
+    const marauderSpots: string[] = [];
     for (const marauder of marauders) {
       const march = lastMarch.get(marauder.id);
       let fx = marauder.x;
@@ -1975,9 +2052,8 @@ export function mountCampLab(
         // Off the screen: pointed at from the map's edge, as a dragon is.
         const size = Math.max(26, Math.min(38, c * 1.2));
         const edge = size * 0.9;
-        const [top, bottom] = CAMP_LOOK.pointerInsets;
-        const x = Math.min(v.width - edge, Math.max(edge, mx));
-        const y = Math.min(v.height - bottom - edge, Math.max(top + edge, my));
+        const { x, y } = pointerSpot(mx, my, edge);
+        marauderSpots.push(`${Math.round(x)},${Math.round(y)}`);
         drawMarauderPointer(ctx, x, y, Math.atan2(my - y, mx - x), size);
         if (!drawIcon(ctx, 'marauder', x, y, size * 0.8)) drawMarauder(ctx, x, y, size * 0.6);
         marauderPointers += 1;
@@ -2044,6 +2120,9 @@ export function mountCampLab(
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    if (canvas.dataset['marauderPointerAt'] !== marauderSpots.join(' ')) {
+      canvas.dataset['marauderPointerAt'] = marauderSpots.join(' ');
     }
     // What the marauders have done to get in (encounters PR 3): planks over
     // each square they bridged, and pips on a barricade they are breaking.
@@ -2194,9 +2273,10 @@ export function mountCampLab(
         frame = Math.floor(now / CAMP_LOOK.marauderFrameMs);
         mirror = dx < 0;
       }
-      // One that has struck is done for the round: it is faded.
+      // One that has struck is done for the round. It was drawn faded, which
+      // read as a fault (owner, on build 371: "Why are they transparent?"):
+      // it is drawn whole now, and the pips over its head say what it has left.
       ctx.save();
-      if (troop.acted) ctx.globalAlpha = CAMP_LOOK.troopDone;
       drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
         if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
           drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
@@ -6390,7 +6470,8 @@ export function mountCampLab(
     const result = strikePreview(world, striker.id, order.marauder);
     if (marauder === undefined || result === null) return;
     const { x, y } = marauder;
-    afterOrder(strikeWith(world, striker.id, marauder.id));
+    const struck = strikeWith(world, striker.id, marauder.id);
+    afterOrder(struck.world);
     lastStrike.set(striker.id, { x, y, at });
     const name = marauderDef(marauder.kind).name;
     if (result.beaten) {
@@ -6403,6 +6484,20 @@ export function mountCampLab(
         mirror: false,
         at,
       });
+      if (struck.raid !== null) {
+        // That was the last of them: the raid is over at once, with no
+        // round to end (owner, on build 371: "Marauders are finished but it
+        // still says next round and waits"), and the day starts.
+        pickedTroop = null;
+        raidedLastNight = true;
+        setHint(
+          `${name} beaten ⚔️. ${raidText(struck.raid).trim()} ⚔️ Troops are back at camp.`,
+          !struck.raid.turnedAway,
+        );
+        showTutorial();
+        openMarket();
+        return;
+      }
       setHint(
         marauder.loot.length > 0
           ? `${name} beaten ⚔️: its loot is back in your store`
