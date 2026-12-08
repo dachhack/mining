@@ -19,6 +19,14 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.52.0',
+    title: 'The dragon is never out of reach',
+    points: [
+      'A troop beside the dragon can strike it at the edge of the map too, not only once it lands.',
+      "A troop's move and strike ranges are square outlines now: blue to move, red to strike.",
+    ],
+  },
+  {
     version: '0.51.0',
     title: 'A raid or a dragon, never both',
     points: [

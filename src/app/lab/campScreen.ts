@@ -2008,19 +2008,34 @@ export function mountCampLab(
     // The troops (encounters PR 2): each on its square, walking from where it
     // stepped, striking, or on guard. The picked one stands in a ring.
     const troops = world.hazards.encounter?.troops ?? [];
-    // The picked troop's ranges (owner: "Ranges and threat"): blue where it
-    // can move this round, light red where it could strike from where it
-    // stands, strong red on a foe it can strike now.
+    // The picked troop's ranges (owner: "Ranges and threat"), as outlines:
+    // blue where it can move this round, red where it could strike from
+    // where it stands, a heavy red one on a foe it can strike now.
     const pickedNow = troops.find((t) => t.id === pickedTroop);
     const setData = (key: string, value: string): void => {
       if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
     };
-    const shade = (squares: { x: number; y: number }[], colour: string): void => {
+    /** Outline each of `squares` in `colour`, the line `weight` of a square wide; `dashed` for a foe's threat. */
+    const outline = (
+      squares: { x: number; y: number }[],
+      colour: string,
+      weight: number,
+      dashed = false,
+    ): void => {
       ctx.save();
-      ctx.fillStyle = colour;
+      const line = Math.max(2, c * weight);
+      const inset = line / 2 + 1;
+      ctx.lineWidth = line;
+      if (dashed) ctx.setLineDash([c * 0.22, c * 0.14]);
       for (const sq of squares) {
         const at = toPx(sq.x, sq.y);
-        ctx.fillRect(at.px + 1, at.py + 1, c - 2, c - 2);
+        // A dark line under the colour, so it shows on grass, dirt and stone alike.
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.lineWidth = line + 2;
+        ctx.strokeRect(at.px + inset, at.py + inset, c - 2 * inset, c - 2 * inset);
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = line;
+        ctx.strokeRect(at.px + inset, at.py + inset, c - 2 * inset, c - 2 * inset);
       }
       ctx.restore();
     };
@@ -2048,18 +2063,23 @@ export function mountCampLab(
     }
     ctx.restore();
     setData('deploySquares', String(landing.length));
-    shade(reach, CAMP_LOOK.troopReach);
-    shade(
+    // The ranges are outlines too, as the deploy squares are (owner, on build
+    // 365: "Can't really see the movement and attack highlights. Let's go
+    // with square outlines again"): the washes were lost on grass and dirt.
+    outline(reach, CAMP_LOOK.troopReach, 0.07);
+    outline(
       range.filter((sq) => !inReach.has(`${sq.x},${sq.y}`)),
       CAMP_LOOK.strikeRange,
+      0.07,
     );
-    shade(targets, CAMP_LOOK.strikeTarget);
+    // A foe it can strike now: a heavier outline, drawn over the others.
+    outline(targets, CAMP_LOOK.strikeTarget, 0.13);
     // A marauder's plan, once it is tapped: its way this round, and the
     // squares where a troop standing would be struck.
     const plan = plannedMarauder === null ? null : marauderPlan(world, plannedMarauder);
     if (plan !== null) {
-      shade(plan.threat, CAMP_LOOK.foeThreat);
-      shade(plan.path, CAMP_LOOK.foeWay);
+      outline(plan.threat, CAMP_LOOK.foeThreat, 0.07, true);
+      outline(plan.path, CAMP_LOOK.foeWay, 0.07);
     }
     setData('troopReach', String(reach.length));
     setData('strikeRange', String(range.length));
@@ -6324,11 +6344,9 @@ export function mountCampLab(
         setHint(
           e.troops.length === 0
             ? 'Deploy a troop and walk it beside where it lands'
-            : e.dragon?.phase === 'circling'
-              ? 'Only an archer within 3 reaches it in the air'
-              : picked !== undefined
-                ? `This ${troopName(picked).toLowerCase()} cannot strike it from there`
-                : 'No troop in reach of it can still strike',
+            : picked !== undefined
+              ? `This ${troopName(picked).toLowerCase()} cannot strike it from there`
+              : 'No troop in reach of it can still strike',
           true,
         );
         return;

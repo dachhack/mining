@@ -48,19 +48,20 @@ export const CAMP_LOOK = {
   /** The ring round the picked troop, and the pips of hits left under someone hurt. */
   troopRing: '#ffd65a',
   /**
-   * The fight, as a tactical game shows it: blue squares where the picked
-   * troop can move, light red where it could strike, strong red on a foe it
-   * can strike now; a foe's way this round in orange and the squares it
-   * threatens in red. Over a troop's head, a blue pip while it can still
+   * The fight, as a tactical game shows it, in square outlines (owner, on
+   * build 365; they were washes of colour): blue where the picked troop can
+   * move, red where it could strike, a heavy red one on a foe it can strike
+   * now; a foe's way this round in orange and the squares it threatens in
+   * dashed red. Over a troop's head, a blue pip while it can still
    * move and a red one while it can still strike; one that is done is faded.
    */
   /** The outline of each square the kind picked on the deploy card can be deployed on: light blue. */
   deploySquare: '#9ad8ff',
-  troopReach: 'rgba(80, 150, 255, 0.34)',
-  strikeRange: 'rgba(229, 72, 77, 0.2)',
-  strikeTarget: 'rgba(229, 72, 77, 0.55)',
-  foeWay: 'rgba(255, 150, 40, 0.5)',
-  foeThreat: 'rgba(229, 72, 77, 0.3)',
+  troopReach: '#4f9bff',
+  strikeRange: '#ff6b6f',
+  strikeTarget: '#ff2d38',
+  foeWay: '#ffa02e',
+  foeThreat: '#ff6b6f',
   movePip: '#5aa0ff',
   strikePip: '#e5484d',
   troopDone: 0.5,

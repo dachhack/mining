@@ -43,9 +43,12 @@
 //     With nothing even to burn it circles FRONTIER_DRAGON.searchRounds
 //     rounds and flies off.
 //   Ties are drawn.
-// - A troop strikes it as it would a marauder (`strikeDragon`): beside it
-//   while it is landed; an archer from its range, and while it is circling
-//   too. With no hits left it is beaten: gone for good, and the encounter is
+// - A troop strikes it as it would a marauder (`strikeDragon`): beside it,
+//   an archer from its range, wherever it is: on its edge square (the
+//   `circling` phase) as on its target (owner, on build 365: "Let's have the
+//   dragon never in the air and always attackable from adjacent ground
+//   troops"; until engine 0.52.0 only an archer reached it at the edge).
+//   With no hits left it is beaten: gone for good, and the encounter is
 //   over at once.
 // - After its last attack it flies off the map (since engine 0.51.0; owner,
 //   on build 361: "Dragon encounter should last until it is defeated or
@@ -437,10 +440,9 @@ export function endDragonRound(state: FrontierState): {
  * - 'noEncounter': there is no dragon encounter;
  * - 'missing': there is no such troop;
  * - 'acted': the troop has struck this round;
- * - 'flying': the dragon is circling, and only an archer reaches it in the air;
  * - 'notBeside': it is further off than the troop's kind strikes.
  */
-export type DragonStrikeRefusal = 'noEncounter' | 'missing' | 'acted' | 'flying' | 'notBeside';
+export type DragonStrikeRefusal = 'noEncounter' | 'missing' | 'acted' | 'notBeside';
 
 export function dragonStrikeRefusal(
   state: FrontierState,
@@ -454,7 +456,9 @@ export function dragonStrikeRefusal(
   if (troop === undefined || dragon === undefined) return 'missing';
   if (troop.acted) return 'acted';
   const range = FRONTIER_TROOPS[troop.kind].range;
-  if (fight.phase === 'circling' && range <= 1) return 'flying';
+  // It is never out of reach "in the air": while it waits at the edge (the
+  // `circling` phase) a troop beside it strikes it as when it has landed
+  // (owner, on build 365; until engine 0.52.0 only an archer could then).
   const far = Math.max(Math.abs(troop.x - dragon.x), Math.abs(troop.y - dragon.y));
   return far > range ? 'notBeside' : null;
 }
