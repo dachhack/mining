@@ -45,6 +45,7 @@ import type { GameState } from './state';
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
  * 0.51.0: after the 361 build: marauders never raid on a morning a dragon is on the map (before, the
  *        raid went first and the dragon waited a day); a combat playtest draws one of the two a night.
+ *        A dragon flies off the map after its last attack of the morning; it no longer waits a day.
  * 0.50.0: after the 356 build: against a dragon, troops deploy near their own camp as in a raid
  *        (within `deployReach` of its middle), not on any square the camps light.
  * 0.49.0: after the 349 build: a troop just deployed has its whole turn (it may move and strike

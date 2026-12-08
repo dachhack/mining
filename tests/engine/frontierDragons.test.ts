@@ -186,8 +186,11 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     expect(out.dragon).toMatchObject({ beaten: false, left: true });
   });
 
-  it(`makes ${FRONTIER_DRAGON.passes} attacks, then waits on the edge for the next morning`, () => {
-    // Animals enough in the open to keep it: with none it flies off (below).
+  it(`makes ${FRONTIER_DRAGON.passes} attacks, then flies off the map, animals or no (owner, on build 361)`, () => {
+    // Owner: "Dragon encounter should last until it is defeated or flys
+    // away. Sitting in the map noninteractive is weird." Until engine 0.51.0
+    // it waited on the edge for the next morning.
+    // Animals enough in the open that it does not go for want of them (below).
     const herd = [0, 1, 2, 3, 4].map((i) => ({
       id: i + 1,
       x: MID - 4 + 2 * i,
@@ -205,9 +208,10 @@ describe('a dragon attacks in the morning, as an encounter', () => {
     }
     expect(rounds).toBe(2 * FRONTIER_DRAGON.passes);
     expect(last.dragon?.attacks).toHaveLength(FRONTIER_DRAGON.passes);
-    expect(last.dragon?.left).toBe(false);
-    const d = last.state.hazards.dragons[0];
-    expect(d?.x === 0 || d?.y === 0 || d?.x === SIDE - 1 || d?.y === SIDE - 1).toBe(true);
+    expect(last.dragon).toMatchObject({ left: true, beaten: false });
+    expect(last.state.hazards.dragons).toEqual([]);
+    // Animals are still out: it did not go for want of them.
+    expect(last.state.animals.length).toBeGreaterThan(0);
   });
 
   it('an animal in the open is bait: it goes for one before any grass, and eats it', () => {

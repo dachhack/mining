@@ -45,13 +45,16 @@
 //   Ties are drawn.
 // - A troop strikes it as it would a marauder (`strikeDragon`): beside it
 //   while it is landed; an archer from its range, and while it is circling
-//   too. Its hits are kept from one morning to the next. With none left it
-//   is beaten: gone for good, and the encounter is over at once.
-// - After its last attack it stays on its edge square until the next morning.
-// - Whether it stays is asked after every breath, its last of the morning
-//   too: with no animal it wants any more, it flies off the map at once. A
-//   dragon that flew off is not beaten, and another may come as the first
-//   did.
+//   too. With no hits left it is beaten: gone for good, and the encounter is
+//   over at once.
+// - After its last attack it flies off the map (since engine 0.51.0; owner,
+//   on build 361: "Dragon encounter should last until it is defeated or
+//   flys away"; before, it waited on its edge square for the next morning,
+//   where nothing could be done to it). So a dragon is on the map only
+//   during its own encounter.
+// - Whether it stays is asked after every breath: with no animal it wants
+//   any more, it flies off the map at once. A dragon that flew off is not
+//   beaten, and another may come as the first did.
 //
 // The rolls use the night's generator (the first target) and the state's own
 // (the later ones). The numbers are in src/data/frontier.ts.
@@ -413,11 +416,11 @@ export function endDragonRound(state: FrontierState): {
   const again = dragonTarget(next, moved, rng);
   if (again.bored) return flyOff({ ...next, rng }, after, done);
   if (passesLeft <= 0 || again.target === null) {
-    // Done for today: it waits on the edge for the next morning.
-    return {
-      state: { ...next, rng, hazards: { ...next.hazards, encounter: null } },
-      morning: morningOf(next, after, done),
-    };
+    // Its last attack: it flies off the map, not beaten (owner, on build
+    // 361: "Dragon encounter should last until it is defeated or flys away.
+    // Sitting in the map noninteractive is weird."; until engine 0.51.0 it
+    // waited on the edge for the next morning).
+    return flyOff({ ...next, rng }, after, done);
   }
   const dragonSide: DragonFight = {
     ...fight,

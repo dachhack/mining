@@ -10,8 +10,8 @@
 // (dragons.ts `nightOfDragons`, raids.ts `rollRaid`): from the first night,
 // each night draws one fight for the morning (owner, on build 361: "let's
 // just randomly pick one each shift"): the marauders' with chance
-// FRONTIER_PLAYTEST.raidChance, else a dragon's. A dragon left on the map
-// from an earlier morning flies off on a night the marauders are drawn.
+// FRONTIER_PLAYTEST.raidChance, else a dragon's. (A dragon left on the map
+// by a run saved before engine 0.51.0 flies off on a marauders' night.)
 //
 // The numbers are in src/data/frontier.ts (FRONTIER_PLAYTEST).
 

@@ -6550,7 +6550,11 @@ export function mountCampLab(
       // troops disappeared").
       const back = troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : '';
       if (m.left) {
-        setHint(`🐉 It has lost interest and flown off.${back}`, true);
+        // After its last attack it goes too (engine 0.51.0): it never waits on the map.
+        const full = m.attacks.length >= FRONTIER_DRAGON.passes;
+        const why = full ? 'It has had its fill' : 'It has lost interest';
+        const hurt = m.wounded > 0 ? ` ${m.wounded} wounded.` : '';
+        setHint(`🐉 ${why} and flown off.${hurt}${back}`, true);
         showTutorial();
         openMarket();
         return;
