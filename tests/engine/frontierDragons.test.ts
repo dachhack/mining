@@ -376,14 +376,28 @@ describe('a dragon attacks in the morning, as an encounter', () => {
 });
 
 describe('troops against a dragon', () => {
-  it('a guard strikes it beside it when it has landed, not while it circles', () => {
+  it('a guard beside it strikes it at the edge too: it is never out of reach in the air', () => {
+    // Owner, on build 365: "Let's have the dragon never in the air and
+    // always attackable from adjacent ground troops." Until engine 0.52.0
+    // only an archer could strike it while it waited at the edge.
+    const beside = withTroops(morning(field()), [
+      { kind: 'guard', hits: FRONTIER_GUARD.hits, x: EDGE.x - 1, y: EDGE.y },
+      { id: 2, kind: 'guard', hits: FRONTIER_GUARD.hits, x: EDGE.x - 2, y: EDGE.y },
+    ]);
+    expect(beside.hazards.encounter?.dragon?.phase).toBe('circling');
+    expect(frontierAct(beside, { kind: 'strikeDragon', troop: 2 }).refusal).toBe('notBeside');
+    const struck = must(beside, { kind: 'strikeDragon', troop: 1 });
+    expect(struck.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
+  });
+
+  it('a guard strikes it beside it when it has landed', () => {
     let w = must(morning(field(1)), {
       kind: 'deployTroop',
       id: 1,
       x: BAIT_AT.x - 1,
       y: BAIT_AT.y,
     });
-    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('flying');
+    expect(frontierAct(w, { kind: 'strikeDragon', troop: 1 }).refusal).toBe('notBeside');
     w = end(w);
     w = must(w, { kind: 'strikeDragon', troop: 1 });
     expect(w.hazards.dragons[0]?.hits).toBe(FRONTIER_DRAGON.hits - FRONTIER_GUARD.strike);
@@ -409,7 +423,7 @@ describe('troops against a dragon', () => {
     expect(out.hazards.encounter?.troops[0]).toMatchObject({ x: MID + reach + 2, y: MID });
   });
 
-  it('an archer reaches it from afar, and in the air too', () => {
+  it('an archer reaches it from afar, at the edge too', () => {
     const circling = withTroops(morning(field()), [
       { kind: 'archer', hits: FRONTIER_ARCHER.hits, x: EDGE.x - FRONTIER_ARCHER.range, y: EDGE.y },
       {

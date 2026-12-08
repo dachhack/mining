@@ -43,6 +43,8 @@ import type { GameState } from './state';
  * of such changes between two playtest rounds (CLAUDE.md).
  * 0.40.0: after the 320 build: each guard eats when the crew eats; rations, a bought food;
  *        four kinds of marauder (thief, raider, brute, captain); state version 36.
+ * 0.52.0: after the 365 build: a troop beside a dragon strikes it while it waits at the edge too
+ *        (before, only an archer could: it was "in the air").
  * 0.51.0: after the 361 build: marauders never raid on a morning a dragon is on the map (before, the
  *        raid went first and the dragon waited a day); a combat playtest draws one of the two a night.
  *        A dragon flies off the map after its last attack of the morning; it no longer waits a day.
@@ -128,7 +130,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.51.0';
+export const ENGINE_VERSION = '0.52.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
