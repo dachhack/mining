@@ -149,6 +149,19 @@ The old bands' hazards (water and gas pockets, lava, unstable ore) are not in pl
 | Sapphire | 12 | 1 | 18 to 31 |
 | Emerald | 10 | 1 | 22 to 31 |
 
+**Deeper veins** (owner, on build 387, after a count of what a run mines: "Do the suggested and even more coal at the deeper depths. We need more coal for smelting all the ore."; `FRONTIER_DEEP_VEINS`, every number [Default]; question 243, decision note 0126). Each world gets these as well, grown the same way with a generator of their own, so nothing above moves:
+
+| Block | Veins | Cells a vein | Depth |
+|---|---|---|---|
+| Coal seam | 80 | 4 to 9 | 12 to 24 |
+| Crystal | 5 | 2 to 3 | 9 to 11 |
+| Silver ore | 5 | 2 to 3 | 9 to 11 |
+| Crystal | 25 | 2 to 5 | 12 to 19 |
+| Silver ore | 14 | 3 to 6 | 12 to 19 |
+| Platinum ore | 12 | 2 to 4 | 12 to 19 |
+
+A smelter burns 1 coal for every 2 ore, so a world's coal now covers its iron, copper and tin.
+
 The tool ladder is unchanged (owner's choice, "Split by depth"): the iron drill mines tin; the steel drill mines the rest. All of them are sold at the market and asked for by contracts (sections 7 and 8).
 
 **The family's heirlooms** (owner, after the 0.28.0 build: "Family heirlooms are good with the key stones and no contracts for those, they are just game goals"; asked, "The relics, renamed"; "Glory only"). The 8 relics are the family's 8 heirlooms, each with a name (`FRONTIER_HEIRLOOMS`: Grandfather's pocket watch, the family seal, ...), named in the order they are brought up; the item's id is still `relic`. With the 2 keystones they are goals: bringing them up earns glory (section 0), the hint names each one found, and the contracts card lists those found. They are never sold, no contract asks for them, marauders never take them, a gas blast never destroys them, and a pickaxe never doubles them.

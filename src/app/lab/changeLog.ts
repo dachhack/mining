@@ -19,6 +19,16 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.57.0',
+    title: 'Coal in the deep',
+    points: [
+      'New worlds hold about three times the coal: most of it lies below the ores, at depth 12 to 24.',
+      'A little crystal and silver now show from depth 9, beside the iron, copper and tin.',
+      'About twice the crystal, silver and platinum at depth 12 to 19.',
+      'A run already saved keeps the world it has.',
+    ],
+  },
+  {
     version: '0.56.0',
     title: 'Victory, loot, and walls that wear',
     points: [

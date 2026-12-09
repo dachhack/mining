@@ -10,6 +10,7 @@ import {
   FRONTIER_SHIFT,
   FRONTIER_SURFACE,
   FRONTIER_COAL,
+  FRONTIER_DEEP_VEINS,
   FRONTIER_HOLD,
   FRONTIER_ORES,
   FRONTIER_START_REACH,
@@ -77,6 +78,7 @@ function frontierCube(seed: number): GameState {
   placeTreasure(cube, seed, hold);
   placeCoal(cube, seed, hold);
   placeOres(cube, seed, hold);
+  placeDeepVeins(cube, seed, hold);
   placeHold(cube, seed);
   return cube;
 }
@@ -145,6 +147,19 @@ function growVeins(
       cells.push(pos);
     }
   }
+}
+
+/** The deeper veins' own generator (FRONTIER_DEEP_VEINS) is seeded from the world's seed mixed with this. */
+const DEEP_VEINS_SEED_MIX = 0x2d94c6e3;
+
+/**
+ * Put FRONTIER_DEEP_VEINS' coal, crystal, silver and platinum into `cube`
+ * (owner, on build 387), drawn from the seed. It runs after the coal and the
+ * ores and grows only through plain rock, so it moves none of them.
+ */
+function placeDeepVeins(cube: GameState, seed: number, hold: HoldBox): void {
+  const rng = createRng((seed ^ DEEP_VEINS_SEED_MIX) >>> 0);
+  for (const vein of FRONTIER_DEEP_VEINS) growVeins(cube, rng, BLOCKS[vein.block].code, vein, hold);
 }
 
 /** Put FRONTIER_ORES' ores and gems into `cube` (owner, after the 0.28.0 build), drawn from the seed. */

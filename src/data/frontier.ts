@@ -2468,6 +2468,36 @@ export const FRONTIER_COAL = {
   toDepth: 11,
 };
 
+/**
+ * Deeper veins (owner, on build 387, after a count of what a run mines: "Do
+ * the suggested and even more coal at the deeper depths. We need more coal
+ * for smelting all the ore."). Each world gets these on top of the veins
+ * above, grown the same way through plain rock, with a generator of their
+ * own drawn from the seed, so nothing that was there before moves.
+ * - Coal below the working ores. A smelter burns 1 coal for every 2 ore, and
+ *   a world held about 240 coal for about 1,200 iron, copper and tin: these
+ *   seams bring it to about 750.
+ * - A little crystal and silver from depth 9, so they are met beside the
+ *   working ores (depth 4 to 11) before the deep.
+ * - About twice the crystal, silver and platinum ('unstableOre') at depth 12
+ *   to 19, which held about 190 of them in 8,000 blocks.
+ */
+export const FRONTIER_DEEP_VEINS: {
+  block: BlockId;
+  veins: number;
+  minSize: number;
+  maxSize: number;
+  fromDepth: number;
+  toDepth: number;
+}[] = [
+  { block: 'coalSeam', veins: 80, minSize: 4, maxSize: 9, fromDepth: 12, toDepth: 24 },
+  { block: 'crystal', veins: 5, minSize: 2, maxSize: 3, fromDepth: 9, toDepth: 11 },
+  { block: 'silverOre', veins: 5, minSize: 2, maxSize: 3, fromDepth: 9, toDepth: 11 },
+  { block: 'crystal', veins: 25, minSize: 2, maxSize: 5, fromDepth: 12, toDepth: 19 },
+  { block: 'silverOre', veins: 14, minSize: 3, maxSize: 6, fromDepth: 12, toDepth: 19 },
+  { block: 'unstableOre', veins: 12, minSize: 2, maxSize: 4, fromDepth: 12, toDepth: 19 },
+];
+
 /** An accomplishment: what the list calls it, how it is earned, and the family glory it is worth. */
 export interface FrontierFeat {
   /** A short name for code, saves and tests: 'second-camp'. */
