@@ -1479,6 +1479,13 @@ export function mountCampLab(
    */
   const GROUND_REACH = 2;
   const GROUND_SPILL = 1;
+  /**
+   * While a zoom is under way the kept ground is copied stretched; past
+   * these (to under half its size, or over twice) it is drawn again at once,
+   * so it never shows too blurred or too small a part of the view.
+   */
+  const GROUND_ZOOM_LEAST = 0.5;
+  const GROUND_ZOOM_MOST = 2;
   /** How long after the camera last moved the ground is drawn again for where it stopped, in ms. */
   const GROUND_SETTLE_MS = 150;
   /** The camera the ground was drawn for. */
@@ -1597,7 +1604,20 @@ export function mountCampLab(
 
   function drawGroundTall(width: number, height: number, ratio: number, settle: boolean): void {
     const c = cellPixels();
-    const viewKey = [camera.cells, width, height, ratio].join(',');
+    const viewKey = [width, height, ratio].join(',');
+    // A zoom under way (owner's performance log of build 381: every stall
+    // was at a change of zoom, where each frame of a pinch drew the whole
+    // ground): the ground drawn for the old zoom is kept and each frame
+    // copies it stretched (`drawStill`). It is drawn whole, sharp, once the
+    // zoom stops (`settle`), or at once if it has been stretched too far.
+    const zoom = groundCamera.cells / camera.cells;
+    const zoomed = Math.abs(zoom - 1) > 1e-9;
+    const stretched =
+      zoomed &&
+      viewKey === drawnView &&
+      !settle &&
+      zoom > GROUND_ZOOM_LEAST &&
+      zoom < GROUND_ZOOM_MOST;
     const shiftX = (groundCamera.x - camera.x) * c;
     const shiftY = (groundCamera.y - camera.y) * c;
     const moved = Math.abs(shiftX) > GROUND_STILL || Math.abs(shiftY) > GROUND_STILL;
@@ -1617,7 +1637,7 @@ export function mountCampLab(
     // kept and what is drawn line up; it may then differ from the real camera
     // by under half a device pixel, which the copy each frame rounds away.
     let shifted = false;
-    if (viewKey === drawnView && (tooFar || (settle && moved))) {
+    if (viewKey === drawnView && !zoomed && (tooFar || (settle && moved))) {
       const dx = Math.round(shiftX * ratio);
       const dy = Math.round(shiftY * ratio);
       if (dx === 0 && dy === 0) {
@@ -1679,7 +1699,11 @@ export function mountCampLab(
         });
       }
     }
-    if (viewKey !== drawnView || (!shifted && (tooFar || (settle && moved)))) {
+    if (
+      viewKey !== drawnView ||
+      (zoomed && !stretched) ||
+      (!zoomed && !shifted && (tooFar || (settle && moved)))
+    ) {
       // All of it, for the camera as it is now.
       if (ground.width !== pixelWidth || ground.height !== pixelHeight) {
         ground.width = pixelWidth;
@@ -1850,8 +1874,8 @@ export function mountCampLab(
     const off = groundShift();
     // Under half a device pixel is where a shifted ground rests (see `drawGroundTall`).
     const rest = 0.5 / ratio + GROUND_STILL;
-    if (Math.abs(off.x) > rest || Math.abs(off.y) > rest) {
-      // Panning: once the camera stops, draw the ground for where it stopped.
+    if (Math.abs(off.x) > rest || Math.abs(off.y) > rest || groundCamera.cells !== camera.cells) {
+      // Panning or zooming: once the camera stops, draw the ground for where it stopped.
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
     }
@@ -1979,11 +2003,24 @@ export function mountCampLab(
     // drawn (in whole device pixels, so it is copied, not resampled).
     // The ground is kept from the page's top down, so the map's own top comes off.
     const off = groundShift();
-    const shiftX = Math.round((off.x - GROUND_MARGIN) * ratio);
-    const shiftY = Math.round((off.y - GROUND_MARGIN - mapTopNow()) * ratio);
+    // While a zoom is under way the ground is the one drawn for the old
+    // zoom, stretched to the new (see `drawGroundTall`); else `zoom` is 1.
+    const zoom = groundCamera.cells / camera.cells;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(ground, shiftX, shiftY);
+    if (Math.abs(zoom - 1) > 1e-9) {
+      ctx.drawImage(
+        ground,
+        (off.x - GROUND_MARGIN * zoom) * ratio,
+        (off.y - GROUND_MARGIN * zoom - mapTopNow()) * ratio,
+        ground.width * zoom,
+        ground.height * zoom,
+      );
+    } else {
+      const shiftX = Math.round((off.x - GROUND_MARGIN) * ratio);
+      const shiftY = Math.round((off.y - GROUND_MARGIN - mapTopNow()) * ratio);
+      ctx.drawImage(ground, shiftX, shiftY);
+    }
     ctx.restore();
 
     // The squares that can be dug now, while that is shown: a gold edge and
