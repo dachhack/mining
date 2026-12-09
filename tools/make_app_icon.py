@@ -1,8 +1,9 @@
-"""Make the Android launcher icons from art-source/app-icon.jpg.
+"""Make the app's icons and splash screens from art-source/app-icon.jpg.
 
 Run from the repository root:  python3 tools/make_app_icon.py
 Needs Pillow (pip install pillow). It overwrites the PNGs under
-android/app/src/main/res/mipmap-*/ and the adaptive icon's background colour.
+android/app/src/main/res/mipmap-*/ and drawable*/, the adaptive icon's
+background colour, and the browser icons in public/.
 
 The source picture is a rounded-square icon on a pale page. This script cuts
 the square out and makes three kinds of icon:
@@ -13,6 +14,11 @@ the square out and makes three kinds of icon:
     launcher masks a 108dp layer down to its own shape (circle, squircle...)
     and shows only about the middle 72dp, so the art is drawn smaller in the
     middle of a dark-blue layer whose edges match the art's own edges.
+  - splash.png (drawable*/): the rounded square in the middle of the game's
+    own dark background, for Android 11 and older. Android 12 and later draw
+    their own splash from the launcher icon and the colour in styles.xml.
+  - public/favicon.png and public/apple-touch-icon.png: the browser tab and
+    a phone's home-screen bookmark.
 """
 
 from pathlib import Path
@@ -31,6 +37,23 @@ INSET = 6  # trim a few pixels so no pale page shows at the edges
 
 # The dark blue at the art's edges: fills the adaptive icon's spare area.
 BACKGROUND = (36, 56, 66)
+
+# The page background in index.html, so the splash fades into the game
+# without a flash of another colour.
+SPLASH_BACKGROUND = (0x14, 0x11, 0x0F)
+
+# The icon's width on the splash, as a share of the screen's shorter side.
+SPLASH_ICON_SHARE = 0.45
+
+# Splash sizes (width, height) for portrait; landscape swaps them. These are
+# the sizes the Capacitor template used.
+SPLASH_PORTRAIT = {
+    "mdpi": (320, 480),
+    "hdpi": (480, 800),
+    "xhdpi": (720, 1280),
+    "xxhdpi": (960, 1600),
+    "xxxhdpi": (1280, 1920),
+}
 
 # Legacy icons are 48dp; adaptive layers are 108dp.
 DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
@@ -113,13 +136,30 @@ def main() -> None:
             folder / "ic_launcher_foreground.png", optimize=True
         )
 
+    def splash(width: int, height: int) -> Image.Image:
+        screen = Image.new("RGB", (width, height), SPLASH_BACKGROUND)
+        side = round(min(width, height) * SPLASH_ICON_SHARE)
+        icon = legacy.resize((side, side), Image.LANCZOS)
+        screen.paste(icon, ((width - side) // 2, (height - side) // 2), icon)
+        return screen
+
+    for name, (w, h) in SPLASH_PORTRAIT.items():
+        splash(w, h).save(RES / f"drawable-port-{name}" / "splash.png", optimize=True)
+        splash(h, w).save(RES / f"drawable-land-{name}" / "splash.png", optimize=True)
+    splash(480, 320).save(RES / "drawable" / "splash.png", optimize=True)
+
+    # Browser icons: a tab icon with its rounded corners, and a square one
+    # for iOS, which rounds the corners itself and shows transparency as black.
+    legacy.resize((64, 64), Image.LANCZOS).save("public/favicon.png", optimize=True)
+    square.resize((180, 180), Image.LANCZOS).save("public/apple-touch-icon.png", optimize=True)
+
     r, g, b = BACKGROUND
     (RES / "values" / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
         f'    <color name="ic_launcher_background">#{r:02X}{g:02X}{b:02X}</color>\n'
         "</resources>\n"
     )
-    print("Wrote launcher icons for", ", ".join(DENSITIES))
+    print("Wrote launcher icons, splash screens and browser icons")
 
 
 if __name__ == "__main__":

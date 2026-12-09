@@ -59,10 +59,14 @@ There is no miner. You look down on the whole surface and tap squares (design do
 - The run is saved on the phone after every choice and resumed when you open the game again. A run saved by a build from before "close the mine" (or from before mining by square) cannot be replayed: the app says so once and starts a new run.
 - **Restart** plays the same seed again from the start. **New run** asks for a seed (a random one is filled in); the same seed always makes the same cube.
 
-## App icon
+## App icon and splash screen
 
-The launcher icon is made from `art-source/app-icon.jpg` by
-`python3 tools/make_app_icon.py` (needs Pillow). It writes the PNGs in
-`android/app/src/main/res/mipmap-*/` and the adaptive icon's background colour.
+The launcher icon, the splash screens and the browser icons are made from
+`art-source/app-icon.jpg` by `python3 tools/make_app_icon.py` (needs Pillow).
+It writes the PNGs in `android/app/src/main/res/mipmap-*/` and `drawable*/`,
+the adaptive icon's background colour, and `public/favicon.png` and
+`public/apple-touch-icon.png`. Android 12 and later draw their own splash from
+the launcher icon on the colour in `values/splash_background.xml`, the page
+background `#14110f`; the `splash.png` files are for Android 11 and older.
 To change the icon, replace the source picture (and the crop box in the script
 if the artwork sits elsewhere in it) and run the script again.
