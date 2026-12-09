@@ -446,6 +446,84 @@ test('a fully revealed map: a long pan draws strips, and gives the same picture 
   expect(diff.off).toBeLessThan(5);
 });
 
+test('a fully revealed map: a zoom draws no ground until it stops, then draws it all once', async ({
+  page,
+}) => {
+  // Owner's performance log of build 381: every stall was at a change of
+  // zoom, where each frame of a pinch drew the whole ground. Now the kept
+  // ground is copied stretched while the zoom goes on.
+  const state = revealedWorld();
+  const canvas = await openRevealed(page, state);
+  // A size change and back first, as below, so both pictures compared at
+  // the end have been through the same resizes.
+  await page.setViewportSize({ width: 391, height: 844 });
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400); // the ground has settled
+  // Eight small steps of the wheel, one after another with no pause: in all
+  // the map goes from 32 squares across to about 24.
+  const during = await canvas.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const before = Number((el as HTMLElement).dataset['groundDraws']);
+    for (let i = 0; i < 8; i += 1) {
+      el.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -24,
+          clientX: box.left + box.width / 2,
+          clientY: box.top + box.height / 2,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+    return {
+      before,
+      after: Number((el as HTMLElement).dataset['groundDraws']),
+      cells: Number((el as HTMLElement).dataset['cells']),
+    };
+  });
+  expect(during.cells).toBeLessThan(30);
+  expect(during.cells).toBeGreaterThan(20);
+  // Eight frames at eight zooms, and no ground drawn.
+  expect(during.after).toBe(during.before);
+  // Once it has stopped, the ground is drawn whole for the new zoom, once.
+  await expect.poll(() => groundDraws(canvas)).toBe(during.before + 1);
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await page.waitForTimeout(500);
+  expect(await groundDraws(canvas)).toBe(during.before + 1);
+  // And it is the picture a whole drawing gives: the same after a size
+  // change and back, which draws it all again.
+  const keep = (): Promise<void> =>
+    canvas.evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const ctx = c.getContext('2d');
+      if (ctx === null) throw new Error('no 2D context');
+      const store = window as unknown as { kept?: ImageData[] };
+      store.kept = [...(store.kept ?? []), ctx.getImageData(0, 0, c.width, c.height)];
+    });
+  await keep(); // after the zoom
+  await page.setViewportSize({ width: 391, height: 844 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await keep(); // drawn all again
+  const off = await page.evaluate(() => {
+    const kept = (window as unknown as { kept: ImageData[] }).kept;
+    const a = kept[0]?.data ?? new Uint8ClampedArray();
+    const b = kept[1]?.data ?? new Uint8ClampedArray();
+    let count = 0; // pixels more than 2 levels off
+    for (let i = 0; i < a.length; i += 4) {
+      let worst = 0;
+      for (let k = 0; k < 3; k += 1)
+        worst = Math.max(worst, Math.abs((a[i + k] ?? 0) - (b[i + k] ?? 0)));
+      if (worst > 2) count += 1;
+    }
+    return a.length === b.length && a.length > 0 ? count : -1;
+  });
+  expect(off).toBeGreaterThanOrEqual(0);
+  expect(off).toBeLessThan(200);
+});
+
 test('a fully revealed map: sliding the bars off and back draws no ground', async ({ page }) => {
   // The ground is kept from the page's top down, so the map-alone view (and
   // the map alone while it is moved) only shifts the picture. Large text makes
