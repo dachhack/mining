@@ -133,8 +133,13 @@ export function frontierHelpText(): string {
     `  Marauders: from shift ${FRONTIER_RAID.fromShift}, about ${Math.round(FRONTIER_RAID.chance * 100)}% of nights they come for one camp at random, 1 to ${FRONTIER_RAID.strengthChances.length} of them`,
     `  (${FRONTIER_RAID.strengthChances.map((p, k) => `${k + 1}: ${Math.round(p * 100)}%`).join(', ')}). They stand on the map's edge and the day waits: "round" ends a round (no tap),`,
     `  and each walks to the camp. Kinds (${FRONTIER_MARAUDER_KINDS.filter((d) => d.weight > 0)
-      .map((d) => `${d.kind}: ${d.hits} hit(s), ${d.steps} steps, strikes for ${d.strike}`)
-      .join('; ')}). Its defenses turn away one for each level. Each one that gets in steals ` +
+      .map(
+        (d) =>
+          `${d.kind}: ${d.hits} hit(s), ${d.steps} steps, strikes for ${d.strike}, drops ${cost(d.loot)} when beaten`,
+      )
+      .join(
+        '; ',
+      )}). Its defenses turn one away for each level, and lose ${FRONTIER_RAID.defenseLostPerTurnedAway} level for each one turned away. Each one that gets in steals ` +
       `${Math.round(FRONTIER_RAID.stealShare * 100)}% of each stack (never coins or tools),`,
     `  Guards: "barracks N" builds a barracks at camp N of level ${FRONTIER_BARRACKS.minLevel} or more (${cost(FRONTIER_BARRACKS.cost)}); "guard N" hires a guard there (${FRONTIER_GUARD.coins} coins and a sword; up to ${FRONTIER_BARRACKS.capacity}; each eats ${FRONTIER_GUARD.foodEach} food when the crew eats).`,
     `  "archer N" and "knight N" hire the other kinds; the barracks holds ${FRONTIER_BARRACKS.capacity} troops in all. ${HIRED_KINDS.map((k) => `${FRONTIER_TROOPS[k].name}: ${FRONTIER_TROOPS[k].coins} coins and ${cost(FRONTIER_TROOPS[k].cost)}; takes ${FRONTIER_TROOPS[k].hits} hit(s), moves ${FRONTIER_TROOPS[k].steps} squares, strikes for ${FRONTIER_TROOPS[k].strike} up to ${FRONTIER_TROOPS[k].range} away`).join('. ')}.`,

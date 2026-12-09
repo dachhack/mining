@@ -269,6 +269,8 @@ import {
 import { drawCrop } from './cropArt';
 import { showNight } from './night';
 import { raidText } from './raidText';
+import { dragonCard, raidCard } from './battleCard';
+import type { BattleCard } from './battleCard';
 import { unfedText } from './unfedText';
 import type { SpriteName } from './art';
 import {
@@ -1203,6 +1205,44 @@ export function mountCampLab(
   });
   // The tutorial's card (tutorial.ts): over the map, above End shift and
   // Undo. Taps go through it to the map; only its button takes them.
+  // The card after a battle (battleCard.ts; owner, on build 385: "We need a
+  // victory card after battle"): a title, what happened and the loot, and
+  // Continue. The tutorial's tip and the market wait behind it.
+  const battleCardBox = element('div', 'lab2-battle');
+  battleCardBox.dataset['testid'] = 'lab2-battle';
+  battleCardBox.hidden = true;
+  const battleTitle = element('p', 'lab2-battle-title');
+  battleTitle.dataset['testid'] = 'lab2-battle-title';
+  const battleLines = element('div', 'lab2-battle-lines');
+  battleLines.dataset['testid'] = 'lab2-battle-lines';
+  const battleContinue = button('lab2-pack lab2-battle-continue', 'Continue');
+  battleContinue.dataset['testid'] = 'lab2-battle-continue';
+  battleCardBox.append(battleTitle, battleLines, battleContinue);
+  frame.append(battleCardBox);
+  /** What waits behind the card: run when it is closed. */
+  let afterBattle: (() => void) | null = null;
+  function showBattleCard(card: BattleCard, then: () => void): void {
+    battleCardBox.dataset['won'] = String(card.won);
+    battleTitle.textContent = card.title;
+    battleLines.replaceChildren(
+      ...card.lines.map((line) => element('p', 'lab2-battle-line', line)),
+    );
+    battleCardBox.hidden = false;
+    afterBattle = then;
+  }
+  /** Close the card, if it is up, and go on to what waited behind it. */
+  function closeBattleCard(): void {
+    if (battleCardBox.hidden) return;
+    battleCardBox.hidden = true;
+    const then = afterBattle;
+    afterBattle = null;
+    then?.();
+  }
+  battleContinue.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeBattleCard();
+  });
+
   const tutorialCard = element('div', 'lab2-tutorial');
   tutorialCard.dataset['testid'] = 'lab2-tutorial';
   tutorialCard.setAttribute('role', 'status');
@@ -6499,6 +6539,7 @@ export function mountCampLab(
    * upkeep was paid and what going short cost.
    */
   function finishShift(): void {
+    closeBattleCard();
     const before = world.surface.animals;
     const dragonsBefore = world.hazards.dragons;
     const campsBefore = world.camps;
@@ -6839,8 +6880,7 @@ export function mountCampLab(
           `🐉 The dragon is beaten ⚔️. It will not be back.${loot === '' ? '' : ` It dropped ${loot}.`}`,
           false,
         );
-        showTutorial();
-        openMarket();
+        showBattleCard(dragonCard(struck.dragon, FRONTIER_DRAGON.passes), afterFight);
         return;
       }
       lastDragonHit.set(beast.id, at);
@@ -6877,8 +6917,7 @@ export function mountCampLab(
           `${struck.raid.troll ? '' : `${name} beaten ⚔️. `}${raidText(struck.raid).trim()} ⚔️ Troops are back at camp.`,
           !struck.raid.turnedAway,
         );
-        showTutorial();
-        openMarket();
+        showBattleCard(raidCard(struck.raid), afterFight);
         return;
       }
       setHint(
@@ -7214,16 +7253,14 @@ export function mountCampLab(
         const why = full ? 'It has had its fill' : 'It has lost interest';
         const hurt = m.wounded > 0 ? ` ${m.wounded} wounded.` : '';
         setHint(`🐉 ${why} and flown off.${hurt}${back}`, true);
-        showTutorial();
-        openMarket();
+        showBattleCard(dragonCard(m, FRONTIER_DRAGON.passes), afterFight);
         return;
       }
       setHint(
         `🐉 Done for today${m.wounded > 0 ? `; ${m.wounded} wounded` : ''}.${back} ${m.hitsLeft} more ${m.hitsLeft === 1 ? 'hit beats' : 'hits beat'} it.`,
         true,
       );
-      showTutorial();
-      openMarket();
+      showBattleCard(dragonCard(m, FRONTIER_DRAGON.passes), afterFight);
       return;
     }
     if (result.raid === null) {
@@ -7248,6 +7285,11 @@ export function mountCampLab(
       `${raidText(result.raid).trim()}${troopsBefore.length > 0 ? ' ⚔️ Troops are back at camp.' : ''}`,
       !result.raid.turnedAway,
     );
+    showBattleCard(raidCard(result.raid), afterFight);
+  }
+
+  /** What follows a fight, once its card is closed: the tutorial's tip, and the market on its day. */
+  function afterFight(): void {
     showTutorial();
     openMarket();
   }
@@ -7339,6 +7381,8 @@ export function mountCampLab(
 
   // ----- A tap -----
   function tap(x: number, y: number): void {
+    // A tap on the map puts the battle's card away, as Continue does.
+    closeBattleCard();
     // An encounter pauses the day (encounters): a tap is an order to a troop.
     if (world.hazards.encounter !== null) {
       tapInEncounter(x, y);
@@ -7812,6 +7856,9 @@ export function mountCampLab(
 
   /** Throw the run away and start on `next`: a new run, or a playtest world. */
   function startWorld(next: CampWorld): void {
+    // A battle's card belongs to the run that is going: it goes, with what waited behind it.
+    battleCardBox.hidden = true;
+    afterBattle = null;
     clearPrepared();
     isPrepared = false;
     world = next;

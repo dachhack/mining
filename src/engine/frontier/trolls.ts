@@ -142,6 +142,8 @@ export function startTrollRaid(
     bridged: [],
     breaking: [],
     hole: { x: at.x, y: at.y },
+    loot: [],
+    defenseLost: 0,
   };
   return {
     ...state,

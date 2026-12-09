@@ -2292,3 +2292,53 @@ body[data-screen='lab2'] {
 .lab .lab2-perf-report[hidden] {
   display: none;
 }
+
+/* The card after a battle (battleCard.ts): over the middle of the map. */
+.lab2-battle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(300px, calc(100% - 32px));
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  color: #f2e2c4;
+  background: rgba(24, 19, 15, 0.96);
+  border: 1px solid #6b5a48;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+.lab2-battle[hidden] {
+  display: none;
+}
+.lab2-battle[data-won='true'] {
+  border-color: #e0b060;
+  box-shadow:
+    0 0 0 1px rgba(224, 176, 96, 0.35),
+    0 8px 28px rgba(0, 0, 0, 0.65);
+}
+.lab2-battle-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+.lab2-battle[data-won='true'] .lab2-battle-title {
+  color: #f4cf7a;
+}
+.lab2-battle-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lab2-battle-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.lab .lab2-battle .lab2-battle-continue {
+  margin: 4px auto 0;
+}

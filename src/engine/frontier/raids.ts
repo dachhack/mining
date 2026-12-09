@@ -117,8 +117,12 @@ export interface Raid {
   wounded: number;
   /** True if it was a cave troll's raid (trolls.ts): it steals nothing, and defenses do not turn it away. */
   troll: boolean;
-  /** What a beaten troll dropped into the store (FRONTIER_TROLL.loot), or nothing. */
+  /** What the beaten dropped into the store (FRONTIER_MARAUDER_KINDS, `loot`). */
   loot: ItemStack[];
+  /** Levels of defenses the camp lost to the marauders it turned away; `defense` is the level before. */
+  defenseLost: number;
+  /** True if the battle was won: no marauder got into the camp, or the troll was beaten. */
+  won: boolean;
 }
 
 /**
@@ -204,9 +208,10 @@ export function raidCamp(
     wounded: 0,
     troll: false,
     loot: [] as ItemStack[],
+    defenseLost: 0,
   };
   if (shortfall <= 0) {
-    return { state, raid: { ...base, turnedAway: true } };
+    return { state, raid: { ...base, turnedAway: true, won: true } };
   }
   const looted = plunder(state, campId, shortfall);
   return {
@@ -214,6 +219,7 @@ export function raidCamp(
     raid: {
       ...base,
       turnedAway: false,
+      won: false,
       stolen: looted.stolen,
       upgradesLost: looted.upgradesLost,
       animalsTaken: looted.animalsTaken,

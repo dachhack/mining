@@ -2026,7 +2026,15 @@ export interface MarauderKindDef {
   strike: number;
   /** How often it is drawn, against the others' weights. */
   weight: number;
+  /** What it drops into the store when the troops beat it. */
+  loot: ItemStack[];
 }
+
+/** What a beaten cave troll drops (FRONTIER_TROLL.loot, and the troll's entry in FRONTIER_MARAUDER_KINDS). */
+const TROLL_LOOT: ItemStack[] = [
+  { item: 'coin', count: 60 },
+  { item: 'crystal', count: 2 },
+];
 
 /**
  * The kinds of marauder (owner, on build 320: "Let's use the existing images
@@ -2037,15 +2045,59 @@ export interface MarauderKindDef {
  * brute is slow, takes twice the strikes and strikes twice as hard, and the
  * captain in the hat is as quick as a raider and nearly as strong as a
  * brute. All [Default].
+ *
+ * `loot` is what each drops into the store when the troops beat it (owner,
+ * on build 385: "you should earn loot for every battle won"; asked: "Each
+ * marauder beaten"). One the camp's defenses turn away drops nothing.
  */
 export const FRONTIER_MARAUDER_KINDS: MarauderKindDef[] = [
-  { kind: 'thief', name: 'Thief', hits: 1, steps: 4, strike: 1, weight: 4 },
-  { kind: 'raider', name: 'Raider', hits: 2, steps: 3, strike: 1, weight: 4 },
-  { kind: 'brute', name: 'Brute', hits: 4, steps: 2, strike: 2, weight: 2 },
-  { kind: 'captain', name: 'Captain', hits: 3, steps: 3, strike: 2, weight: 1 },
+  {
+    kind: 'thief',
+    name: 'Thief',
+    hits: 1,
+    steps: 4,
+    strike: 1,
+    weight: 4,
+    loot: [{ item: 'coin', count: 10 }],
+  },
+  {
+    kind: 'raider',
+    name: 'Raider',
+    hits: 2,
+    steps: 3,
+    strike: 1,
+    weight: 4,
+    loot: [{ item: 'coin', count: 15 }],
+  },
+  {
+    kind: 'brute',
+    name: 'Brute',
+    hits: 4,
+    steps: 2,
+    strike: 2,
+    weight: 2,
+    loot: [{ item: 'coin', count: 30 }],
+  },
+  {
+    kind: 'captain',
+    name: 'Captain',
+    hits: 3,
+    steps: 3,
+    strike: 2,
+    weight: 1,
+    loot: [{ item: 'coin', count: 40 }],
+  },
   // The cave troll (FRONTIER_TROLL): never drawn for a raid (weight 0); it
   // comes alone, out of the mine. Slow, and very hard to beat.
-  { kind: 'troll', name: 'Cave troll', hits: 8, steps: 2, strike: 2, weight: 0 },
+  {
+    kind: 'troll',
+    name: 'Cave troll',
+    hits: 8,
+    steps: 2,
+    strike: 2,
+    weight: 0,
+    loot: TROLL_LOOT,
+  },
 ];
 
 /**
@@ -2072,10 +2124,7 @@ export const FRONTIER_TROLL = {
   upgradesTorn: 2,
   /** Blocks it never smashes: the old hold's own, which a run may need. */
   spares: ['holdStone', 'hoard', 'keystone', 'relic', 'bedrock'] as string[],
-  loot: [
-    { item: 'coin', count: 60 },
-    { item: 'crystal', count: 2 },
-  ] as ItemStack[],
+  loot: TROLL_LOOT,
 };
 
 /**
@@ -2286,6 +2335,14 @@ export const FRONTIER_RAID = {
   strengthChances: [0.5, 0.3, 0.15, 0.05],
   stealShare: 0.1,
   upgradesPerShortfall: 2,
+  /**
+   * Levels of defenses a camp loses for each marauder they turn away (owner,
+   * on build 385: "Maybe marauders damage your defenses ... if they reach it.
+   * There still should be a reason to turn marauders away before they reach
+   * your camp"). So a level turns one marauder away once, and troops that
+   * beat them on the way keep the walls whole.
+   */
+  defenseLostPerTurnedAway: 1,
   /** What they never take: coins (question 190) and tools. */
   neverStolen: [
     'coin',

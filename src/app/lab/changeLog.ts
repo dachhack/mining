@@ -19,6 +19,17 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.56.0',
+    title: 'Victory, loot, and walls that wear',
+    points: [
+      'A card after every battle says how it went: Victory, who was beaten, and the loot.',
+      'Each marauder your troops beat drops coins: 10 for a thief, 15 a raider, 30 a brute, 40 a captain.',
+      'A marauder the walls turn away drops nothing and costs the camp a level of its defenses.',
+      'So walls are the last line: beat marauders on the way in and the walls stay whole.',
+      'Smoother zooming and panning, and a performance log in Options.',
+    ],
+  },
+  {
     version: '0.55.0',
     title: 'Cave trolls, and dragon loot',
     points: [

@@ -594,6 +594,15 @@ test('a cave troll comes out of the mine and is fought like a raid (owner, on bu
   }
   await expect(button).toHaveText('End shift');
   await expect(page.getByTestId('lab-hint')).toContainText('cave troll');
+  // A card says how the battle went (owner, on build 385: "We need a victory
+  // card after battle"): this one was lost, so it says what the troll did.
+  const card = page.getByTestId('lab2-battle');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-won', 'false');
+  await expect(page.getByTestId('lab2-battle-title')).toHaveText('🧌 The troll got away');
+  await expect(page.getByTestId('lab2-battle-lines')).toContainText('tore down');
+  await page.getByTestId('lab2-battle-continue').click();
+  await expect(card).toBeHidden();
 });
 
 test('a barracks is built and a guard hired from the camp panel (encounters PR 2)', async ({
@@ -757,6 +766,17 @@ test('in a raid a guard is deployed with a tap, and strikes the marauder beside 
   // The round ends: the raider strikes the guard, and the guard's answer beats it.
   await page.getByTestId('lab2-end-shift').click();
   await expect(canvas).toHaveAttribute('data-marauders', '');
+  // The battle is won, and a card says so with the loot the raider dropped
+  // (owner, on build 385: "We need a victory card after battle and you should
+  // earn loot for every battle won").
+  const won = page.getByTestId('lab2-battle');
+  await expect(won).toBeVisible();
+  await expect(won).toHaveAttribute('data-won', 'true');
+  await expect(page.getByTestId('lab2-battle-title')).toHaveText('⚔️ Victory!');
+  await expect(page.getByTestId('lab2-battle-lines')).toContainText('Marauders beaten: 1 of 1');
+  await expect(page.getByTestId('lab2-battle-lines')).toContainText('Loot: 15 coins');
+  await page.getByTestId('lab2-battle-continue').click();
+  await expect(won).toBeHidden();
 });
 
 test('with the deploy card up the map drags past it, so its left columns can be seen', async ({

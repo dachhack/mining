@@ -38,6 +38,7 @@ import {
   FRONTIER_MARAUDER_KINDS,
   FRONTIER_TROLL,
   FRONTIER_TROOPS,
+  FRONTIER_RAID,
 } from '../../data/frontier';
 import type { MarauderKind, MarauderKindDef } from '../../data/frontier';
 import { nextInt } from '../rng';
@@ -220,6 +221,8 @@ export function startRaid(
     bridged: [],
     breaking: [],
     hole: null,
+    loot: [],
+    defenseLost: 0,
   };
   return { ...state, hazards: { ...state.hazards, encounter } };
 }
@@ -371,8 +374,16 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
         if (marauder.hits > back) {
           left.push({ ...marauder, hits: marauder.hits - back });
         } else {
-          // Beaten by the answer: off the map (it carried nothing: it was still coming).
-          e = { ...e, beaten: e.beaten + 1 };
+          // Beaten by the answer: off the map (it carried nothing: it was still
+          // coming). It drops its kind's loot into the store, as one beaten by
+          // a strike does (troops.ts, `strikeMarauder`).
+          const dropped = marauderDef(marauder.kind).loot;
+          const inventory = new Map(next.inventory);
+          for (const stack of dropped) {
+            inventory.set(stack.item, (inventory.get(stack.item) ?? 0) + stack.count);
+          }
+          next = { ...next, inventory };
+          e = { ...e, beaten: e.beaten + 1, loot: addStacks(e.loot, dropped) };
         }
         continue;
       }
@@ -421,8 +432,19 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     // (never a troll: it goes through walls).
     const camp = next.camps.find((c) => c.id === e.campId);
     const troll = marauder.kind === 'troll';
-    if (camp === undefined || (!troll && e.turnedAway < camp.defense)) {
+    if (camp === undefined) {
       e = { ...e, turnedAway: e.turnedAway + 1 };
+      continue;
+    }
+    if (!troll && camp.defense > 0) {
+      // Turned away, and the walls are the worse for it: the camp loses
+      // FRONTIER_RAID.defenseLostPerTurnedAway of its defense levels.
+      const lost = Math.min(camp.defense, FRONTIER_RAID.defenseLostPerTurnedAway);
+      next = {
+        ...next,
+        camps: next.camps.map((c) => (c.id === camp.id ? { ...c, defense: c.defense - lost } : c)),
+      };
+      e = { ...e, turnedAway: e.turnedAway + 1, defenseLost: e.defenseLost + lost };
       continue;
     }
     // A marauder loots; a troll only tears things down (trolls.ts).
@@ -457,8 +479,12 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
   const raid: Raid = {
     campId: e.campId,
     strength: e.strength,
-    defense: camp?.defense ?? 0,
+    // The defenses as they stood when the marauders came.
+    defense: (camp?.defense ?? 0) + e.defenseLost,
+    defenseLost: e.defenseLost,
     turnedAway: e.looters === 0,
+    // Won: a troll beaten; marauders, none of them into the camp.
+    won: e.hole !== null ? e.beaten > 0 : e.looters === 0,
     stolen,
     upgradesLost: e.upgradesLost,
     animalsTaken: e.animalsTaken,
@@ -466,8 +492,8 @@ export function endRound(state: FrontierState): { state: FrontierState; raid: Ra
     wonBack: e.wonBack,
     wounded: e.wounded + wounded,
     troll: e.hole !== null,
-    // A beaten troll's loot went into the store when it fell (troops.ts).
-    loot: e.hole !== null && e.beaten > 0 ? FRONTIER_TROLL.loot.map((s) => ({ ...s })) : [],
+    // What the beaten dropped: it went into the store as each fell (troops.ts).
+    loot: e.loot,
   };
   return { state: { ...next, hazards: { ...next.hazards, encounter: null } }, raid };
 }
