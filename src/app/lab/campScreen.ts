@@ -1480,12 +1480,13 @@ export function mountCampLab(
   const GROUND_REACH = 2;
   const GROUND_SPILL = 1;
   /**
-   * While a zoom is under way the kept ground is copied stretched; past
-   * these (to under half its size, or over twice) it is drawn again at once,
-   * so it never shows too blurred or too small a part of the view.
+   * While a zoom is under way the kept ground is copied stretched. Copied
+   * at over twice its size it is drawn again at once, so it never shows too
+   * blurred; so too when, copied smaller, it no longer reaches every edge of
+   * the view, and then it is drawn for a zoom this many times further out.
    */
-  const GROUND_ZOOM_LEAST = 0.5;
   const GROUND_ZOOM_MOST = 2;
+  const GROUND_ZOOM_AHEAD = 1.4;
   /** How long after the camera last moved the ground is drawn again for where it stopped, in ms. */
   const GROUND_SETTLE_MS = 150;
   /** The camera the ground was drawn for. */
@@ -1528,6 +1529,8 @@ export function mountCampLab(
   let groundDrawn: 'all' | 'part' | 'strip' = 'all';
   /** The timer that draws the ground again once a pan stops. */
   let settleTimer = 0;
+  /** The camera that timer was last started for. */
+  let settleFor: LabCamera | null = null;
 
   /**
    * What each square looked like when the ground was last drawn: its top
@@ -1612,14 +1615,21 @@ export function mountCampLab(
     // zoom stops (`settle`), or at once if it has been stretched too far.
     const zoom = groundCamera.cells / camera.cells;
     const zoomed = Math.abs(zoom - 1) > 1e-9;
-    const stretched =
-      zoomed &&
-      viewKey === drawnView &&
-      !settle &&
-      zoom > GROUND_ZOOM_LEAST &&
-      zoom < GROUND_ZOOM_MOST;
     const shiftX = (groundCamera.x - camera.x) * c;
     const shiftY = (groundCamera.y - camera.y) * c;
+    // Zooming out makes the kept ground smaller on the screen: it must still
+    // reach every edge of the view (owner, on build 383: "It jumps when
+    // zooming out now": a blank band showed at an edge until the zoom
+    // stopped).
+    const left = shiftX - GROUND_MARGIN * zoom;
+    const top = shiftY - GROUND_MARGIN * zoom;
+    const covers =
+      left <= 0 &&
+      top <= 0 &&
+      left + (width + 2 * GROUND_MARGIN) * zoom >= width &&
+      top + (height + 2 * GROUND_MARGIN) * zoom >= height;
+    const stretched =
+      zoomed && viewKey === drawnView && !settle && covers && zoom < GROUND_ZOOM_MOST;
     const moved = Math.abs(shiftX) > GROUND_STILL || Math.abs(shiftY) > GROUND_STILL;
     const tooFar = Math.abs(shiftX) > GROUND_MARGIN || Math.abs(shiftY) > GROUND_MARGIN;
     const size = world.lab.state.size;
@@ -1709,7 +1719,22 @@ export function mountCampLab(
         ground.width = pixelWidth;
         ground.height = pixelHeight;
       }
-      groundCamera = { ...camera };
+      if (zoomed && !settle && viewKey === drawnView && camera.cells > groundCamera.cells) {
+        // In the middle of a zoom out: drawn for a zoom further out still,
+        // about the same middle, so it reaches well past the view and the
+        // rest of the zoom needs no more drawing. Until the zoom stops it
+        // is copied a little larger than drawn, so a little soft.
+        const cells = camera.cells * GROUND_ZOOM_AHEAD;
+        const rows = (height / width) * camera.cells;
+        groundCamera = {
+          ...camera,
+          cells,
+          x: camera.x + camera.cells / 2 - cells / 2,
+          y: camera.y + rows / 2 - (rows * GROUND_ZOOM_AHEAD) / 2,
+        };
+      } else {
+        groundCamera = { ...camera };
+      }
       drawnView = viewKey;
       groundKey = [
         world.lab.state,
@@ -1729,7 +1754,7 @@ export function mountCampLab(
       groundDrawn = 'all';
       ctx.setTransform(ratio, 0, 0, ratio, GROUND_MARGIN * ratio, GROUND_MARGIN * ratio);
       ctx.imageSmoothingEnabled = true;
-      drawGroundOn(ctx, null);
+      atGroundCamera(() => drawGroundOn(ctx, null));
       return;
     }
     const key = [
@@ -1874,10 +1899,19 @@ export function mountCampLab(
     const off = groundShift();
     // Under half a device pixel is where a shifted ground rests (see `drawGroundTall`).
     const rest = 0.5 / ratio + GROUND_STILL;
-    if (Math.abs(off.x) > rest || Math.abs(off.y) > rest || groundCamera.cells !== camera.cells) {
-      // Panning or zooming: once the camera stops, draw the ground for where it stopped.
+    if (
+      (Math.abs(off.x) > rest || Math.abs(off.y) > rest || groundCamera.cells !== camera.cells) &&
+      settleFor !== camera
+    ) {
+      // Panning or zooming: once the camera stops, draw the ground for where
+      // it stopped. The wait starts when the camera moves, not at every
+      // frame, so a cue playing meanwhile does not put it off.
+      settleFor = camera;
       window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
+      settleTimer = window.setTimeout(() => {
+        settleFor = null; // if this drawing does not settle it, the next frame waits again
+        draw(performance.now(), true);
+      }, GROUND_SETTLE_MS);
     }
     // What stands still (the ground, the animals, the dragons, the camps) is
     // kept as one picture, `still`, and a frame of a cue's animation copies
