@@ -3,7 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS } from '../../src/data';
 import type { ItemStack } from '../../src/data';
-import { FRONTIER_MARKET, FRONTIER_ORES, FRONTIER_SHIFT } from '../../src/data/frontier';
+import {
+  FRONTIER_DEEP_VEINS,
+  FRONTIER_MARKET,
+  FRONTIER_ORES,
+  FRONTIER_SHIFT,
+} from '../../src/data/frontier';
 import { LAB_CAMP_LEVELS, LAB_NEW_CAMP_COST, LAB_SURFACE } from '../../src/data/labCamps';
 import { blockAt, depthAt, hashState, holdBox } from '../../src/engine';
 import type { HoldBox } from '../../src/engine';
@@ -519,7 +524,8 @@ describe('what grows where, and no coal at the surface (owner, after the PR #126
     // Lab 2 no longer swaps it; it only turns timber-root into dirt.
     const coal = BLOCKS.coalSeam.code;
     // Tin, silver, gold and the gems too go into plain rock (owner, after the 0.28.0 build).
-    const NEW_ORES = FRONTIER_ORES.map((o) => BLOCKS[o.block].code);
+    // So do the deeper veins of coal, crystal, silver and platinum (owner, on build 387).
+    const NEW_ORES = [...FRONTIER_ORES, ...FRONTIER_DEEP_VEINS].map((o) => BLOCKS[o.block].code);
     const root = BLOCKS.timberRoot.code;
     const rootBecomes = BLOCKS[LAB_SURFACE.timberRootBecomes].code;
     let rootsSwapped = 0;

@@ -1,10 +1,10 @@
 {
   "description": "The random policy: a useful step at random, ending each shift when its taps run out; it makes hay and is never hungry",
   "recordedWith": "random",
-  "engineVersion": "0.56.0",
+  "engineVersion": "0.57.0",
   "seed": 6,
   "stepCount": 839,
-  "expectedHash": "0502bd3e89e4579b",
+  "expectedHash": "ee1870cad08f8a17",
   "steps": [
     "tap 15,26",
     "tap 17,10",

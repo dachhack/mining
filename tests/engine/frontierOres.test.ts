@@ -13,6 +13,7 @@ import {
   FRONTIER_GAS,
   FRONTIER_HEIRLOOMS,
   FRONTIER_MARKET,
+  FRONTIER_DEEP_VEINS,
   FRONTIER_ORES,
   FRONTIER_RAID,
   FRONTIER_SMELTER,
@@ -70,12 +71,20 @@ describe('where the new ores and gems lie', () => {
           )
             continue;
           count += 1;
-          expect(z, `${ore.block}, seed ${seed}`).toBeGreaterThanOrEqual(ore.fromDepth);
-          expect(z, `${ore.block}, seed ${seed}`).toBeLessThanOrEqual(ore.toDepth);
+          // The deeper veins (FRONTIER_DEEP_VEINS) add to some of them, a little higher up.
+          const more = FRONTIER_DEEP_VEINS.filter((v) => v.block === ore.block);
+          const from = Math.min(ore.fromDepth, ...more.map((v) => v.fromDepth));
+          const to = Math.max(ore.toDepth, ...more.map((v) => v.toDepth));
+          expect(z, `${ore.block}, seed ${seed}`).toBeGreaterThanOrEqual(from);
+          expect(z, `${ore.block}, seed ${seed}`).toBeLessThanOrEqual(to);
         }
         // At least half the veins found room, and no vein is over its size.
+        const most = FRONTIER_DEEP_VEINS.filter((v) => v.block === ore.block).reduce(
+          (n, v) => n + v.veins * v.maxSize,
+          ore.veins * ore.maxSize,
+        );
         expect(count, `${ore.block}, seed ${seed}`).toBeGreaterThanOrEqual(ore.veins / 2);
-        expect(count, `${ore.block}, seed ${seed}`).toBeLessThanOrEqual(ore.veins * ore.maxSize);
+        expect(count, `${ore.block}, seed ${seed}`).toBeLessThanOrEqual(most);
       }
     }
   });
@@ -93,6 +102,69 @@ describe('where the new ores and gems lie', () => {
 
   it('the same seed gives the same world', () => {
     expect(createFrontier(7).cube.blocks).toEqual(createFrontier(7).cube.blocks);
+  });
+});
+
+describe('the deeper veins (owner, on build 387: "even more coal at the deeper depths")', () => {
+  /** How many blocks of `block` a cube holds in layers `from` to `to`. */
+  function countIn(cube: FrontierState['cube'], block: BlockId, from: number, to: number): number {
+    const layer = cube.size.x * cube.size.y;
+    const code = BLOCKS[block].code;
+    let n = 0;
+    for (let i = from * layer; i < Math.min(cube.blocks.length, (to + 1) * layer); i += 1) {
+      if (cube.blocks[i] === code) n += 1;
+    }
+    return n;
+  }
+
+  it('coal lies below the working ores, and there is more of it there than above', () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const cube = createFrontier(seed).cube;
+      const above = countIn(cube, 'coalSeam', 0, 11);
+      const below = countIn(cube, 'coalSeam', 12, cube.size.z - 1);
+      expect(below, `seed ${seed}`).toBeGreaterThan(above);
+    }
+  });
+
+  it('a world holds coal enough to smelt its iron, copper and tin', () => {
+    // A smelter burns `coal` for each `ore` it is loaded with (FRONTIER_SMELTER.levels).
+    const level = FRONTIER_SMELTER.levels[0];
+    if (level === undefined) throw new Error('no smelter level');
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const cube = createFrontier(seed).cube;
+      const top = cube.size.z - 1;
+      const ore =
+        countIn(cube, 'ironOre', 0, top) +
+        countIn(cube, 'copperOre', 0, top) +
+        countIn(cube, 'tinOre', 0, top);
+      const coal = countIn(cube, 'coalSeam', 0, top);
+      expect(coal, `seed ${seed}`).toBeGreaterThanOrEqual((ore * level.coal) / level.ore);
+    }
+  });
+
+  it('crystal and silver are met above depth 12, and there is more of the rare ores from 12 to 19', () => {
+    let crystal = 0;
+    let silver = 0;
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const cube = createFrontier(seed).cube;
+      crystal += countIn(cube, 'crystal', 9, 11);
+      silver += countIn(cube, 'silverOre', 9, 11);
+      // Before these veins a world held about 190 crystal, silver and platinum in these layers.
+      const rare =
+        countIn(cube, 'crystal', 12, 19) +
+        countIn(cube, 'silverOre', 12, 19) +
+        countIn(cube, 'unstableOre', 12, 19);
+      expect(rare, `seed ${seed}`).toBeGreaterThanOrEqual(300);
+    }
+    expect(crystal).toBeGreaterThanOrEqual(50);
+    expect(silver).toBeGreaterThanOrEqual(50);
+  });
+
+  it('none of them is at the surface, and each lies between its depths', () => {
+    for (const vein of FRONTIER_DEEP_VEINS) {
+      expect(vein.fromDepth, vein.block).toBeGreaterThanOrEqual(9);
+      expect(vein.toDepth, vein.block).toBeGreaterThanOrEqual(vein.fromDepth);
+    }
   });
 });
 
