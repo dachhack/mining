@@ -603,3 +603,93 @@ describe('orders in an encounter', () => {
     expect(w.hazards.encounter?.troops).toEqual([]);
   });
 });
+
+// Owner, on build 385: "you should earn loot for every battle won" (asked:
+// "Each marauder beaten"), and "Maybe marauders damage your defenses or
+// downgrade your camp if they reach it. There still should be a reason to
+// turn marauders away before they reach your camp."
+describe('loot for the beaten, and walls that wear', () => {
+  it('every kind of marauder that raids drops coins when beaten', () => {
+    for (const def of FRONTIER_MARAUDER_KINDS) {
+      expect(def.loot.length).toBeGreaterThan(0);
+      for (const stack of def.loot) expect(stack.count).toBeGreaterThan(0);
+    }
+  });
+
+  it('a beaten marauder drops its kind’s loot into the store, and the raid is won', () => {
+    const brute = marauderDef('brute');
+    let w = battle(1, [{ x: MID + 3, y: MID, kind: 'brute', hits: 1 }], { coin: 5 });
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    const out = frontierAct(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(out.state.hazards.encounter).toBeNull();
+    const coins = brute.loot.find((s) => s.item === 'coin')?.count ?? 0;
+    expect(coins).toBeGreaterThan(0);
+    expect(out.state.inventory.get('coin')).toBe(5 + coins);
+    expect(out.raid?.loot).toEqual(brute.loot);
+    expect(out.raid?.won).toBe(true);
+    expect(out.raid?.defenseLost).toBe(0);
+  });
+
+  it('the loot of several beaten adds up, and one still on the map keeps the fight going', () => {
+    let w = battle(2, [
+      { x: MID + 3, y: MID, kind: 'thief', hits: 1 },
+      { x: MID - 3, y: MID, kind: 'raider', hits: 1 },
+    ]);
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID - 2, y: MID });
+    w = must(w, { kind: 'strikeMarauder', troop: 1, marauder: 1 });
+    expect(w.hazards.encounter?.loot).toEqual(marauderDef('thief').loot);
+    const out = frontierAct(w, { kind: 'strikeMarauder', troop: 2, marauder: 2 });
+    const coins =
+      (marauderDef('thief').loot[0]?.count ?? 0) + (marauderDef('raider').loot[0]?.count ?? 0);
+    expect(out.raid?.loot).toEqual([{ item: 'coin', count: coins }]);
+    expect(out.raid?.beaten).toBe(2);
+  });
+
+  it('a marauder beaten by a troop’s answer at the round’s end drops its loot too', () => {
+    // It stands beside the guard with 1 hit left: it strikes, and the answer beats it.
+    let w = battle(1, [{ x: MID + 3, y: MID, kind: 'raider', hits: 1 }], { coin: 5 });
+    w = must(w, { kind: 'deployTroop', id: 1, x: MID + 2, y: MID });
+    const out = frontierAct(w, { kind: 'endRound' });
+    expect(out.state.hazards.encounter).toBeNull();
+    const coins = marauderDef('raider').loot[0]?.count ?? 0;
+    expect(out.state.inventory.get('coin')).toBe(5 + coins);
+    expect(out.raid?.loot).toEqual(marauderDef('raider').loot);
+    expect(out.raid?.won).toBe(true);
+  });
+
+  it('a marauder the walls turn away drops nothing, and takes a level of the defenses with it', () => {
+    // Beside the camp already: this round it arrives.
+    let w = battle(0, [{ x: MID + 3, y: MID }], { coin: 5, wood: 40 });
+    w = campWith(w, { defense: 2 });
+    const out = frontierAct(w, { kind: 'endRound' });
+    expect(out.state.hazards.encounter).toBeNull();
+    expect(out.state.camps[0]?.defense).toBe(1);
+    expect(out.state.inventory.get('coin')).toBe(5);
+    expect(out.state.inventory.get('wood')).toBe(40);
+    expect(out.raid).toMatchObject({
+      won: true,
+      turnedAway: true,
+      defense: 2,
+      defenseLost: 1,
+      loot: [],
+      upgradesLost: 0,
+    });
+  });
+
+  it('with the walls worn down, the next marauder gets in', () => {
+    let w = battle(0, [
+      { x: MID + 3, y: MID },
+      { x: MID - 3, y: MID },
+    ]);
+    w = campWith(w, { defense: 1, lantern: true });
+    let out = frontierAct(w, { kind: 'endRound' });
+    // The raid goes on until the looter is off the map.
+    for (let i = 0; i < 20 && out.raid === undefined; i += 1) {
+      out = frontierAct(out.state, { kind: 'endRound' });
+    }
+    expect(out.state.camps[0]?.defense).toBe(0);
+    expect(out.raid).toMatchObject({ won: false, turnedAway: false, defense: 1, defenseLost: 1 });
+    expect(out.raid?.upgradesLost).toBeGreaterThan(0);
+  });
+});

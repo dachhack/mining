@@ -428,6 +428,14 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 28 for 30 shifts: it builds a barracks, hires guards, and in a raid deploys one, steps it and strikes a marauder (encounters PR 2; seed 18 for 34 shifts until engine 0.40.0, when marauders came in kinds)',
   },
   {
+    name: 'careful-seed-24-troll',
+    seed: 24,
+    policy: 'careful',
+    maxShifts: 100,
+    description:
+      'The careful policy on seed 24 for a whole run: cave trolls come twice and its troops beat both, and each drops its loot (added with loot for beaten marauders and walls that wear, engine 0.56.0: the full run on seed 10 no longer meets a troll)',
+  },
+  {
     name: 'careful-seed-10-finished',
     seed: 10,
     policy: 'careful',

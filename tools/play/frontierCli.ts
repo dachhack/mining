@@ -433,6 +433,12 @@ export function act(session: FrontierSession, step: FrontierStep): StepResult {
         lines.push(
           `Your guards beat ${raid.beaten}${raid.wonBack.length > 0 ? ` and won back ${stacksText(raid.wonBack)}` : ''}; ${raid.wounded} guard(s) wounded (resting ${FRONTIER_GUARD.woundedShifts} shifts).`,
         );
+      if (raid.loot.length > 0) lines.push(`The beaten dropped ${stacksText(raid.loot)}.`);
+      if (raid.defenseLost > 0)
+        lines.push(
+          `The defenses turned ${raid.defenseLost} away and lost ${raid.defenseLost} level(s): camp ${raid.campId} now has ${raid.defense - raid.defenseLost}.`,
+        );
+      lines.push(raid.won ? 'Victory.' : 'Not a victory.');
     } else if (e !== null) {
       const where = e.marauders
         .map(

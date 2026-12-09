@@ -34,6 +34,18 @@ function troopsSummary(raid: Raid): string {
         : '';
     // A beaten troll is said in the raid's own line.
     if (!raid.troll) parts.push(`Your troops ⚔️ beat ${raid.beaten}${back}.`);
+    // What the beaten dropped (a troll's is said in the raid's own line).
+    if (!raid.troll && raid.loot.length > 0) {
+      parts.push(
+        `They dropped ${raid.loot.map((st) => `${st.count} ${nameOf(st.item)}`).join(', ')} 💰.`,
+      );
+    }
+  }
+  if (raid.defenseLost > 0) {
+    const now = raid.defense - raid.defenseLost;
+    parts.push(
+      `The walls 🛡 turned ${raid.defenseLost} away and lost ${raid.defenseLost === 1 ? 'a level' : `${raid.defenseLost} levels`}: ${now === 0 ? 'none left' : `now ${defenseText(now)}`}.`,
+    );
   }
   if (raid.wounded > 0) {
     parts.push(

@@ -13,6 +13,8 @@ const base = {
   wounded: 0,
   troll: false,
   loot: [],
+  defenseLost: 0,
+  won: false,
 };
 
 describe('the raid line of the night message', () => {
@@ -57,5 +59,37 @@ describe('the raid line of the night message', () => {
     expect(text).toContain('strength 1');
     expect(text).toContain('no defenses');
     expect(text).toContain('took nothing');
+  });
+});
+
+describe('loot and worn walls in the raid line', () => {
+  it('says what the beaten dropped', () => {
+    const text = raidText({
+      ...base,
+      strength: 2,
+      defense: 0,
+      turnedAway: true,
+      won: true,
+      beaten: 2,
+      loot: [{ item: 'coin', count: 25 }],
+    });
+    expect(text).toContain('Your troops ⚔️ beat 2.');
+    expect(text).toContain('They dropped 25 coins 💰.');
+  });
+
+  it('says how many the walls turned away, and what they are now', () => {
+    const text = raidText({
+      ...base,
+      strength: 2,
+      defense: 3,
+      defenseLost: 2,
+      turnedAway: true,
+      won: true,
+    });
+    expect(text).toContain(
+      'The walls 🛡 turned 2 away and lost 2 levels: now defense 1 (palisade).',
+    );
+    const gone = raidText({ ...base, strength: 1, defense: 1, defenseLost: 1, turnedAway: true });
+    expect(gone).toContain('lost a level: none left.');
   });
 });

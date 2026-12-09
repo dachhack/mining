@@ -1,10 +1,10 @@
 {
   "description": "The gatherer on another seed: places two more camps, brings all three to level 2, builds a smelter, never hungry",
   "recordedWith": "gatherer",
-  "engineVersion": "0.55.0",
+  "engineVersion": "0.56.0",
   "seed": 26,
   "stepCount": 1013,
-  "expectedHash": "77e9be2127b80fb5",
+  "expectedHash": "674982b1fab53cb9",
   "steps": [
     "tap 13,13",
     "tap 10,18",

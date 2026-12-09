@@ -75,8 +75,9 @@
 // - ACCOMPLISHMENTS: only ever added, each once, each from the list, and
 //   exactly those the outcome names.
 // - RAIDS AND DEFENSES: a camp's defenses stay between 0 and
-//   FRONTIER_DEFENSE.length, go up only by buildDefense, 1 level, and never
-//   come down; a camp loses a level only at night (fire or a raid), or in
+//   FRONTIER_DEFENSE.length, go up only by buildDefense, 1 level, and come
+//   down only in an encounter, as its marauders are turned away
+//   (FRONTIER_RAID.defenseLostPerTurnedAway for each); a camp loses a level only at night (fire or a raid), or in
 //   the day to a dragon's camp attack (one each); the
 //   night never takes coins.
 
@@ -528,7 +529,15 @@ export function checkStep(
       if (camp.defense !== 0) say(`new camp ${camp.id} has defenses ${camp.defense}`);
       continue;
     }
-    if (camp.defense < was.defense) say(`camp ${camp.id}'s defenses came down`);
+    if (camp.defense < was.defense) {
+      // Marauders turned away in this step take levels with them (engine 0.56.0).
+      const e = before.hazards.encounter;
+      const turned =
+        (after.hazards.encounter?.defenseLost ?? outcome?.raid?.defenseLost ?? 0) -
+        (e?.defenseLost ?? 0);
+      if (e === null || e.campId !== camp.id || was.defense - camp.defense !== turned)
+        say(`camp ${camp.id}'s defenses came down by "${step}"`);
+    }
     if (
       camp.defense > was.defense &&
       !(verb === 'buildDefense' && camp.defense === was.defense + 1)
