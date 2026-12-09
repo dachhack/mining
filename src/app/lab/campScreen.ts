@@ -303,6 +303,8 @@ import type { TutorialFacts, TutorialTarget } from './tutorial';
 import type { Night } from './night';
 import { GAME_TITLE, GAME_VERSION } from '../version';
 import { CHANGE_LOG, HOW_TO_PLAY } from './changeLog';
+import { createPerfLog } from './perfLog';
+import type { FrameKind } from './perfLog';
 import { contractTiming } from './contractTiming';
 
 const HINT = 'Tap to gather and dig · tap a camp to upgrade it';
@@ -513,6 +515,8 @@ function loadJson(key: string): unknown {
 
 /** Where the choice of the map-alone view is kept. */
 const WIDE_KEY = 'mining-game.wide';
+/** Where it is kept whether the performance log is on (perfLog.ts). */
+const PERF_KEY = 'mining-game.perf';
 
 /** Keep `value` as JSON under `key`; nothing happens without storage. */
 function saveJson(key: string, value: unknown): void {
@@ -986,6 +990,89 @@ export function mountCampLab(
   const counter = labCounter();
 
   const frame = element('div', 'lab-map-frame');
+
+  // ----- The performance log (perfLog.ts; owner, on build 377: "Would it
+  // help to put additional logging in the APK? Seems like the display is
+  // laggy") -----
+
+  /** The log itself, and whether it is on (Options turns it on; it stays on over a reload). */
+  const perf = createPerfLog(() => performance.now());
+  let perfOn = loadJson(PERF_KEY) === true;
+  /** How the last frame was made, for the log. */
+  let frameKind: FrameKind = 'full';
+  /** True once the map has been drawn since the last screen refresh the log saw. */
+  let perfDrew = false;
+  /** What is going on, for the log's list of slow things. */
+  function perfContext(): string {
+    const doing = world.hazards.encounter !== null ? 'fight' : mode.kind;
+    return `${doing}, ${Math.round(camera.cells)} squares across`;
+  }
+  /** The small readout over the map while the log is on. */
+  const perfReadout = element('div', 'lab2-perf');
+  perfReadout.dataset['testid'] = 'lab2-perf';
+  perfReadout.hidden = !perfOn;
+  frame.append(perfReadout);
+  /** How often the readout's text is written again, in ms (a look of the readout, not a rule). */
+  const PERF_READOUT_MS = 500;
+  /**
+   * While the log is on, a callback on every screen refresh measures the
+   * time since the last one: the only measure that includes the phone's own
+   * drawing, which the code's timers cannot see.
+   */
+  let perfWatching = false;
+  function watchRefreshes(): void {
+    if (perfWatching || !perfOn) return;
+    perfWatching = true;
+    let last = performance.now();
+    let wrote = last;
+    const step = (now: number): void => {
+      if (!perfOn || !frame.isConnected) {
+        perfWatching = false;
+        return;
+      }
+      // A long gap while the app is hidden is not a slow frame.
+      if (document.visibilityState === 'visible') perf.gap(now - last, perfDrew, perfContext());
+      perfDrew = false;
+      last = now;
+      if (now - wrote > PERF_READOUT_MS) {
+        wrote = now;
+        const recent = perf.recent();
+        perfReadout.textContent = `${recent.fps} fps · worst ${recent.worst} ms`;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function setPerfOn(on: boolean): void {
+    perfOn = on;
+    saveJson(PERF_KEY, on);
+    perfReadout.hidden = !on;
+    if (on) {
+      perf.clear();
+      watchRefreshes();
+    }
+  }
+  /** The log as text, with the phone and the build first. */
+  function perfReport(): string {
+    return perf.report([
+      `${GAME_TITLE} ${GAME_VERSION} · Seed ${world.lab.seed} · Shift ${world.turn.shift}`,
+      `Screen ${window.innerWidth} x ${window.innerHeight} css px at ${window.devicePixelRatio} · map canvas ${canvas.width} x ${canvas.height} px`,
+      navigator.userAgent,
+    ]);
+  }
+  /** Run `work`, and tell the log how long it took, if the log is on. */
+  function timedForLog(what: string, work: () => void): void {
+    if (!perfOn) {
+      work();
+      return;
+    }
+    const startedAt = performance.now();
+    work();
+    perf.timed(what, performance.now() - startedAt);
+  }
+  // On from an earlier visit: it starts watching once the screen is set up.
+  window.setTimeout(watchRefreshes, 0);
+
   const canvas = element('canvas', 'lab-map');
   canvas.dataset['testid'] = 'lab-map';
   frame.append(canvas);
@@ -1079,7 +1166,9 @@ export function mountCampLab(
   endShiftButton.dataset['testid'] = 'lab2-end-shift';
   // During an encounter the same button ends a round instead (encounters).
   endShiftButton.addEventListener('click', () =>
-    world.hazards.encounter === null ? finishShift() : nextRound(),
+    world.hazards.encounter === null
+      ? timedForLog('End shift', finishShift)
+      : timedForLog('Next round', nextRound),
   );
   shiftButtons.append(endShiftButton);
   // Three small buttons over the map's top-right corner, where Close mine
@@ -1265,6 +1354,8 @@ export function mountCampLab(
    */
   type Cover = { left: number; top: number; right: number; bottom: number };
   let coversAt = -Infinity;
+  /** The timer that measures them again after a drawing with pointers (see where the pointers are drawn). */
+  let coverTimer = 0;
   let covers: Cover[] = [];
   function mapCovers(): Cover[] {
     const now = performance.now();
@@ -1427,7 +1518,7 @@ export function mountCampLab(
   let drawnView = '';
   /** How many times the ground has been drawn, and whether last time it was all of it or a part: for the e2e tests. */
   let groundDraws = 0;
-  let groundDrawn: 'all' | 'part' = 'all';
+  let groundDrawn: 'all' | 'part' | 'strip' = 'all';
   /** The timer that draws the ground again once a pan stops. */
   let settleTimer = 0;
 
@@ -1518,7 +1609,77 @@ export function mountCampLab(
     if (ctx === null) {
       return;
     }
-    if (viewKey !== drawnView || tooFar || (settle && moved)) {
+    // A pan with the same zoom and canvas: the picture is shifted by whole
+    // device pixels and only the strips the shift bared are drawn (owner, on
+    // build 377: "Game is slowing down again on the full map"; drawing the
+    // whole ground each time a pan crossed the margin was the longest pause
+    // measured). The ground's camera moves by exactly the shift, so what is
+    // kept and what is drawn line up; it may then differ from the real camera
+    // by under half a device pixel, which the copy each frame rounds away.
+    let shifted = false;
+    if (viewKey === drawnView && (tooFar || (settle && moved))) {
+      const dx = Math.round(shiftX * ratio);
+      const dy = Math.round(shiftY * ratio);
+      if (dx === 0 && dy === 0) {
+        shifted = true; // under half a device pixel: nothing to do
+      } else if (Math.abs(dx) < ground.width && Math.abs(dy) < ground.height && c > 0) {
+        shifted = true;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        // "copy" replaces every pixel: what the shift bares is left clear.
+        ctx.globalCompositeOperation = 'copy';
+        ctx.drawImage(ground, dx, dy);
+        ctx.restore();
+        groundCamera = {
+          ...groundCamera,
+          x: groundCamera.x - dx / (ratio * c),
+          y: groundCamera.y - dy / (ratio * c),
+        };
+        groundDraws += 1;
+        groundDrawn = 'strip';
+        // The bared strips, in device pixels: one down a side, one along the top or bottom.
+        const strips: { left: number; top: number; w: number; h: number }[] = [];
+        if (dx !== 0) {
+          strips.push({
+            left: dx > 0 ? 0 : ground.width + dx,
+            top: 0,
+            w: Math.abs(dx),
+            h: ground.height,
+          });
+        }
+        if (dy !== 0) {
+          strips.push({
+            left: 0,
+            top: dy > 0 ? 0 : ground.height + dy,
+            w: ground.width,
+            h: Math.abs(dy),
+          });
+        }
+        atGroundCamera(() => {
+          for (const strip of strips) {
+            // The squares the strip touches: device pixels back to squares.
+            const squareX = (px: number): number =>
+              groundCamera.x + (px / ratio - GROUND_MARGIN) / c;
+            const squareY = (py: number): number =>
+              groundCamera.y + (py / ratio - GROUND_MARGIN) / c;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.beginPath();
+            ctx.rect(strip.left, strip.top, strip.w, strip.h);
+            ctx.clip();
+            ctx.setTransform(ratio, 0, 0, ratio, GROUND_MARGIN * ratio, GROUND_MARGIN * ratio);
+            drawGroundOn(ctx, {
+              x0: Math.floor(squareX(strip.left)) - GROUND_SPILL,
+              y0: Math.floor(squareY(strip.top)) - GROUND_SPILL,
+              x1: Math.ceil(squareX(strip.left + strip.w)) + GROUND_SPILL,
+              y1: Math.ceil(squareY(strip.top + strip.h)) + GROUND_SPILL,
+            });
+            ctx.restore();
+          }
+        });
+      }
+    }
+    if (viewKey !== drawnView || (!shifted && (tooFar || (settle && moved)))) {
       // All of it, for the camera as it is now.
       if (ground.width !== pixelWidth || ground.height !== pixelHeight) {
         ground.width = pixelWidth;
@@ -1639,10 +1800,21 @@ export function mountCampLab(
       return;
     }
     viewInDraw = { width: ready.width, height: ready.height };
+    const drawsBefore = groundDraws;
+    const startedAt = perfOn ? performance.now() : 0;
     try {
       drawFrame(ready, now, settle);
     } finally {
       viewInDraw = null;
+    }
+    if (perfOn) {
+      perf.frame(
+        frameKind,
+        performance.now() - startedAt,
+        groundDraws === drawsBefore ? '' : groundDrawn,
+        perfContext(),
+      );
+      perfDrew = true;
     }
   }
 
@@ -1676,7 +1848,9 @@ export function mountCampLab(
     const ratio = window.devicePixelRatio || 1;
     drawGround(ready.width, ready.height, ratio, settle);
     const off = groundShift();
-    if (Math.abs(off.x) > GROUND_STILL || Math.abs(off.y) > GROUND_STILL) {
+    // Under half a device pixel is where a shifted ground rests (see `drawGroundTall`).
+    const rest = 0.5 / ratio + GROUND_STILL;
+    if (Math.abs(off.x) > rest || Math.abs(off.y) > rest) {
       // Panning: once the camera stops, draw the ground for where it stopped.
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => draw(performance.now(), true), GROUND_SETTLE_MS);
@@ -1731,6 +1905,7 @@ export function mountCampLab(
       ctx.drawImage(still, 0, 0);
       ctx.restore();
       stillCopies += 1;
+      frameKind = 'copy';
     } else if (canKeep && stillKey.every((k, i) => k === stillSeen[i])) {
       // The camera and the canvas are as they were last frame, so this
       // picture will be wanted again: draw it into `still`, then copy it.
@@ -1738,6 +1913,7 @@ export function mountCampLab(
         still.width = canvas.width;
         still.height = canvas.height;
       }
+      frameKind = 'keep';
       const sctx = still.getContext('2d');
       if (sctx === null) {
         drawStill(ctx, c, ratio, now);
@@ -1756,6 +1932,7 @@ export function mountCampLab(
     } else {
       // Something moves, or the camera has just moved: draw it all, keep nothing.
       stillFor = [];
+      frameKind = 'full';
       drawStill(ctx, c, ratio, now, preview);
     }
     stillSeen = stillKey;
@@ -1777,6 +1954,8 @@ export function mountCampLab(
 
   /** The picture of what stands still, as last drawn; what it was drawn for; and what the last frame was drawn for. */
   const still = document.createElement('canvas');
+  /** A small canvas a figure down a pit is drawn and dimmed on, before it is copied to the map. */
+  const pitScratch = document.createElement('canvas');
   let stillFor: unknown[] = [];
   let stillSeen: unknown[] = [];
   /** The map's gestures, once attached (at the end of this function). */
@@ -2021,7 +2200,7 @@ export function mountCampLab(
       y: number,
       cx: number,
       cy: number,
-      draw: (size: number) => void,
+      draw: (on: CanvasRenderingContext2D, size: number) => void,
     ): void => {
       const depth = Math.max(0, world.lab.depths.depths[x + world.lab.state.size.x * y] ?? 0);
       ctx.save();
@@ -2031,13 +2210,43 @@ export function mountCampLab(
         ctx.ellipse(cx, cy + c * 0.4, c * 0.3, c * 0.09, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.translate(cx, cy);
-        draw(c);
+        draw(ctx, c);
       } else {
         const scale = Math.max(CAMP_LOOK.pitScaleLeast, 1 - CAMP_LOOK.pitScalePerLevel * depth);
         const dim = Math.max(CAMP_LOOK.pitDimLeast, CAMP_LOOK.pitDimPerLevel ** depth);
-        ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
-        ctx.filter = `brightness(${dim})`;
-        draw(c * scale);
+        // Dimmed on a small canvas of its own, then copied: black laid over
+        // the figure's own pixels ("source-atop"), which is what
+        // `filter = brightness()` did, but a filter is slow on a phone, and
+        // every figure in a pit had one on every frame (owner, on build 377:
+        // "Game is slowing down again on the full map").
+        const side = Math.ceil(c * 2 * ratio);
+        const sctx = pitScratch.getContext('2d');
+        if (sctx === null || side === 0) {
+          ctx.translate(cx, cy + c * CAMP_LOOK.pitDrop);
+          draw(ctx, c * scale);
+        } else {
+          if (pitScratch.width !== side || pitScratch.height !== side) {
+            pitScratch.width = side;
+            pitScratch.height = side;
+          }
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.globalCompositeOperation = 'source-over';
+          sctx.clearRect(0, 0, side, side);
+          sctx.setTransform(ratio, 0, 0, ratio, side / 2, side / 2);
+          draw(sctx, c * scale);
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.globalCompositeOperation = 'source-atop';
+          sctx.fillStyle = `rgba(0, 0, 0, ${1 - dim})`;
+          sctx.fillRect(0, 0, side, side);
+          const half = side / ratio / 2;
+          ctx.drawImage(
+            pitScratch,
+            cx - half,
+            cy + c * CAMP_LOOK.pitDrop - half,
+            half * 2,
+            half * 2,
+          );
+        }
       }
       ctx.restore();
     };
@@ -2119,9 +2328,9 @@ export function mountCampLab(
           : walking
             ? Math.floor(now / CAMP_LOOK.marauderFrameMs)
             : 0;
-      drawAtDepth(marauder.x, marauder.y, mx, my, (size) => {
-        if (!drawSprite(ctx, look, row, frame, 0, 0, size, dx < 0)) {
-          if (!drawIcon(ctx, 'marauder', 0, 0, size)) drawMarauder(ctx, 0, 0, size);
+      drawAtDepth(marauder.x, marauder.y, mx, my, (on, size) => {
+        if (!drawSprite(on, look, row, frame, 0, 0, size, dx < 0)) {
+          if (!drawIcon(on, 'marauder', 0, 0, size)) drawMarauder(on, 0, 0, size);
         }
       });
       // Hurt: a pip for each hit it can still take.
@@ -2132,6 +2341,19 @@ export function mountCampLab(
     }
     if (canvas.dataset['marauderPointers'] !== String(marauderPointers)) {
       canvas.dataset['marauderPointers'] = String(marauderPointers);
+    }
+    // A card can come up over the map after this drawing (the tutorial's, a
+    // tip) with nothing to draw the map again: so while pointers show, the
+    // buttons and cards are measured once more a little later, and the map
+    // is drawn again if they have moved.
+    window.clearTimeout(coverTimer);
+    if (marauderPointers > 0) {
+      const drawnFor = JSON.stringify(covers);
+      coverTimer = window.setTimeout(() => {
+        if (JSON.stringify(mapCovers()) === drawnFor) return;
+        stillFor = []; // the kept picture has the pointers where they were
+        draw();
+      }, CAMP_LOOK.coverCheckMs + 20);
     }
     if (canvas.dataset['marauderPointerAt'] !== marauderSpots.join(' ')) {
       canvas.dataset['marauderPointerAt'] = marauderSpots.join(' ');
@@ -2289,9 +2511,9 @@ export function mountCampLab(
       // read as a fault (owner, on build 371: "Why are they transparent?"):
       // it is drawn whole now, and the pips over its head say what it has left.
       ctx.save();
-      drawAtDepth(troop.x, troop.y, tx, ty, (size) => {
-        if (!drawSprite(ctx, troop.kind, row, frame, 0, 0, size, mirror)) {
-          drawIcon(ctx, 'troopBadge', 0, 0, size * 0.8);
+      drawAtDepth(troop.x, troop.y, tx, ty, (on, size) => {
+        if (!drawSprite(on, troop.kind, row, frame, 0, 0, size, mirror)) {
+          drawIcon(on, 'troopBadge', 0, 0, size * 0.8);
         }
       });
       ctx.restore();
@@ -2905,9 +3127,18 @@ export function mountCampLab(
     //   smelter          | barracks | level
     const my = cy;
     const tagOff = c * 0.95;
+    // The disc's soft shadow, as a gradient ring: a blurred shadow
+    // (`shadowBlur`) is slow on a phone, and each camp had one on every frame
+    // drawn in full.
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = c * 0.2;
+    const soft = c * 0.2;
+    const shade = ctx.createRadialGradient(cx, my, Math.max(0, r - soft * 0.5), cx, my, r + soft);
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(cx, my, r + soft, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = CAMP_MARKS.markerDisc;
     ctx.beginPath();
     ctx.arc(cx, my, r, 0, Math.PI * 2);
@@ -4131,6 +4362,52 @@ export function mountCampLab(
       startCombatPlaytest();
     });
     list.append(combat);
+    // The performance log (perfLog.ts): on, play until it lags, then copy the report.
+    section('Performance log');
+    line(
+      'If the game feels slow: turn this on, play until it lags, then come back here and copy the report. A small readout over the map shows screen refreshes a second while it is on.',
+    );
+    const perfToggle = button('lab2-pack', '');
+    perfToggle.dataset['testid'] = 'lab2-options-perf';
+    const perfCopy = button('lab2-pack', 'Copy the report');
+    perfCopy.dataset['testid'] = 'lab2-options-perf-copy';
+    const perfText = document.createElement('textarea');
+    perfText.className = 'lab2-perf-report';
+    perfText.dataset['testid'] = 'lab2-options-perf-report';
+    perfText.readOnly = true;
+    perfText.rows = 12;
+    const showPerf = (): void => {
+      perfToggle.textContent = perfOn ? 'Turn the log off' : 'Turn the log on';
+      perfCopy.hidden = !perfOn;
+      perfText.hidden = !perfOn;
+      perfText.value = perfOn ? perfReport() : '';
+    };
+    perfToggle.addEventListener('click', () => {
+      setPerfOn(!perfOn);
+      showPerf();
+    });
+    perfCopy.addEventListener('click', () => {
+      perfText.value = perfReport();
+      // The report is also in the box below, to select by hand where the
+      // phone does not let a page write to the clipboard.
+      perfText.select();
+      const said = (text: string): void => {
+        perfCopy.textContent = text;
+        window.setTimeout(() => {
+          perfCopy.textContent = 'Copy the report';
+        }, CLOSE_CONFIRM_MS);
+      };
+      if (navigator.clipboard === undefined) {
+        said('Select the text below and copy it');
+        return;
+      }
+      navigator.clipboard.writeText(perfText.value).then(
+        () => said('Copied'),
+        () => said('Select the text below and copy it'),
+      );
+    });
+    showPerf();
+    list.append(perfToggle, perfCopy, perfText);
     section("What's new");
     for (const entry of CHANGE_LOG) {
       const title = element('p', 'lab2-options-version', `v${entry.version} · ${entry.title}`);
@@ -7512,12 +7789,29 @@ export function mountCampLab(
   /** How many times the map has been drawn again for a picture that loaded: part of what the kept picture depends on. */
   let artDraws = 0;
   loadSprites(() => draw());
-  loadIcons(() => {
+  /** The redraw for loaded pictures that waits for the next screen refresh, or 0. */
+  let artDrawWaiting = 0;
+  const drawForArt = (): void => {
+    artDrawWaiting = 0;
     artDraws += 1;
-    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
     // The buildings are in the ground's picture: draw it all again.
     drawnView = '';
     draw(performance.now(), true);
+    canvas.dataset['art'] = iconsSettled() ? 'ready' : 'loading';
+  };
+  loadIcons(() => {
+    // The pictures arrive one by one, some forty of them, close together.
+    // Each used to draw the whole ground again at once: forty whole grounds
+    // in the first seconds (seen in the performance log's first report). Now
+    // those that arrive before the next screen refresh share one drawing.
+    // The last one draws at once, so the map is right as soon as it says
+    // its art is ready.
+    if (iconsSettled()) {
+      cancelAnimationFrame(artDrawWaiting);
+      drawForArt();
+    } else if (artDrawWaiting === 0) {
+      artDrawWaiting = requestAnimationFrame(drawForArt);
+    }
   });
 
   // ----- The end of a run (runEnd.ts) -----
@@ -7582,7 +7876,22 @@ export function mountCampLab(
     // The deploy card stands over the map's left columns: while it is up the
     // map drags that much further right (owner, on build 354).
     leftCover: () => (deployCard.hidden ? 0 : deployCard.offsetLeft + deployCard.offsetWidth),
-    onTap: tap,
+    onTap: (x, y) => {
+      if (!perfOn) {
+        tap(x, y);
+        return;
+      }
+      // For the log: the tap's own code, and the time until the screen has
+      // shown it (the second refresh after it: the first draws, the second
+      // comes once that drawing is on the screen).
+      const startedAt = performance.now();
+      const context = perfContext();
+      tap(x, y);
+      const handled = performance.now() - startedAt;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => perf.tap(handled, performance.now() - startedAt, context));
+      });
+    },
     onHold: hold,
     onHoldMove: holdOver,
     onHoldEnd: holdEnd,

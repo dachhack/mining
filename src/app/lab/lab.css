@@ -2258,3 +2258,37 @@ body[data-screen='lab2'] {
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
+
+/* The performance log's readout over the map, and its report in Options (perfLog.ts). */
+.lab .lab2-perf {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #e8dcc8;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+  pointer-events: none;
+}
+.lab .lab2-perf[hidden] {
+  display: none;
+}
+.lab .lab2-perf-report {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.35);
+  color: #e8dcc8;
+  border: 1px solid rgba(232, 220, 200, 0.25);
+  border-radius: 8px;
+  font:
+    11px/1.4 ui-monospace,
+    monospace;
+}
+.lab .lab2-perf-report[hidden] {
+  display: none;
+}

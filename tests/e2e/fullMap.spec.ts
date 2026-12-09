@@ -347,11 +347,103 @@ test('a fully revealed map: a short pan draws no ground until it stops, then dra
   expect(await canvas.getAttribute('data-cam-x')).not.toBe(camX);
   expect(await groundDraws(canvas)).toBe(before);
   await page.mouse.up();
-  // Once it has stopped, the ground is drawn once for where it stopped.
+  // Once it has stopped, the ground is brought to where it stopped, once:
+  // shifted, with only the strip the shift bared drawn (owner, on build 377:
+  // "Game is slowing down again on the full map").
   await expect.poll(() => groundDraws(canvas)).toBe(before + 1);
-  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'strip');
   await page.waitForTimeout(500);
   expect(await groundDraws(canvas)).toBe(before + 1);
+});
+
+test('a fully revealed map: a long pan draws strips, and gives the same picture as drawing it all', async ({
+  page,
+}) => {
+  const state = revealedWorld();
+  await page.goto('/');
+  await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
+    RUN_KEY,
+    saveFrontier(state),
+  ] as const);
+  await page.reload();
+  const canvas = page.getByTestId('lab-map');
+  await expect(canvas).toHaveAttribute('data-shown', String(32 * 32));
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error('the map is not on screen');
+  // The same resizes before both pictures (see the test of taps above).
+  await page.setViewportSize({ width: 391, height: 844 });
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  // A drag up and to the left, then partly back: further than the ground's
+  // spare margin both ways, so strips are drawn down a side and along an
+  // edge, several times, and never the whole ground.
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const before = await groundDraws(canvas);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 40; i += 1) {
+    await page.mouse.move(x - i * 7, y - i * 9);
+    // Once the ground has been drawn again, it was never all of it.
+    if ((await groundDraws(canvas)) > before) {
+      expect(await canvas.getAttribute('data-ground-drawn')).toBe('strip');
+    }
+  }
+  for (let i = 1; i <= 20; i += 1) await page.mouse.move(x - 280 + i * 5, y - 360 + i * 11);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  expect(await groundDraws(canvas)).toBeGreaterThan(before + 1);
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'strip');
+  const keep = (): Promise<void> =>
+    canvas.evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const ctx = c.getContext('2d');
+      if (ctx === null) throw new Error('no 2D context');
+      const store = window as unknown as { kept?: ImageData[] };
+      store.kept = [...(store.kept ?? []), ctx.getImageData(0, 0, c.width, c.height)];
+    });
+  await keep(); // the ground shifted, with strips drawn
+  await page.setViewportSize({ width: 391, height: 844 });
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  await page.waitForTimeout(300);
+  await keep(); // the ground drawn all at once
+  // The shifted ground rests up to half a device pixel from where a whole
+  // drawing puts it, so edges are smoothed a little differently: the two
+  // pictures are compared as the mean colour of each 8 x 8 block of pixels.
+  const diff = await page.evaluate(() => {
+    const kept = (window as unknown as { kept: ImageData[] }).kept;
+    const first = kept[0];
+    const second = kept[1];
+    if (first === undefined || second === undefined) return { off: -1, blocks: 0, same: false };
+    const same = first.width === second.width && first.height === second.height;
+    const block = 8;
+    let off = 0; // blocks whose mean colour differs by more than 40 levels in 255
+    let blocks = 0;
+    for (let by = 0; by + block <= first.height; by += block) {
+      for (let bx = 0; bx + block <= first.width; bx += block) {
+        const sums = [0, 0, 0];
+        for (let y = by; y < by + block; y += 1) {
+          for (let x = bx; x < bx + block; x += 1) {
+            const i = 4 * (x + first.width * y);
+            for (let k = 0; k < 3; k += 1) {
+              sums[k] = (sums[k] ?? 0) + (first.data[i + k] ?? 0) - (second.data[i + k] ?? 0);
+            }
+          }
+        }
+        blocks += 1;
+        if (sums.some((sum) => Math.abs(sum) / (block * block) > 40)) off += 1;
+      }
+    }
+    return { off, blocks, same };
+  });
+  expect(diff.same).toBe(true);
+  expect(diff.blocks).toBeGreaterThan(1000);
+  // Measured: no block more than 25 levels off. A strip missed, or drawn in
+  // the wrong place, would put hundreds of blocks far off.
+  expect(diff.off).toBeLessThan(5);
 });
 
 test('a fully revealed map: sliding the bars off and back draws no ground', async ({ page }) => {

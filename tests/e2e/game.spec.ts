@@ -300,6 +300,53 @@ test('the tutorial card minimizes into a ? above End shift; after the tutorial t
   await expect(text).toHaveText(ROTATING_TIPS[1] ?? '');
 });
 
+test('the performance log: turned on in Options, it shows a readout and gives a report to copy', async ({
+  page,
+}) => {
+  // Owner, on build 377: "Would it help to put additional logging in the
+  // APK? Seems like the display is laggy".
+  await page.goto('/');
+  await page.getByTestId('lab2-story-skip').click();
+  await page.getByTestId('lab2-tutorial-button').click(); // Skip
+  const readout = page.getByTestId('lab2-perf');
+  await expect(readout).toBeHidden();
+  await page.getByTestId('lab2-options').click();
+  await expect(page.getByTestId('lab2-options-perf-report')).toBeHidden();
+  await page.getByTestId('lab2-options-perf').click();
+  await expect(page.getByTestId('lab2-options-perf')).toHaveText('Turn the log off');
+  await page.getByTestId('lab2-options-close').click();
+  // The readout stands over the map, inside its box, and counts refreshes.
+  await expect(readout).toBeVisible();
+  await expect(readout).toHaveText(/^\d+ fps · worst \d+ ms$/);
+  const map = await page.getByTestId('lab-map').boundingBox();
+  const at = await readout.boundingBox();
+  if (map === null || at === null) throw new Error('the map is not on screen');
+  expect(at.y).toBeGreaterThan(map.y);
+  expect(at.y + at.height).toBeLessThanOrEqual(map.y + map.height);
+  // A tap on the map is timed.
+  await page.getByTestId('lab-map').click({ position: { x: map.width / 2, y: map.height / 3 } });
+  await page.waitForTimeout(600);
+  // It stays on over a reload.
+  await page.reload();
+  await expect(readout).toBeVisible();
+  await page.getByTestId('lab-map').click({ position: { x: map.width / 2, y: map.height / 3 } });
+  await page.waitForTimeout(600);
+  await page.getByTestId('lab2-options').click();
+  const report = page.getByTestId('lab2-options-perf-report');
+  await page.getByTestId('lab2-options-perf-copy').click();
+  const text = await report.inputValue();
+  expect(text).toContain('Cosy Miner performance log');
+  expect(text).toContain(`v${ENGINE_VERSION}`);
+  expect(text).toMatch(/tap to screen: [1-9]\d* · median/);
+  expect(text).toMatch(/while the map was being drawn: [1-9]\d* · median/);
+  expect(text).toMatch(/Screen \d+ x \d+ css px/);
+  // Off again: the readout and the report go.
+  await page.getByTestId('lab2-options-perf').click();
+  await expect(report).toBeHidden();
+  await page.getByTestId('lab2-options-close').click();
+  await expect(readout).toBeHidden();
+});
+
 test('the Options chip opens a card: about the run, the tutorial again, tips, and what is new', async ({
   page,
 }) => {
