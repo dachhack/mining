@@ -195,6 +195,8 @@ async function openRevealed(page: Page, state: FrontierState): Promise<Locator> 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, 400);
   await expect(canvas).toHaveAttribute('data-cells', '32');
+  // The ground is drawn whole once the zoom has stopped: wait for that.
+  await page.waitForTimeout(400);
   return canvas;
 }
 
@@ -522,6 +524,87 @@ test('a fully revealed map: a zoom draws no ground until it stops, then draws it
   });
   expect(off).toBeGreaterThanOrEqual(0);
   expect(off).toBeLessThan(200);
+});
+
+test('a fully revealed map: zooming out leaves no part of the view without ground', async ({
+  page,
+}) => {
+  // Owner, on build 383: "It jumps when zooming out now." The ground kept
+  // from before the zoom, copied smaller, no longer reached the edges of the
+  // view: a blank band showed there until the zoom stopped, then the ground
+  // jumped in.
+  const state = revealedWorld();
+  await page.goto('/');
+  await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
+    RUN_KEY,
+    saveFrontier(state),
+  ] as const);
+  await page.reload();
+  const canvas = page.getByTestId('lab-map');
+  await expect(canvas).toHaveAttribute('data-shown', String(32 * 32));
+  await page.waitForTimeout(500);
+  // Six steps out with the pointer up and to the left, with no pause, and the
+  // picture read at once: the frame as it is in the middle of the zoom.
+  const grab = (steps: number): Promise<void> =>
+    canvas.evaluate((el, count) => {
+      const c = el as HTMLCanvasElement;
+      const box = c.getBoundingClientRect();
+      for (let i = 0; i < count; i += 1) {
+        c.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: 60,
+            clientX: box.left + box.width * 0.3,
+            clientY: box.top + box.height * 0.3,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+      const ctx = c.getContext('2d');
+      if (ctx === null) throw new Error('no 2D context');
+      const store = window as unknown as { kept?: ImageData[] };
+      store.kept = [...(store.kept ?? []), ctx.getImageData(0, 0, c.width, c.height)];
+    }, steps);
+  const cellsBefore = Number(await canvas.getAttribute('data-cells'));
+  await grab(6); // in the middle of the zoom
+  expect(Number(await canvas.getAttribute('data-cells'))).toBeGreaterThan(cellsBefore * 1.3);
+  await page.waitForTimeout(500);
+  await grab(0); // once it has stopped: the ground drawn whole
+  await expect(canvas).toHaveAttribute('data-ground-drawn', 'all');
+  // The two as the mean colour of 8 x 8 blocks: in the middle of the zoom
+  // the ground is a little soft, so edges differ some, but no block is
+  // blank where the finished picture has ground.
+  const diff = await page.evaluate(() => {
+    const kept = (window as unknown as { kept: ImageData[] }).kept;
+    const first = kept[0];
+    const second = kept[1];
+    if (first === undefined || second === undefined) return { off: -1, blocks: 0 };
+    if (first.width !== second.width || first.height !== second.height)
+      return { off: -1, blocks: 0 };
+    const block = 8;
+    let off = 0; // blocks whose mean colour differs by more than 60 levels in 255
+    let blocks = 0;
+    for (let by = 0; by + block <= first.height; by += block) {
+      for (let bx = 0; bx + block <= first.width; bx += block) {
+        const sums = [0, 0, 0];
+        for (let y = by; y < by + block; y += 1) {
+          for (let x = bx; x < bx + block; x += 1) {
+            const i = 4 * (x + first.width * y);
+            for (let k = 0; k < 3; k += 1) {
+              sums[k] = (sums[k] ?? 0) + (first.data[i + k] ?? 0) - (second.data[i + k] ?? 0);
+            }
+          }
+        }
+        blocks += 1;
+        if (sums.some((sum) => Math.abs(sum) / (block * block) > 60)) off += 1;
+      }
+    }
+    return { off, blocks };
+  });
+  expect(diff.blocks).toBeGreaterThan(1000);
+  expect(diff.off).toBeGreaterThanOrEqual(0);
+  // Under 1 block in 100 (a blank band was about 1 in 10).
+  expect(diff.off).toBeLessThan(diff.blocks / 100);
 });
 
 test('a fully revealed map: sliding the bars off and back draws no ground', async ({ page }) => {
