@@ -268,6 +268,7 @@ import {
 } from './buildingArt';
 import { drawCrop } from './cropArt';
 import { showNight } from './night';
+import { nightLines } from './nightText';
 import { raidText } from './raidText';
 import { dragonCard, raidCard } from './battleCard';
 import type { BattleCard } from './battleCard';
@@ -6588,7 +6589,7 @@ export function mountCampLab(
     night?.skip();
     night = showNight(root, {
       shift: report.shift,
-      summary: text,
+      lines: nightLines(report, result.world.turn, campsBefore, result.world.camps),
       rain: report.rained,
       dragon: report.dragonCame,
       raid: report.raidComing !== null || report.trollCame !== null,

@@ -2408,3 +2408,9 @@ body[data-screen='lab2'] {
   min-height: 48px;
   font-size: 1rem;
 }
+
+/* One item of a night line ("🪓 +24 wood") never breaks across two lines
+   (owner, on the night of shift 41: "Too much text"). */
+.lab2-night-item {
+  white-space: nowrap;
+}

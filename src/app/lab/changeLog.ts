@@ -22,6 +22,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
     version: '0.58.0',
     title: 'Market news on market days',
     points: [
+      'The night card is short: a line of what the night brought, the market day, and what needs doing.',
       'Price news comes only on market days, for that day: "Coal is in demand today and fetching higher prices."',
       'Only things you hold, or the market sells now, are in the news.',
       'Something in demand sells for more, costs more to buy, and contracts for it pay more.',

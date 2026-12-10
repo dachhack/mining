@@ -117,8 +117,8 @@ export interface Night {
 export interface NightOptions {
   /** The shift that just ended. */
   shift: number;
-  /** What the night brought ("Shift 3 over: paid 1 wood. It rained 🌧."), or ''. */
-  summary: string;
+  /** What the night brought, a short line each (campScreen.ts `nightLines`). */
+  lines: string[];
   /** True if a dragon flew in this night: the night's picture is the dragon's. */
   dragon?: boolean;
   /** True if marauders came this night: the night's picture is the raid's (unless a dragon came). */
@@ -160,11 +160,12 @@ export function showNight(host: HTMLElement, options: NightOptions): Night {
   );
   const phaseName = element('p', 'lab2-night-phase', MOON_PHASES[phase] ?? '');
   phaseName.dataset['testid'] = 'lab2-night-phase';
-  // What the night brought, one sentence a line, so it can be read.
+  // What the night brought, a short line each, so it can be read at a glance
+  // (owner, on the night of shift 41: "Too much text").
   const summary = element('div', 'lab2-night-summary');
   summary.dataset['testid'] = 'lab2-night-summary';
-  for (const sentence of sentencesOf(options.summary)) {
-    summary.append(nightLine(sentence));
+  for (const line of options.lines) {
+    summary.append(nightLine(line));
   }
   const tapOn = element('p', 'lab2-night-continue', 'Tap to continue');
   tapOn.dataset['testid'] = 'lab2-night-continue';
@@ -290,17 +291,25 @@ export function nightParts(sentence: string): NightPart[] {
  */
 function nightLine(sentence: string): HTMLElement {
   const line = element('p', 'lab2-night-line');
-  for (const part of nightParts(sentence)) {
-    if ('words' in part) {
-      line.append(part.words);
-      continue;
+  // A line of items ("🐑 +1 · 🪓 +24 wood"): each item stays whole, its
+  // picture with its words; the line breaks only between items.
+  const items = sentence.split(' · ');
+  items.forEach((item, i) => {
+    const piece = items.length > 1 ? element('span', 'lab2-night-item') : line;
+    for (const part of nightParts(item)) {
+      if ('words' in part) {
+        piece.append(part.words);
+        continue;
+      }
+      const img = element('img', 'lab2-night-icon');
+      img.alt = part.emoji;
+      img.src = artUrl(`icons/${part.file}.webp`);
+      img.onerror = (): void => img.replaceWith(part.emoji);
+      piece.append(img);
     }
-    const img = element('img', 'lab2-night-icon');
-    img.alt = part.emoji;
-    img.src = artUrl(`icons/${part.file}.webp`);
-    img.onerror = (): void => img.replaceWith(part.emoji);
-    line.append(img);
-  }
+    if (piece !== line) line.append(piece);
+    if (i < items.length - 1) line.append(' · ');
+  });
   return line;
 }
 
