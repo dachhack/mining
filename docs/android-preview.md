@@ -68,5 +68,8 @@ the adaptive icon's background colour, and `public/favicon.png` and
 `public/apple-touch-icon.png`. Android 12 and later draw their own splash from
 the launcher icon on the colour in `values/splash_background.xml`, the page
 background `#14110f`; the `splash.png` files are for Android 11 and older.
-To change the icon, replace the source picture (and the crop box in the script
-if the artwork sits elsewhere in it) and run the script again.
+The icon is the miner's helmet, option 8 of the 16 ideas in
+`art-source/app-icon-options.jpg` (the first icon, a mine cart of crystals,
+could not be made out at phone size). To change it, replace the source picture
+with a square: one bold subject on a flat background that fills it edge to
+edge, and run the script again.
