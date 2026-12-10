@@ -31,3 +31,7 @@ card says what each trend does.
 tests/app/nightText.test.ts (night 41 in two lines, warnings first, a quiet
 night, the last night); the night checks in tests/e2e/lab2.spec.ts and
 tests/e2e/smelting.spec.ts.
+
+## Unfed work camps (owner, on night 48)
+
+The first short card said only "A work camp went unfed and did no work." The owner: "Still need more info on this" (as after the 0.31.0 build). Each unfed camp now gets its own line (`unfedLines`, unfedText.ts): which kind, what ran short, and what it needs, e.g. "🪓 Lumberjack camp did no work: out of syrup. It needs 2 food and 1 syrup each time the crew eats."

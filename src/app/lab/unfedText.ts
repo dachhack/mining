@@ -33,3 +33,24 @@ export function unfedText(camps: UnfedCamp[]): string {
     })
     .join('');
 }
+
+/** What the night card calls each kind, capitalised, with its icon first. */
+const SHORT_NAMES: Record<string, string> = {
+  lumberCamp: '🪓 Lumberjack camp',
+  farmCamp: '🚜 Farm camp',
+  hermitCamp: '🛖 Hermit camp',
+};
+
+/**
+ * One short line a camp for the night card (owner, on night 48's "A work camp
+ * went unfed and did no work.": "Still need more info on this"): which camp,
+ * what ran short, and what it needs, e.g. "🪓 Lumberjack camp did no work:
+ * out of syrup. It needs 2 food and 1 syrup each time the crew eats."
+ */
+export function unfedLines(camps: UnfedCamp[]): string[] {
+  return camps.map((camp) => {
+    const name = SHORT_NAMES[camp.kind] ?? 'A work camp';
+    const lack = camp.short === 'syrup' ? 'out of syrup' : 'not enough food after the crew ate';
+    return `${name} did no work: ${lack}. It needs ${dueText(camp)} each time the crew eats.`;
+  });
+}

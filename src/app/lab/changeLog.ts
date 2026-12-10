@@ -30,6 +30,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Make it at a smelter from ingots and wood, or buy it at the market once a camp is level 3.',
       'A 2-level drop has a deeper shadow on the map.',
       'The night card is short: a line of what the night brought, the market day, and what needs doing.',
+      'An unfed work camp is named on the night card, with what ran short and what it needs.',
     ],
   },
   {
