@@ -19,6 +19,16 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.58.0',
+    title: 'Market news on market days',
+    points: [
+      'Price news comes only on market days, for that day: "Coal is in demand today and fetching higher prices."',
+      'Only things you hold, or the market sells now, are in the news.',
+      'Something in demand sells for more, costs more to buy, and contracts for it pay more.',
+      'The market no longer lists what is not on sale yet.',
+    ],
+  },
+  {
     version: '0.57.0',
     title: 'Coal in the deep',
     points: [

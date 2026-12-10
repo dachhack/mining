@@ -708,13 +708,14 @@ export function checkStep(
     if (lot === undefined) {
       say(`a trade in ${item ?? '?'}, which the market does not ${verb}`);
     } else {
-      if (verb === 'buy' && trend?.up === true) say(`bought ${lot.item} while demand for it is up`);
       const goods =
         verb === 'sell' && trend?.up === false
           ? lot.count * FRONTIER_TRENDS.downSellTimes
           : lot.count;
       const coins =
-        verb === 'sell' && trend?.up === true ? lot.coins * FRONTIER_TRENDS.upSellTimes : lot.coins;
+        trend?.up === true
+          ? lot.coins * (verb === 'sell' ? FRONTIER_TRENDS.upSellTimes : FRONTIER_TRENDS.upBuyTimes)
+          : lot.coins;
       if (best < (lot.fromLevel ?? 1))
         say(`bought ${lot.item}, sold from camp level ${lot.fromLevel ?? 1}, with level ${best}`);
       if (lot.afterTier1 === true && (before.contractsDone[0] ?? 0) === 0)
@@ -812,8 +813,8 @@ export function checkStep(
   });
 
   // Price trends (trends.ts): only End shift changes them; at most
-  // FRONTIER_TRENDS.most, one a resource, each on a listed resource and
-  // lasting no longer than maxDays from the shift that started.
+  // FRONTIER_TRENDS.most, one a resource, each on a listed resource, and
+  // only on a market day, for that day.
   if (!endsShift && JSON.stringify(after.trends) !== JSON.stringify(before.trends))
     say(`the trends changed by "${step}"`);
   if (after.trends.length > FRONTIER_TRENDS.most) say(`${after.trends.length} trends at once`);
@@ -822,8 +823,9 @@ export function checkStep(
   for (const t of after.trends) {
     if (!(FRONTIER_TRENDS.items as string[]).includes(t.item)) say(`a trend on ${t.item}`);
     if (t.until < after.shift) say(`a trend on ${t.item} is kept after its last shift`);
-    if (t.until > after.shift + FRONTIER_TRENDS.maxDays - 1)
+    if (endsShift && t.until !== after.shift)
       say(`a trend on ${t.item} lasts until shift ${t.until}`);
+    if (endsShift && !after.marketOpen) say(`a trend on ${t.item} on a day with no market`);
   }
 
   // Pens (progression plan section 6.3).

@@ -1050,25 +1050,31 @@ export const FRONTIER_MARKET = {
 };
 
 /**
- * Price trends (decision note 0113). The owner, after the 339 build: "Daily
- * there is a chance that you hear a resource demand is trending up or down.
- * The demand change is in effect for 1 to 7 days and effects contract prices
- * and availability of goods in the market."
+ * Price trends (decision note 0113; market days only from engine 0.58.0,
+ * decision note 0127). The owner, after the 339 build: "Daily there is a
+ * chance that you hear a resource demand is trending up or down." Then,
+ * after the helmet-icon build: "Market trends only on market days. They
+ * don't really make sense or are actionable other days. Tips on products you
+ * can buy at the market are okey, just price those items higher. If an item
+ * is not unlocked in the market for whatever reason, just don't show it. For
+ * the increased demand, just say x is in demand this day and fetching higher
+ * prices. Contract values for that item go up."
  *
- * Each night, with a chance of `chance`, one resource of `items` not already
- * trending starts a trend, up or down alike, for `minDays` to `maxDays`
- * shifts, while fewer than `most` are running.
- * - Up: selling it pays `upSellTimes` times the coins; the market has none
- *   to sell; a contract asking for it pays `contractUpPercent` percent more.
+ * The night before a market day, `most` times, with a chance of `chance`
+ * each, a resource of `items` starts a trend, up or down alike, for that
+ * market day only. Only a resource the player can act on that day trends:
+ * one the store holds, or one the market sells and has open.
+ * - Up: selling it pays `upSellTimes` times the coins; buying it costs
+ *   `upBuyTimes` times the coins; a contract asking for it pays
+ *   `contractUpPercent` percent more.
  * - Down: a coin takes `downSellTimes` times the goods; a contract asking
  *   for it pays `contractDownPercent` percent (less).
  */
 export const FRONTIER_TRENDS = {
-  chance: 0.25,
-  most: 3,
-  minDays: 1,
-  maxDays: 7,
+  chance: 0.5,
+  most: 2,
   upSellTimes: 2,
+  upBuyTimes: 2,
   downSellTimes: 2,
   contractUpPercent: 50,
   contractDownPercent: -25,

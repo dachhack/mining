@@ -42,7 +42,6 @@ import {
   FRONTIER_LANTERN,
   FRONTIER_ENCOUNTER,
   FRONTIER_MARKET,
-  FRONTIER_TRENDS,
   FRONTIER_PEN,
   FRONTIER_PHASES,
   FRONTIER_PICKAXE,
@@ -89,6 +88,7 @@ import {
   loadFrontier,
   mostLots,
   ownsUseful,
+  lotIsOpen,
   runPhase,
   previewTap,
   refundOf,
@@ -652,14 +652,9 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
     // Which camp, what it needs, and what was short (unfedText.ts).
     unfedText(report.workCampsUnfed),
   ].join('');
-  // Price trends (owner, after the 339 build: "you hear a resource demand is
-  // trending up or down").
-  const trends = [
-    report.trendStarted === null ? '' : ` ${trendNews(report.trendStarted, turn.shift)}`,
-    ...report.trendsEnded.map(
-      (t) => ` Demand for ${itemName(t.item).toLowerCase()} is back to normal.`,
-    ),
-  ].join('');
+  // Price trends, on market days only (owner, after the helmet-icon build:
+  // "just say x is in demand this day and fetching higher prices").
+  const trends = report.trendsStarted.map((t) => ` ${trendLine(t)}`).join('');
   const market = `${born}${rain}${mushrooms}${ripened}${work}${pumped}${spread}${burnt}${dragon}${raided}${troll}${trends}${report.marketOpens ? ' Market day: the market 🏪 is open.' : ''}`;
   if (turn.status === 'finished') {
     return `${start}. That was the last shift: the run is over.`;
@@ -672,26 +667,17 @@ function shiftText(report: ShiftReport, turn: CampTurn): string {
   return `${start}: ${paid === '' ? 'nothing due' : `paid ${paid}`}.${market}`;
 }
 
-/** "N days" a trend has left on `shift`, today counted. */
-function trendDays(trend: FrontierTrend, shift: number): string {
-  const days = trend.until - shift + 1;
-  return days === 1 ? 'today only' : `${days} days`;
-}
-
-/** The word of a price trend, as heard in the morning of `shift`. */
-function trendNews(trend: FrontierTrend, shift: number): string {
-  const name = itemName(trend.item).toLowerCase();
-  return trend.up
-    ? `📈 Word is, demand for ${name} is up (${trendDays(trend, shift)}): it sells and pays for more.`
-    : `📉 Word is, demand for ${name} is down (${trendDays(trend, shift)}): it sells and pays for less.`;
-}
-
-/** A price trend in one line, for the market and goals cards. */
-function trendLine(trend: FrontierTrend, shift: number): string {
+/**
+ * A market day's price trend in one line, for the shift report, the market
+ * and the goals card (owner, after the helmet-icon build: "just say x is in
+ * demand this day and fetching higher prices. Contract values for that item
+ * go up").
+ */
+function trendLine(trend: FrontierTrend): string {
   const name = itemName(trend.item);
   return trend.up
-    ? `📈 ${name}: demand up · ${trendDays(trend, shift)} · sells ×${FRONTIER_TRENDS.upSellTimes}, none to buy, contracts +${FRONTIER_TRENDS.contractUpPercent}%`
-    : `📉 ${name}: demand down · ${trendDays(trend, shift)} · sells for 1/${FRONTIER_TRENDS.downSellTimes}, contracts ${FRONTIER_TRENDS.contractDownPercent}%`;
+    ? `📈 ${name} is in demand today and fetching higher prices. Contracts for it pay more.`
+    : `📉 ${name} is plentiful today and fetching lower prices. Contracts for it pay less.`;
 }
 
 /** What the place-camp tool says about a target the rules refuse. */
@@ -4382,7 +4368,7 @@ export function mountCampLab(
     if (trends.length > 0) {
       section('Word at the market');
       for (const trend of trends) {
-        const line = element('p', 'lab2-market-when', trendLine(trend, state.shift));
+        const line = element('p', 'lab2-market-when', trendLine(trend));
         line.dataset['testid'] = `lab2-trend-${trend.item}`;
         list.append(line);
       }
@@ -4394,9 +4380,13 @@ export function mountCampLab(
       if ((world.lab.counts.get(lot.item) ?? 0) > 0) list.append(marketRow('sell', lot));
     }
     section('Buy');
-    // An item a second of which adds nothing is left out once one is held (owner).
-    for (const lot of FRONTIER_MARKET.buyPrices) {
-      if (!ownsUseful(toFrontier(world), lot.item)) list.append(marketRow('buy', lot));
+    // An item a second of which adds nothing is left out once one is held
+    // (owner), and so is a lot not open yet (owner, after the helmet-icon
+    // build: "If an item is not unlocked in the market for whatever reason,
+    // just don't show it"). Today's lot, with its price trend.
+    for (const base of FRONTIER_MARKET.buyPrices) {
+      const lot = lotNow(state, 'buy', base.item) ?? base;
+      if (!ownsUseful(state, lot.item) && lotIsOpen(state, lot)) list.append(marketRow('buy', lot));
     }
     const inner = element('div', 'lab2-book-inner');
     inner.append(head, when, bookNote, list);
@@ -4598,12 +4588,12 @@ export function mountCampLab(
       );
     }
     // Accomplishments: this run's, with its glory and the family's standing.
-    // Price trends, so they are known between market days too.
+    // Today's price trends (there are none but on a market day).
     const trends = trendsNow(state);
     if (trends.length > 0) {
       section('Prices');
       for (const trend of trends) {
-        const line = element('p', 'lab2-market-when', trendLine(trend, state.shift));
+        const line = element('p', 'lab2-market-when', trendLine(trend));
         line.dataset['testid'] = `lab2-goals-trend-${trend.item}`;
         list.append(line);
       }
@@ -4774,17 +4764,6 @@ export function mountCampLab(
         : `Have ${countText(held, gives)}`,
     );
     have.dataset['testid'] = `lab2-${side}-have-${lot.item}`;
-    // A lot not on sale yet says when it will be (owner: "I have 5 coins but I
-    // can't buy the apples": the button was off with no reason given).
-    const refused = side === 'buy' ? tradeRefusal(world, side, lot.item, 1) : null;
-    const locked =
-      refused === 'notYet'
-        ? lot.afterTier1 === true
-          ? 'Unlocks after your first tier-1 contract'
-          : `Unlocks with a level-${lot.fromLevel ?? 1} camp`
-        : refused === 'scarce'
-          ? 'None to be had: demand is up 📈'
-          : null;
     // A price trend marks the row.
     const trend = trendOf(toFrontier(world), lot.item);
     const mark = trend === 'up' ? ' 📈' : trend === 'down' ? ' 📉' : '';
@@ -4818,11 +4797,6 @@ export function mountCampLab(
       name.append(chip);
     }
     text.append(name, have);
-    if (locked !== null) {
-      const why = element('span', 'lab2-market-locked', `🔒 ${locked}`);
-      why.dataset['testid'] = `lab2-buy-locked-${lot.item}`;
-      text.append(why);
-    }
     if (info !== null && openInfo.has(`${side}:${lot.item}`)) {
       const line = element('span', 'lab2-item-info', info);
       line.dataset['testid'] = `lab2-${side}-info-text-${lot.item}`;

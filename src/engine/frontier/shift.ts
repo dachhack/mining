@@ -255,10 +255,8 @@ export interface ShiftReport {
   campUpgradesBurned: number;
   /** True if a new dragon flew in (dragons.ts). */
   dragonCame: boolean;
-  /** The price trend that started tonight, or `null` (trends.ts). */
-  trendStarted: FrontierTrend | null;
-  /** The price trends whose days ran out tonight. */
-  trendsEnded: FrontierTrend[];
+  /** The price trends that started tonight, for the market day that is starting (trends.ts). */
+  trendsStarted: FrontierTrend[];
   /** True if a dragon attacks this morning: its encounter has begun (dragons.ts). */
   dragonAttacks: boolean;
   /**
@@ -514,7 +512,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   // (The work camps' workers worked first, above: what ripened tonight waits for tomorrow night.)
   // The smelters smelt what is loaded in them (smelting.ts).
   const smelting = nightOfSmelters(grownCrops.state);
-  // Price trends: the old ones run out, and a new one may start (trends.ts).
+  // Price trends: yesterday's run out, and a market day may bring new ones (trends.ts).
   const trending = nightOfTrends(smelting.state, rng);
   const next: FrontierState = { ...trending.state, rng };
   // A market day's market opens now, after the night, before the day (market.ts).
@@ -552,8 +550,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       fireSpread: fire.spread,
       campUpgradesBurned: fire.campUpgradesLost,
       dragonCame: dragon.came,
-      trendStarted: trending.started,
-      trendsEnded: trending.ended,
+      trendsStarted: trending.started,
       dragonAttacks: raided.hazards.encounter?.kind === 'dragon',
       // `null` too when they found no way to the camp (encounters.ts).
       raidComing: raidedOnly.hazards.encounter === null ? null : coming,
