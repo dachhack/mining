@@ -14,7 +14,6 @@ import {
   hireRefusal,
   inReach,
   nightOfWorkers,
-  placeRefusal,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 import { APPLE_TREE, MAPLE_TREE, TREE } from '../../src/engine/frontier/state';
