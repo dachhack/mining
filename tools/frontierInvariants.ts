@@ -130,6 +130,7 @@ import {
 } from '../src/engine';
 import { animalsOnTaps } from '../src/engine/frontier/animals';
 import { dragonBait } from '../src/engine/frontier/dragons';
+import { marauderDef } from '../src/engine';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
 import { NO_FEATURE, cropOf, isTree } from '../src/engine/frontier/state';
 import { fullCrop } from '../src/engine/frontier/surface';
@@ -597,8 +598,21 @@ export function checkStep(
     say('a raid is on with a dragon on the map');
   if (verb === 'endRound' && outcome.done) {
     if (after.tapsLeft !== before.tapsLeft) say('a round cost taps');
+    // The only thing a round may add to the store is loot: a marauder still
+    // coming for the camp that a troop's counter-strike beats drops its
+    // kind's loot (#225, encounters.ts `endRound`). So a round adds at most
+    // the loot of the coming marauders that are gone after it.
+    const lootAllowed = new Map<string, number>();
+    const stillThere = new Set((after.hazards.encounter?.marauders ?? []).map((m) => m.id));
+    for (const m of before.hazards.encounter?.marauders ?? []) {
+      if (m.leaving || stillThere.has(m.id)) continue;
+      for (const stack of marauderDef(m.kind).loot) {
+        lootAllowed.set(stack.item, (lootAllowed.get(stack.item) ?? 0) + stack.count);
+      }
+    }
     for (const [item, count] of after.inventory) {
-      if (count > (before.inventory.get(item) ?? 0)) say(`a round added ${item}`);
+      const gained = count - (before.inventory.get(item) ?? 0);
+      if (gained > (lootAllowed.get(item) ?? 0)) say(`a round added ${item}`);
     }
     const e = after.hazards.encounter;
     if (e !== null && e.round > FRONTIER_ENCOUNTER.rounds)

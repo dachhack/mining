@@ -23,6 +23,7 @@ import {
 import type { FrontierMarauder, FrontierState, FrontierTroop } from '../../src/engine';
 import { TREE } from '../../src/engine/frontier/state';
 import { MID, world } from './frontierHelpers';
+import { checkStep } from '../../tools/frontierInvariants';
 import type { WorldOptions } from './frontierHelpers';
 
 const RAIDER = marauderDef('raider');
@@ -247,6 +248,34 @@ describe('counterattacks', () => {
     const down = must(weak, { kind: 'endRound' });
     expect(down.hazards.encounter?.troops).toEqual([]);
     expect(foeOf(down)?.hits).toBe(3);
+  });
+  it('a marauder the answer beats drops its loot, and the rule checker allows exactly that', () => {
+    // Its loot came in with #225; the checker still said a round adds nothing.
+    const w = fight(
+      {},
+      [{ x: MID + 2, y: MID }],
+      [
+        { x: MID + 3, y: MID, hits: 1 },
+        { x: 0, y: 0 },
+      ],
+    );
+    const out = frontierAct(w, { kind: 'endRound' });
+    expect(out.refusal).toBeNull();
+    expect(out.state.hazards.encounter?.beaten).toBe(1);
+    for (const stack of RAIDER.loot) {
+      expect(out.state.inventory.get(stack.item) ?? 0).toBe(
+        (w.inventory.get(stack.item) ?? 0) + stack.count,
+      );
+    }
+    // (The hand-made world is not a whole run: only the store's check is looked at.)
+    const added = (problems: string[]): string[] =>
+      problems.filter((p) => p.includes('a round added'));
+    expect(added(checkStep(w, 'endRound', out))).toEqual([]);
+    // One coin more than the loot is still caught.
+    const inventory = new Map(out.state.inventory);
+    inventory.set('coins', (inventory.get('coins') ?? 0) + 1);
+    const more = checkStep(w, 'endRound', { ...out, state: { ...out.state, inventory } });
+    expect(added(more)).toEqual([expect.stringContaining('a round added coins')]);
   });
 });
 
