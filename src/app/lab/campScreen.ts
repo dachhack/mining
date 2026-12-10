@@ -58,6 +58,7 @@ import {
   FRONTIER_SAW_HOUSE,
   FRONTIER_SMELTER,
   FRONTIER_STEEL_DRILL,
+  FRONTIER_AUGER,
   FRONTIER_CAMP_PLACE,
 } from '../../data/frontier';
 import type { FrontierContractDef, FrontierLot, TroopKind } from '../../data/frontier';
@@ -251,7 +252,7 @@ import { PINS_KEY, labRecipes, parsePins, recipeById } from './recipes';
 import type { Recipe } from './recipes';
 import { emptyHistory, noteAction, undoCount, undoLast } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
-import { shadowEdges } from './shadows';
+import { shadowEdges, steepEdges } from './shadows';
 import {
   drawCampWall,
   drawDefenseTag,
@@ -2769,6 +2770,7 @@ export function mountCampLab(
           y,
           box,
           clay,
+          steepEdges(world.lab.depths, x, y),
         );
         drawFeature(ctx, i, box, x, y, { px, py, c });
         // Hazards (docs/plans/hazards.md): water, and a pump on it.
@@ -3869,6 +3871,7 @@ export function mountCampLab(
       FRONTIER_PICKAXE.item,
       FRONTIER_DRILL.item,
       FRONTIER_STEEL_DRILL.item,
+      FRONTIER_AUGER.item,
       FRONTIER_LANTERN.item,
       FRONTIER_AXE.item,
       'sapling',

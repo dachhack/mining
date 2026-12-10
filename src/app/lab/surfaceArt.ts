@@ -760,12 +760,12 @@ export function labItemIcon(item: string, className: string): HTMLCanvasElement 
     ctx.moveTo(s * 0.32, s * 0.18);
     ctx.quadraticCurveTo(s * 0.7, s * 0.1, s * 0.84, s * 0.5);
     ctx.stroke();
-  } else if (item === 'drill' || item === 'steelDrill') {
+  } else if (item === 'drill' || item === 'steelDrill' || item === 'auger') {
     // A drill: a wooden handle, a copper band, and a twisted iron bit
     // pointing down-right. The steel drill (progression PR 2) has the same
-    // shape, on a lighter ground.
+    // shape, on a lighter ground; the auger on a copper-brown one.
     const p = SURFACE_PAINT.drill;
-    ctx.fillStyle = item === 'steelDrill' ? '#4a5560' : '#2a2420';
+    ctx.fillStyle = item === 'steelDrill' ? '#4a5560' : item === 'auger' ? '#6a3f22' : '#2a2420';
     ctx.fillRect(0, 0, s, s);
     ctx.strokeStyle = p.handle;
     ctx.lineCap = 'round';

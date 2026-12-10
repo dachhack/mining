@@ -157,7 +157,7 @@ export type MineRefusal =
   /** The level rule: at least one face neighbour is higher than the square. */
   | 'neighbourHigher';
 
-/** A face neighbour that is higher (shallower) than the square asked about. */
+/** A face neighbour too high (shallow) for the square asked about to be mined. */
 export interface HigherNeighbour {
   direction: SquareDirection;
   x: number;
@@ -191,29 +191,36 @@ export interface MayMineResult {
  *
  * A square with no block left ('bottom') is refused too.
  *
+ * `step` (1 unless said): how many levels below a neighbour the square may be
+ * once it is mined. With the auger (FRONTIER_AUGER, owner, after the 0.58.0
+ * build) it is 2: a square may be mined while no neighbour is more than 1
+ * level higher than it, so it ends at most 2 below each. A neighbour too high
+ * for that is in `higherNeighbours`.
+ *
  * This checks the shape of the ground only. It does not look at trees, lava,
  * camps, action points or whether the run is over; the mine action
  * (`mineCheck` in actions/mine.ts) adds the checks that exist so far.
  *
  * Throws if (x, y) is not a square.
  */
-export function mayMine(state: GameState, x: number, y: number): MayMineResult {
+export function mayMine(state: GameState, x: number, y: number, step = 1): MayMineResult {
   const depth = depthAt(state, x, y);
   if (depth >= state.size.z) {
     return { allowed: false, refusal: 'bottom', higherNeighbours: [] };
   }
 
   const higherNeighbours: HigherNeighbour[] = [];
-  for (const step of SQUARE_STEPS) {
-    const nx = x + step.dx;
-    const ny = y + step.dy;
+  for (const side of SQUARE_STEPS) {
+    const nx = x + side.dx;
+    const ny = y + side.dy;
     if (!isSquare(state, nx, ny)) {
       continue; // beyond the side of the cube: the wall is not a neighbour
     }
     const neighbourDepth = depthAt(state, nx, ny);
-    // "Higher" means shallower: a smaller depth.
-    if (neighbourDepth < depth) {
-      higherNeighbours.push({ direction: step.direction, x: nx, y: ny, depth: neighbourDepth });
+    // "Higher" means shallower: a smaller depth. Once mined the square is at
+    // depth + 1, which may be at most `step` below the neighbour.
+    if (depth + 1 - neighbourDepth > step) {
+      higherNeighbours.push({ direction: side.direction, x: nx, y: ny, depth: neighbourDepth });
     }
   }
 

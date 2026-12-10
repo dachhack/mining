@@ -169,6 +169,7 @@ export function frontierHelpText(): string {
     `  While you hold an iron pickaxe, every mining tap yields ${FRONTIER_PICKAXE.yieldTimes} times as much (a second adds nothing).`,
     `  While you hold an iron drill, iron and copper ore can be mined on any camp's ground; a steel drill also mines`,
     `  crystal, platinum, silver and gold ore, the gems, heirlooms and keystones (the iron drill mines tin too). No camp level mines those. The market sells both once your best camp is level 3.`,
+    `  While you hold an auger, a square may be dug 2 levels below the squares beside it, not 1: steeper pits. Make it at a smelter ("make auger") or buy it at the market from level 3.`,
     `  "lantern N" hangs a copper lantern from your store at camp N: its ring grows by ${FRONTIER_LANTERN.ringBonus} (one a camp, lost with it).`,
     `  "tower N" builds a watch tower over camp N's lantern, at a camp of level ${FRONTIER_WATCH_TOWER.minLevel} or more (${cost(FRONTIER_WATCH_TOWER.cost)}; 1 tap): the ring is ${FRONTIER_WATCH_TOWER.ringBonus} wider than the camp's own, in place of the lantern's ${FRONTIER_LANTERN.ringBonus}.`,
     '  Each costs 1 tap.',

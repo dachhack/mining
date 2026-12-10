@@ -526,6 +526,19 @@ export const FRONTIER_RECIPES: FrontierRecipe[] = [
     output: { item: 'drill', count: 1 },
     needsSmelter: true,
   },
+  // The auger: pits may be 2 levels steep (owner, after the 0.58.0 build;
+  // FRONTIER_AUGER). [Default] inputs.
+  {
+    id: 'auger',
+    name: 'Auger',
+    inputs: [
+      { item: 'ironIngot', count: 6 },
+      { item: 'copperIngot', count: 2 },
+      { item: 'wood', count: 4 },
+    ],
+    output: { item: 'auger', count: 1 },
+    needsSmelter: true,
+  },
   // The axe fells a tree for more wood (owner, after the 0.17.0 build).
   {
     id: 'axe',
@@ -840,6 +853,22 @@ export const FRONTIER_DRILL: FrontierTool = {
 };
 
 /**
+ * The auger (owner, after the 0.58.0 build: "Can we add a drill that lets
+ * you go down two blocks? Let see if that works visually and with the game
+ * mechanics"; asked, steeper pits, made at a smelter or bought like the iron
+ * drill). While the store holds `item`, the level rule lets a square be dug
+ * until it is `step` levels below a face neighbour, not 1: a tap still digs
+ * one block, but a pit can go down with steeper sides. Only the player's own
+ * digging (a tap, the miners' 3 x 3, a blasting charge) uses it; gas, a cave
+ * troll and a deep camp's own ground keep to 1. It does not wear out, and a
+ * second one adds nothing. [Default] `step`.
+ */
+export const FRONTIER_AUGER = {
+  item: 'auger' as ItemId,
+  step: 2,
+};
+
+/**
  * The steel drill (plan section 4; question 172): mines what the iron drill
  * does, and crystal, unstable ore, relics and the keystone. Bought only.
  */
@@ -1000,6 +1029,7 @@ export const FRONTIER_MARKET = {
   uselessWhenHeld: {
     ironPickaxe: ['ironPickaxe'],
     drill: ['drill', 'steelDrill'],
+    auger: ['auger'],
     steelDrill: ['steelDrill'],
     axe: ['axe'],
     sword: ['sword'],
@@ -1032,6 +1062,8 @@ export const FRONTIER_MARKET = {
     { item: 'pump', count: 1, coins: 30 },
     { item: 'drill', count: 1, coins: 80, fromLevel: 3 },
     { item: 'steelDrill', count: 1, coins: 250, fromLevel: 3 },
+    // The auger (FRONTIER_AUGER): [Default] price.
+    { item: 'auger', count: 1, coins: 120, fromLevel: 3 },
     { item: 'ironPickaxe', count: 1, coins: 60, fromLevel: 3 },
     { item: 'copperLantern', count: 1, coins: 40, fromLevel: 3 },
     // The sword drives a dragon off (hazards plan, section 4).
@@ -2361,6 +2393,7 @@ export const FRONTIER_RAID = {
     'pump',
     'sword',
     'drill',
+    'auger',
     'steelDrill',
     'ironPickaxe',
     'axe',

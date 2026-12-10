@@ -14,6 +14,8 @@ export type ItemId =
   | 'ironIngot'
   | 'copperIngot'
   | 'drill'
+  // The auger: pits may be 2 levels steep (owner, after the 0.58.0 build).
+  | 'auger'
   | 'pump'
   | 'vent'
   | 'scannerCharge'
@@ -104,6 +106,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   ironIngot: { name: 'Iron ingot' },
   copperIngot: { name: 'Copper ingot' },
   drill: { name: 'Drill' },
+  auger: { name: 'Auger' },
   pump: { name: 'Pump' },
   vent: { name: 'Vent' },
   scannerCharge: { name: 'Scanner charge' },

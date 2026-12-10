@@ -20,12 +20,15 @@ export interface ChangeLogEntry {
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
     version: '0.59.0',
-    title: 'Troops find a new barracks',
+    title: 'Troops find a new barracks, and the auger',
     points: [
       'Demolish a camp with troops and it asks first which barracks each guard, archer and knight goes to.',
       'The nearest barracks with room is chosen for you; tap another camp, or Let go.',
       'If some have no room it warns you first. One let go gives back half what it was hired for.',
       'A wounded one keeps resting where it goes.',
+      'New tool, the auger: dig a square 2 levels below its neighbours, not 1, for narrower pits.',
+      'Make it at a smelter from ingots and wood, or buy it at the market once a camp is level 3.',
+      'A 2-level drop has a deeper shadow on the map.',
     ],
   },
   {
