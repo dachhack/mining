@@ -380,12 +380,12 @@ const FRONTIER_RUNS: {
       "The random policy on seed 14 for 22 shifts: it leaves a fire burning overnight, which burns its square out (the digger on seed 7 on engine 0.43.0; it moves between seeds as the rules change the nights' rolls)",
   },
   {
-    name: 'random-seed-29-cider',
-    seed: 29,
+    name: 'random-seed-9-cider',
+    seed: 9,
     policy: 'random',
     maxShifts: 16,
     description:
-      'The random policy on seed 29 for 16 shifts: it saws lumber, builds a cider house and presses cider, and builds a barricade and a trench (seed 31 until engine 0.58.0, when price trends came on market days only; seed 9 until 0.44.0, when price trends came; seed 15 before 0.42.0)',
+      'The random policy on seed 9 for 16 shifts: it saws lumber, builds a cider house and presses cider, and builds a barricade and a trench (seed 31 until engine 0.58.0, when price trends came on market days only and work camps became one square; seed 9 until 0.44.0 too; seed 15 before 0.42.0)',
   },
   {
     name: 'careful-seed-79-defended',
@@ -428,12 +428,12 @@ const FRONTIER_RUNS: {
       'The careful policy on seed 28 for 30 shifts: it builds a barracks, hires guards, and in a raid deploys one, steps it and strikes a marauder (encounters PR 2; seed 18 for 34 shifts until engine 0.40.0, when marauders came in kinds)',
   },
   {
-    name: 'careful-seed-32-troll',
-    seed: 32,
+    name: 'careful-seed-14-troll',
+    seed: 14,
     policy: 'careful',
     maxShifts: 100,
     description:
-      'The careful policy on seed 32 for a whole run: cave trolls come twice and its troops beat both, and each drops its loot (added with loot for beaten marauders and walls that wear, engine 0.56.0: the full run on seed 10 no longer meets a troll)',
+      'The careful policy on seed 14 for a whole run: cave trolls come twice and its troops beat both, and each drops its loot (seed 32 until engine 0.58.0, when work camps became one square; added with engine 0.56.0: the full run on seed 10 no longer meets a troll)',
   },
   {
     name: 'careful-seed-10-finished',

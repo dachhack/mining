@@ -310,11 +310,10 @@ function one(
 }
 
 /**
- * A 2 x 2 work camp (owner, after the 0.20.0 build), drawn into `box`, which
- * spans its whole 2 x 2: a lumberjack camp is a log cabin with an axe; a farm
+ * A work camp (owner, after the 0.20.0 build; one square from engine 0.58.0), drawn into `box`
+ * (its square): a lumberjack camp is a log cabin with an axe; a farm
  * camp a red barn; a hermit camp a mossy hut. `workers` small heads stand by
- * the door (up to 6). The caller clips to the square being drawn, so one
- * square of it can be drawn again on its own.
+ * the door (up to 6).
  */
 export function drawWorkCamp(
   ctx: CanvasRenderingContext2D,

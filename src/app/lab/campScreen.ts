@@ -421,7 +421,7 @@ const BUILDINGS: { kind: BuildingKind; name: string; short: string; icon: string
       icon: '🕳️',
       does: 'A marauder that steps in stops for the round.',
     },
-    // Work camps, 2 x 2 (owner, after the 0.20.0 build).
+    // Work camps (owner, after the 0.20.0 build), one square like the others.
     {
       kind: 'lumberCamp',
       name: 'Lumberjack camp',
@@ -2761,10 +2761,21 @@ export function mountCampLab(
         // Hazards (docs/plans/hazards.md): water, and a pump on it.
         if (world.hazards.flooded[i] === true) {
           drawWater(ctx, box, x, y);
-          if (world.hazards.pumps.some((p) => p.x === x && p.y === y)) drawPump(ctx, box);
+          // A pump set on the water: its picture (art.ts), else drawn by code.
+          if (
+            world.hazards.pumps.some((p) => p.x === x && p.y === y) &&
+            !drawIcon(
+              ctx,
+              'pump',
+              box.left + box.inner / 2,
+              box.top + box.inner / 2,
+              box.inner * 1.05,
+            )
+          ) {
+            drawPump(ctx, box);
+          }
         }
-        // A building (owner, after the 0.17.0 build). A 2 x 2 work camp is
-        // drawn whole, clipped to this square, so one square can be redrawn.
+        // A building (owner, after the 0.17.0 build), one square each.
         const building = buildingOn(x, y);
         // A picture where there is one (art.ts), else the code's own drawing.
         // The picture is a little larger than the square: it has its own outline.
@@ -2778,31 +2789,16 @@ export function mountCampLab(
         // Fieldworks (encounters PR 3): drawn by code.
         if (building?.kind === 'barricade') drawBarricade(ctx, box);
         if (building?.kind === 'trench') drawTrench(ctx, box);
+        // A work camp (owner, after the 0.20.0 build), one square since
+        // engine 0.58.0 (owner: "Let's have all of the outbuildings be one
+        // square"): its picture, the workers' heads drawn over it.
         if (
           building !== null &&
           (building.kind === 'lumberCamp' ||
             building.kind === 'farmCamp' ||
             building.kind === 'hermitCamp')
         ) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(px, py, c, c);
-          ctx.clip();
-          const whole = {
-            left: box.left - (x - building.x) * c,
-            top: box.top - (y - building.y) * c,
-            inner: box.inner + c,
-          };
-          // The picture fills the 2 x 2; the workers' heads are drawn over it.
-          const hasPicture = drawIcon(
-            ctx,
-            building.kind,
-            whole.left + whole.inner / 2,
-            whole.top + whole.inner / 2,
-            whole.inner * 1.02,
-          );
-          drawWorkCamp(ctx, whole, building.kind, building.workers, hasPicture);
-          ctx.restore();
+          drawWorkCamp(ctx, box, building.kind, building.workers, pictured(building.kind));
         }
         // A crop (owner, after the 0.19.0 build): sprouts, or ripe.
         const sown = FRONTIER_CROPS[(world.crops[i] ?? 0) - 1];
@@ -2930,7 +2926,7 @@ export function mountCampLab(
     canvas.dataset['defenses'] = world.camps.map((camp) => `${camp.id}:${camp.defense}`).join(' ');
   }
 
-  /** The building whose square or 2 x 2 covers (x, y), or `null`. */
+  /** The building on square (x, y), or `null`. */
   function buildingOn(x: number, y: number): FrontierBuilding | null {
     return (
       world.buildings.find((b) =>
@@ -5000,10 +4996,7 @@ export function mountCampLab(
       const costs = costRow(cost);
       costs.dataset['testid'] = 'lab2-build-cost';
       head.append(costs);
-      // A work camp is 2 x 2: the square tapped is its top-left square.
-      body.textContent = isWorkCamp(what)
-        ? `Tap its top-left square (2 × 2). ${info.does}`
-        : `Tap bare ground. ${info.does}`;
+      body.textContent = `Tap bare ground. ${info.does}`;
       if (!canAfford(world.lab.counts, cost)) {
         body.textContent = `${missingText(cost)} · ${info.does}`;
         body.classList.add('lab2-panel-warn');

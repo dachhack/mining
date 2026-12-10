@@ -3,7 +3,7 @@
 // asked: half the cost; a camp keeps its rule; add-ons only with the camp).
 //
 // - Every building can be removed (`removeBuilding`, 1 tap): a saw house, a
-//   sugar shack, a cider house, a prospector's hut, and the 2 x 2 work
+//   sugar shack, a cider house, a prospector's hut, and the work
 //   camps. Until engine 0.32.0 none could. A saw house that a lumberjack
 //   camp leans on (it must touch one: buildings.ts) is refused until that
 //   camp is gone or touches another.

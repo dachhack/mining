@@ -741,8 +741,11 @@ export const FRONTIER_CIDER_HOUSE = {
 };
 
 /**
- * Work camps (owner, after the 0.20.0 build): 2 x 2 buildings whose hired
- * workers work every night within the camp's reach (workers.ts).
+ * Work camps (owner, after the 0.20.0 build): buildings whose hired
+ * workers work every night within the camp's reach (workers.ts). They were
+ * 2 x 2 until engine 0.58.0; now one square, like every other building
+ * (owner, after the helmet-icon build: "Let's have all of the outbuildings
+ * be one square").
  * - The lumberjack camp: "2 by 2 must be placed next to saw house. You can
  *   hire a lumber jack to auto-collect wood each shift. Each lumber jack
  *   adds 3 to the radius. After 3 you need to buy a horse and lumber jack
