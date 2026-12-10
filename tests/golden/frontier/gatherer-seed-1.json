@@ -1,7 +1,7 @@
 {
   "description": "The gatherer for 10 shifts of 100 taps: takes plants and animals, places two more camps where they light the most new ground, mines 541 blocks, upgrades three times, builds a smelter and a pen, makes hay, and is never hungry",
   "recordedWith": "gatherer",
-  "engineVersion": "0.58.0",
+  "engineVersion": "0.59.0",
   "seed": 1,
   "stepCount": 1008,
   "expectedHash": "7b3cba3916a2844f",

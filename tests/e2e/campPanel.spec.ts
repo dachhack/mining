@@ -8,7 +8,7 @@
 // whole of the open part (no cost chip cut off).
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { createFrontier, saveFrontier } from '../../src/engine';
+import { createFrontier, frontierAct, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
@@ -16,7 +16,7 @@ test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 /** Where the game keeps its run (`RUN_KEY` in src/app/lab/campScreen.ts). */
 const RUN_KEY = 'mining-game.run';
 
-async function openGame(page: Page, state: FrontierState): Promise<Locator> {
+async function openGame(page: Page, state: FrontierState, camps = 1): Promise<Locator> {
   await page.goto('/');
   await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
     RUN_KEY,
@@ -24,7 +24,7 @@ async function openGame(page: Page, state: FrontierState): Promise<Locator> {
   ] as const);
   await page.reload();
   const canvas = page.getByTestId('lab-map');
-  await expect(canvas).toHaveAttribute('data-camps', '1');
+  await expect(canvas).toHaveAttribute('data-camps', String(camps));
   return canvas;
 }
 
@@ -179,4 +179,53 @@ test('the open camp stays on the map, clear of its edges, and the map goes back 
   await page.getByTestId('lab2-camp-close').click();
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'idle');
   await expect.poll(cameraOf).toEqual(panned);
+});
+
+test("a demolished camp's troops move to another camp's barracks, and the line says so", async ({
+  page,
+}) => {
+  // Owner, after the 0.58.0 build: "I'd like to move the troops to a new barracks if there is one."
+  const start = createFrontier(110);
+  const first = start.camps[0] ?? { x: 0, y: 0 };
+  const rich: FrontierState = {
+    ...start,
+    inventory: new Map(
+      Object.entries({ wood: 100, stone: 100, clay: 100, grass: 100, animal: 10 }),
+    ),
+  };
+  // A second camp near the first, inside its ring (so the first covers it).
+  let placed: FrontierState | null = null;
+  for (let d = 4; d <= 6 && placed === null; d += 1) {
+    for (const [dx, dy] of [
+      [d, 0],
+      [-d, 0],
+      [0, d],
+      [0, -d],
+    ] as const) {
+      const out = frontierAct(rich, { kind: 'place', x: first.x + dx, y: first.y + dy });
+      if (out.done && frontierAct(out.state, { kind: 'demolish', id: 2 }).done) {
+        placed = out.state;
+        break;
+      }
+    }
+  }
+  if (placed === null) throw new Error('no spot for a second camp the first covers');
+  const state: FrontierState = {
+    ...placed,
+    camps: placed.camps.map((c) =>
+      c.id === 1
+        ? { ...c, level: 2, barracks: true, guards: 1 }
+        : { ...c, level: 2, barracks: true, guards: 2, knights: 1 },
+    ),
+  };
+  const second = state.camps[1] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state, 2);
+  await tapSquare(page, canvas, second.x, second.y);
+  await expect(page.getByTestId('lab2-camp-title')).toContainText('Camp 2');
+  await page.getByTestId('lab2-demolish').click();
+  await expect(canvas).toHaveAttribute('data-camps', '1');
+  // Room for 2 at camp 1 (3 in all): the knight and a guard move, a guard is lost.
+  await expect(page.getByTestId('lab-hint')).toContainText(
+    "1 knight and 1 guard moved to camp 1's barracks. 1 guard had no barracks with room, and has gone.",
+  );
 });

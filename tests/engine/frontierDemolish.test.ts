@@ -9,6 +9,7 @@ import {
   FRONTIER_PEN,
   FRONTIER_SMELTER,
   FRONTIER_WORK_CAMPS,
+  FRONTIER_BARRACKS,
 } from '../../src/data/frontier';
 import {
   buildingAt,
@@ -16,6 +17,7 @@ import {
   campWorth,
   frontierAct,
   refundOf,
+  rehouseTroops,
   removeBuildingRefusal,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
@@ -152,5 +154,67 @@ describe('a demolished camp gives half back too', () => {
     if (first === undefined) throw new Error('the first camp');
     expect(campWorth(first)).toEqual([]);
     expect(campRefund(first)).toEqual([]);
+  });
+});
+
+describe("a demolished camp's troops move to another barracks (owner, after the 0.58.0 build)", () => {
+  // Owner: "I'd like to move the troops to a new barracks if there is one."
+  const camp = (over: Record<string, unknown>): FrontierState['camps'][number] => {
+    const first = world().camps[0];
+    if (first === undefined) throw new Error('the first camp');
+    return { ...first, barracks: true, guards: 0, archers: 0, knights: 0, ...over };
+  };
+
+  it('the dearest first, healthy before wounded, until the barracks is full; the rest are lost', () => {
+    expect(FRONTIER_BARRACKS.capacity).toBe(3);
+    const home = camp({ id: 1, x: 10, y: 10, guards: 1 });
+    const gone = camp({ id: 2, x: 14, y: 10, guards: 2, guardsHealing: [3], knights: 1 });
+    const { camps, moved } = rehouseTroops([home, gone], 2);
+    expect(camps.map((c) => c.id)).toEqual([1]);
+    // Room for 2: the knight, then the healthy guard. The wounded guard is lost.
+    expect(camps[0]).toMatchObject({ guards: 2, guardsHealing: [], knights: 1 });
+    expect(moved).toEqual([
+      { kind: 'knight', count: 1, to: 1 },
+      { kind: 'guard', count: 1, to: 1 },
+      { kind: 'guard', count: 1, to: null },
+    ]);
+  });
+
+  it('the nearest camp with a barracks first, and a wounded troop keeps its rest', () => {
+    const far = camp({ id: 1, x: 40, y: 10 });
+    const near = camp({ id: 3, x: 16, y: 10, guards: 2 });
+    const none = camp({ id: 4, x: 13, y: 10, barracks: false });
+    const gone = camp({ id: 2, x: 14, y: 10, archers: 2, archersHealing: [4] });
+    const { camps, moved } = rehouseTroops([far, gone, near, none], 2);
+    // The camp without a barracks is passed over; the near one has room for one.
+    expect(camps.find((c) => c.id === 3)).toMatchObject({ archers: 1, archersHealing: [] });
+    expect(camps.find((c) => c.id === 1)).toMatchObject({ archers: 1, archersHealing: [4] });
+    expect(camps.find((c) => c.id === 4)).toMatchObject({ archers: 0 });
+    expect(moved).toEqual([
+      { kind: 'archer', count: 1, to: 3 },
+      { kind: 'archer', count: 1, to: 1 },
+    ]);
+  });
+
+  it('with no other barracks they are lost, as before', () => {
+    const home = camp({ id: 1, barracks: false });
+    const gone = camp({ id: 2, x: 14, guards: 2 });
+    expect(rehouseTroops([home, gone], 2).moved).toEqual([{ kind: 'guard', count: 2, to: null }]);
+  });
+
+  it('on the whole state, demolishing moves them', () => {
+    const base = world({ inventory: rich() });
+    const second = act(base, { kind: 'place', x: NEXT, y: MID });
+    const state: FrontierState = {
+      ...second,
+      camps: second.camps.map((c) =>
+        c.id === 1
+          ? { ...c, barracks: true, guards: 1 }
+          : { ...c, barracks: true, guards: 1, knights: 1 },
+      ),
+    };
+    const out = act(state, { kind: 'demolish', id: 2 });
+    expect(out.camps).toHaveLength(1);
+    expect(out.camps[0]).toMatchObject({ id: 1, guards: 2, knights: 1 });
   });
 });

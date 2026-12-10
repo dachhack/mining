@@ -43,7 +43,7 @@ import type {
   FrontierHazards,
   FrontierState,
 } from './state';
-import { campRefund } from './demolish';
+import { campRefund, rehouseTroops } from './demolish';
 import { gained } from './surface';
 
 /**
@@ -732,5 +732,8 @@ export function demolishFrontierCamp(state: FrontierState, id: number): Frontier
   if (gone !== undefined) {
     for (const stack of campRefund(gone)) inventory = gained(inventory, stack);
   }
-  return { ...state, ...change, inventory };
+  // Its guards, archers and knights move to other camps' barracks with room
+  // (owner, after the 0.58.0 build; demolish.ts `rehouseTroops`).
+  const { camps } = rehouseTroops(state.camps, id);
+  return { ...state, ...change, camps, inventory };
 }

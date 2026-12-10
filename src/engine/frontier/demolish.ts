@@ -18,6 +18,10 @@
 //     nothing.
 //   What a smelter holds (ore and coal loaded) comes back whole: it was
 //   never spent. So do a pen's animals, as before.
+// - A camp's guards, archers and knights move to another camp's barracks
+//   (owner, after the 0.58.0 build: "I'd like to move the troops to a new
+//   barracks if there is one"; `rehouseTroops`). Until engine 0.59.0 they
+//   were lost with the camp. Those no barracks has room for are still lost.
 //
 // The numbers are in src/data/frontier.ts.
 
@@ -33,10 +37,13 @@ import {
   FRONTIER_WATCH_TOWER,
   FRONTIER_BARRACKS,
   FRONTIER_WORK_CAMPS,
+  HIRED_KINDS,
 } from '../../data/frontier';
 import { BUILDING_COSTS, besideSawHouse, buildingAt } from './buildings';
+import type { TroopKind } from '../../data/frontier';
 import { upgradeCostFrom } from './camps';
 import { isWorkCamp } from './state';
+import { healingOf, troopsAt, troopsOf, withTroops } from './troops';
 import type { FrontierBuilding, FrontierCamp, FrontierState } from './state';
 import { gained } from './surface';
 
@@ -139,4 +146,71 @@ export function removeBuilding(state: FrontierState, x: number, y: number): Fron
   let inventory = state.inventory;
   for (const stack of refundOf(buildingWorth(b))) inventory = gained(inventory, stack);
   return { ...state, buildings: state.buildings.filter((o) => o !== b), inventory };
+}
+
+/** How many troops of one kind moved to one camp, or were lost. */
+export interface TroopsMoved {
+  kind: TroopKind;
+  count: number;
+  /** The camp they moved to, or null for those no barracks had room for. */
+  to: number | null;
+}
+
+/**
+ * Where the guards, archers and knights of camp `id` go when it is
+ * demolished (owner, after the 0.58.0 build: "I'd like to move the troops to
+ * a new barracks if there is one"):
+ * - to the other camps that have a barracks with room
+ *   (FRONTIER_BARRACKS.capacity in all), the nearest camp first (then the
+ *   lower id), each filled before the next;
+ * - the dearest kind first (knights, archers, then guards), and of a kind
+ *   the healthy ones before the wounded; a wounded one keeps the shifts it
+ *   still rests;
+ * - those no barracks has room for are lost, as before (`to: null`).
+ * Its dogs stay with its defenses, and go with it. Returns the other camps,
+ * with the troops added, and what moved where.
+ */
+export function rehouseTroops(
+  camps: FrontierCamp[],
+  id: number,
+): { camps: FrontierCamp[]; moved: TroopsMoved[] } {
+  const gone = camps.find((c) => c.id === id);
+  const others = camps.filter((c) => c.id !== id);
+  if (gone === undefined) return { camps: others, moved: [] };
+  const homes = others
+    .filter((c) => c.barracks)
+    .map((c) => ({ id: c.id, dist: (c.x - gone.x) ** 2 + (c.y - gone.y) ** 2 }))
+    .sort((a, b) => a.dist - b.dist || a.id - b.id)
+    .map((h) => h.id);
+  const byId = new Map(others.map((c) => [c.id, c]));
+  const moved: TroopsMoved[] = [];
+  const note = (kind: TroopKind, to: number | null, count: number): void => {
+    const same = moved.find((m) => m.kind === kind && m.to === to);
+    if (same !== undefined) same.count += count;
+    else moved.push({ kind, count, to });
+  };
+  // The dearest first: HIRED_KINDS lists guard, archer, knight.
+  for (const kind of [...HIRED_KINDS].reverse()) {
+    // Healthy ones (no rest left) first, then the wounded, as they are listed.
+    const wounded = healingOf(gone, kind);
+    const rests: number[] = [
+      ...Array.from({ length: troopsOf(gone, kind) - wounded.length }, () => 0),
+      ...wounded,
+    ];
+    for (const rest of rests) {
+      const to = homes.find((h) => {
+        const home = byId.get(h);
+        return home !== undefined && troopsAt(home) < FRONTIER_BARRACKS.capacity;
+      });
+      const home = to === undefined ? undefined : byId.get(to);
+      if (to === undefined || home === undefined) {
+        note(kind, null, 1);
+        continue;
+      }
+      const healing = rest > 0 ? [...healingOf(home, kind), rest] : healingOf(home, kind);
+      byId.set(to, withTroops(home, kind, troopsOf(home, kind) + 1, healing));
+      note(kind, to, 1);
+    }
+  }
+  return { camps: others.map((c) => byId.get(c.id) ?? c), moved };
 }

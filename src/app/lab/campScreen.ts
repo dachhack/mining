@@ -95,9 +95,16 @@ import {
   buildingWorth,
   marauderDef,
   campRefund,
+  rehouseTroops,
   saveFrontier,
 } from '../../engine';
-import type { BuildingKind, DragonAttack, FrontierBuilding, TradeSide } from '../../engine';
+import type {
+  BuildingKind,
+  DragonAttack,
+  FrontierBuilding,
+  TradeSide,
+  TroopsMoved,
+} from '../../engine';
 import { randomSeed } from '../previewSession';
 import { CAMP_LOOK, CAMP_MARKS } from './campLook';
 import {
@@ -5469,7 +5476,7 @@ export function mountCampLab(
       demolish.classList.add('lab2-pack-short');
     }
     // Half of what was spent on it comes back (owner, after the 0.31.0 build).
-    demolish.title = `Gives back ${refundText(campRefund(camp))}`;
+    demolish.title = `Gives back ${refundText(campRefund(camp))}.${troopsMovedText(rehouseTroops(world.camps, camp.id).moved)}`;
     demolish.addEventListener('click', () => confirmDemolish(camp.id));
     head.append(demolish);
     const close = button('lab2-close', '×');
@@ -6487,6 +6494,35 @@ export function mountCampLab(
     setHint(hints[kind], false);
   }
 
+  /**
+   * Where a demolished camp's troops went (owner, after the 0.58.0 build:
+   * "I'd like to move the troops to a new barracks if there is one"), as
+   * sentences to follow the hint: " 2 guards moved to camp 1's barracks.
+   * 1 knight had no barracks with room, and left." Empty with no troops.
+   */
+  function troopsMovedText(moved: TroopsMoved[]): string {
+    const many = (kind: TroopsMoved['kind'], n: number): string => {
+      const name = FRONTIER_TROOPS[kind].name.toLowerCase();
+      return `${n} ${name}${n === 1 ? '' : 's'}`;
+    };
+    const join = (parts: string[]): string =>
+      parts.length <= 1
+        ? (parts[0] ?? '')
+        : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
+    const sentences: string[] = [];
+    const homes = [...new Set(moved.map((m) => m.to))];
+    for (const to of homes) {
+      const here = moved.filter((m) => m.to === to).map((m) => many(m.kind, m.count));
+      const count = moved.filter((m) => m.to === to).reduce((n, m) => n + m.count, 0);
+      sentences.push(
+        to === null
+          ? `${join(here)} had no barracks with room, and ${count === 1 ? 'has' : 'have'} gone.`
+          : `${join(here)} moved to camp ${to}'s barracks.`,
+      );
+    }
+    return sentences.map((t) => ` ${t.charAt(0).toUpperCase()}${t.slice(1)}`).join('');
+  }
+
   function confirmDemolish(id: number): void {
     const next = demolishCamp(world, id);
     if (next === world) {
@@ -6496,11 +6532,12 @@ export function mountCampLab(
     }
     const gone = world.camps.find((c) => c.id === id);
     const back = gone === undefined ? [] : campRefund(gone);
+    const troops = troopsMovedText(rehouseTroops(world.camps, id).moved);
     remember({ kind: 'demolish', id });
     mode = { kind: 'idle' };
     setWorld(next);
     setHint(
-      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.`,
+      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.${troops}`,
       false,
     );
   }

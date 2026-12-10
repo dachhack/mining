@@ -19,6 +19,15 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.59.0',
+    title: 'Troops find a new barracks',
+    points: [
+      'Demolish a camp and its guards, archers and knights move to the nearest camp with a barracks that has room.',
+      'Knights go first, then archers, then guards; a wounded one keeps resting where it goes.',
+      'Any that no barracks has room for are lost, as before, and the line after Demolish says who went where.',
+    ],
+  },
+  {
     version: '0.58.0',
     title: 'Market news on market days',
     points: [
