@@ -10,6 +10,7 @@ import {
   FRONTIER_SMELTER,
   FRONTIER_WORK_CAMPS,
   FRONTIER_BARRACKS,
+  FRONTIER_GUARD,
 } from '../../src/data/frontier';
 import {
   buildingAt,
@@ -17,10 +18,17 @@ import {
   campWorth,
   frontierAct,
   refundOf,
-  rehouseTroops,
+  barracksFor,
+  campTroops,
+  letGoRefund,
+  moveTroops,
+  suggestedHomes,
+  troopHomesRefusal,
+  troopWorth,
   removeBuildingRefusal,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
+import type { FrontierCamp } from '../../src/engine/frontier/state';
 import { BUILDING_COSTS } from '../../src/engine/frontier/buildings';
 import type { BuildingKind } from '../../src/engine/frontier/state';
 import { MID, NEXT, rich, world } from './frontierHelpers';
@@ -157,64 +165,113 @@ describe('a demolished camp gives half back too', () => {
   });
 });
 
-describe("a demolished camp's troops move to another barracks (owner, after the 0.58.0 build)", () => {
-  // Owner: "I'd like to move the troops to a new barracks if there is one."
-  const camp = (over: Record<string, unknown>): FrontierState['camps'][number] => {
+describe("a demolished camp's troops go where the player says (owner, after the 0.58.0 build)", () => {
+  // Owner: "Let's let players decide which barracks each troop goes to. If
+  // there is not enough room, warn the player before demolishing the camp.
+  // Allow half refund for troops with no new home."
+  const camp = (over: Partial<FrontierCamp>): FrontierCamp => {
     const first = world().camps[0];
     if (first === undefined) throw new Error('the first camp');
     return { ...first, barracks: true, guards: 0, archers: 0, knights: 0, ...over };
   };
 
-  it('the dearest first, healthy before wounded, until the barracks is full; the rest are lost', () => {
-    expect(FRONTIER_BARRACKS.capacity).toBe(3);
-    const home = camp({ id: 1, x: 10, y: 10, guards: 1 });
-    const gone = camp({ id: 2, x: 14, y: 10, guards: 2, guardsHealing: [3], knights: 1 });
-    const { camps, moved } = rehouseTroops([home, gone], 2);
-    expect(camps.map((c) => c.id)).toEqual([1]);
-    // Room for 2: the knight, then the healthy guard. The wounded guard is lost.
-    expect(camps[0]).toMatchObject({ guards: 2, guardsHealing: [], knights: 1 });
-    expect(moved).toEqual([
-      { kind: 'knight', count: 1, to: 1 },
-      { kind: 'guard', count: 1, to: 1 },
-      { kind: 'guard', count: 1, to: null },
+  it('lists its troops the dearest first, healthy before wounded', () => {
+    const c = camp({ guards: 2, guardsHealing: [3], archers: 1, knights: 1, knightsHealing: [2] });
+    expect(campTroops(c)).toEqual([
+      { kind: 'knight', rest: 2 },
+      { kind: 'archer', rest: 0 },
+      { kind: 'guard', rest: 0 },
+      { kind: 'guard', rest: 3 },
     ]);
   });
 
-  it('the nearest camp with a barracks first, and a wounded troop keeps its rest', () => {
+  it('suggests the nearest barracks with room, each filled before the next, else let go', () => {
+    expect(FRONTIER_BARRACKS.capacity).toBe(3);
     const far = camp({ id: 1, x: 40, y: 10 });
     const near = camp({ id: 3, x: 16, y: 10, guards: 2 });
     const none = camp({ id: 4, x: 13, y: 10, barracks: false });
-    const gone = camp({ id: 2, x: 14, y: 10, archers: 2, archersHealing: [4] });
-    const { camps, moved } = rehouseTroops([far, gone, near, none], 2);
-    // The camp without a barracks is passed over; the near one has room for one.
-    expect(camps.find((c) => c.id === 3)).toMatchObject({ archers: 1, archersHealing: [] });
-    expect(camps.find((c) => c.id === 1)).toMatchObject({ archers: 1, archersHealing: [4] });
-    expect(camps.find((c) => c.id === 4)).toMatchObject({ archers: 0 });
-    expect(moved).toEqual([
-      { kind: 'archer', count: 1, to: 3 },
-      { kind: 'archer', count: 1, to: 1 },
+    const gone = camp({ id: 2, x: 14, y: 10, guards: 5 });
+    const camps = [far, gone, near, none];
+    expect(barracksFor(camps, 2).map((c) => c.id)).toEqual([3, 1]);
+    expect(suggestedHomes(camps, 2)).toEqual([3, 1, 1, 1, null]);
+  });
+
+  it('refuses homes that do not fit', () => {
+    const home = camp({ id: 1, x: 10, y: 10, guards: 2 });
+    const plain = camp({ id: 3, x: 20, y: 10, barracks: false });
+    const gone = camp({ id: 2, x: 14, y: 10, guards: 2 });
+    const camps = [home, gone, plain];
+    expect(troopHomesRefusal(camps, 2, [1])).toBe('count');
+    expect(troopHomesRefusal(camps, 2, [3, null])).toBe('noBarracks');
+    expect(troopHomesRefusal(camps, 2, [2, null])).toBe('noBarracks');
+    expect(troopHomesRefusal(camps, 2, [1, 1])).toBe('full');
+    expect(troopHomesRefusal(camps, 2, [1, null])).toBeNull();
+    expect(troopHomesRefusal(camps, 2, [null, null])).toBeNull();
+  });
+
+  it('moves each to its home, a wounded one keeping its rest; those let go give back half', () => {
+    const a = camp({ id: 1, x: 10, y: 10 });
+    const b = camp({ id: 3, x: 20, y: 10 });
+    const gone = camp({ id: 2, x: 14, y: 10, knights: 1, guards: 2, guardsHealing: [4] });
+    // knight -> 3, healthy guard -> let go, wounded guard -> 1
+    const { camps, letGo } = moveTroops([a, gone, b], 2, [3, null, 1]);
+    expect(camps.map((c) => c.id)).toEqual([1, 3]);
+    expect(camps[0]).toMatchObject({ guards: 1, guardsHealing: [4] });
+    expect(camps[1]).toMatchObject({ knights: 1, knightsHealing: [] });
+    expect(letGo).toEqual([{ kind: 'guard', rest: 0 }]);
+    expect(letGoRefund(letGo)).toEqual(refundOf(troopWorth('guard')));
+    expect(troopWorth('guard')).toEqual([
+      { item: 'coin', count: FRONTIER_GUARD.coins },
+      ...FRONTIER_GUARD.cost,
     ]);
+    // Two guards let go: their coins together, then halved.
+    expect(
+      letGoRefund([letGo[0] ?? { kind: 'guard', rest: 0 }, { kind: 'guard', rest: 1 }]),
+    ).toContainEqual({
+      item: 'coin',
+      count: FRONTIER_GUARD.coins,
+    });
   });
 
-  it('with no other barracks they are lost, as before', () => {
-    const home = camp({ id: 1, barracks: false });
-    const gone = camp({ id: 2, x: 14, guards: 2 });
-    expect(rehouseTroops([home, gone], 2).moved).toEqual([{ kind: 'guard', count: 2, to: null }]);
-  });
-
-  it('on the whole state, demolishing moves them', () => {
-    const base = world({ inventory: rich() });
-    const second = act(base, { kind: 'place', x: NEXT, y: MID });
-    const state: FrontierState = {
-      ...second,
-      camps: second.camps.map((c) =>
-        c.id === 1
-          ? { ...c, barracks: true, guards: 1 }
-          : { ...c, barracks: true, guards: 1, knights: 1 },
-      ),
+  describe('on the whole state', () => {
+    const setUp = (): FrontierState => {
+      const base = world({ inventory: rich() });
+      const second = act(base, { kind: 'place', x: NEXT, y: MID });
+      return {
+        ...second,
+        camps: second.camps.map((c) =>
+          c.id === 1
+            ? { ...c, barracks: true, guards: 1 }
+            : { ...c, barracks: true, guards: 2, knights: 1 },
+        ),
+      };
     };
-    const out = act(state, { kind: 'demolish', id: 2 });
-    expect(out.camps).toHaveLength(1);
-    expect(out.camps[0]).toMatchObject({ id: 1, guards: 2, knights: 1 });
+
+    it('the homes chosen, and half back for one let go', () => {
+      const state = setUp();
+      const coins = state.inventory.get('coin') ?? 0;
+      // knight -> 1, guard -> let go, guard -> 1
+      const out = act(state, { kind: 'demolish', id: 2, homes: [1, null, 1] });
+      expect(out.camps).toHaveLength(1);
+      expect(out.camps[0]).toMatchObject({ id: 1, guards: 2, knights: 1 });
+      expect(out.inventory.get('coin') ?? 0).toBe(coins + Math.floor(FRONTIER_GUARD.coins / 2));
+    });
+
+    it('homes that do not fit are refused, and nothing happens', () => {
+      const state = setUp();
+      const out = frontierAct(state, { kind: 'demolish', id: 2, homes: [1, 1, 1] });
+      expect(out.done).toBe(false);
+      expect(out.state).toBe(state);
+    });
+
+    it('without homes, each goes where suggested', () => {
+      const state = setUp();
+      const out = act(state, { kind: 'demolish', id: 2 });
+      // Room for 2 at camp 1: the knight and a guard; the other guard is let go.
+      expect(out.camps[0]).toMatchObject({ guards: 2, knights: 1 });
+      expect(out.inventory.get('coin') ?? 0).toBe(
+        (state.inventory.get('coin') ?? 0) + Math.floor(FRONTIER_GUARD.coins / 2),
+      );
+    });
   });
 });

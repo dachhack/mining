@@ -54,6 +54,12 @@ describe('the new game’s simulator (plan B3)', { timeout: 60_000 }, () => {
     expect(problems.some((p) => p.includes('taps went from'))).toBe(true);
   });
 
+  it('reads a demolish with the new homes of its troops ("-": let go)', () => {
+    expect(actionOf('demolish 2')).toEqual({ kind: 'demolish', id: 2 });
+    expect(actionOf('demolish 2 1,-,3')).toEqual({ kind: 'demolish', id: 2, homes: [1, null, 3] });
+    expect(() => actionOf('demolish 2 1,x')).toThrow();
+  });
+
   it('reads its arguments, and refuses a bad one', () => {
     expect(parseSimArgs(['--policy', 'digger', '--runs', '5'])).toMatchObject({
       policy: 'digger',

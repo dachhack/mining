@@ -43,7 +43,7 @@ import type {
   FrontierHazards,
   FrontierState,
 } from './state';
-import { campRefund, rehouseTroops } from './demolish';
+import { campRefund, letGoRefund, moveTroops, suggestedHomes, troopHomesRefusal } from './demolish';
 import { gained } from './surface';
 
 /**
@@ -713,12 +713,24 @@ export function upgradeFrontierCamp(state: FrontierState, id: number): FrontierS
   return change.camps === state.camps ? state : { ...state, ...change };
 }
 
-/** `demolishCamp` on a whole state. A refused demolish returns the very same state. */
-export function demolishFrontierCamp(state: FrontierState, id: number): FrontierState {
+/**
+ * `demolishCamp` on a whole state. Its guards, archers and knights go to the
+ * barracks `homes` names, one for each troop in `campTroops` order (`null`:
+ * let go, for half what it was hired for); left out, each goes where
+ * `suggestedHomes` says. A refused demolish, or `homes` that
+ * `troopHomesRefusal` refuses, returns the very same state.
+ */
+export function demolishFrontierCamp(
+  state: FrontierState,
+  id: number,
+  homes?: (number | null)[],
+): FrontierState {
   const change = demolishCamp(state, id);
   if (change.camps === state.camps) {
     return state; // refused
   }
+  const chosen = homes ?? suggestedHomes(state.camps, id);
+  if (troopHomesRefusal(state.camps, id, chosen) !== null) return state;
   // A pen goes with its camp; its animals go to the store (progression plan section 6.3).
   const gone = state.camps.find((c) => c.id === id);
   const penned = gone?.penned ?? 0;
@@ -732,8 +744,9 @@ export function demolishFrontierCamp(state: FrontierState, id: number): Frontier
   if (gone !== undefined) {
     for (const stack of campRefund(gone)) inventory = gained(inventory, stack);
   }
-  // Its guards, archers and knights move to other camps' barracks with room
-  // (owner, after the 0.58.0 build; demolish.ts `rehouseTroops`).
-  const { camps } = rehouseTroops(state.camps, id);
-  return { ...state, ...change, camps, inventory };
+  // Its troops move to the barracks chosen, and those let go give back half
+  // what they were hired for (owner, after the 0.58.0 build; demolish.ts).
+  const moved = moveTroops(state.camps, id, chosen);
+  for (const stack of letGoRefund(moved.letGo)) inventory = gained(inventory, stack);
+  return { ...state, ...change, camps: moved.camps, inventory };
 }

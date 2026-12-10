@@ -2408,3 +2408,40 @@ body[data-screen='lab2'] {
   min-height: 48px;
   font-size: 1rem;
 }
+
+/* Where a demolished camp's troops go (owner, after the 0.58.0 build: "Let's
+   let players decide which barracks each troop goes to"): a row for each
+   troop, its name over a button for each barracks and Let go. */
+.lab2-troop-homes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lab2-troop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lab2-troop-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.lab2-troop-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.lab .lab2-troop-choices .lab2-camp-tab {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.9rem;
+}
+.lab2-troop-homes .lab2-camp-acts {
+  display: flex;
+  gap: 8px;
+}
+.lab2-troop-homes .lab2-camp-acts .lab2-button {
+  flex: 1 1 0;
+  min-height: 48px;
+}

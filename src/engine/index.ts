@@ -48,8 +48,10 @@ import type { GameState } from './state';
  * 0.54.0: after the 371 build: the strike that beats the last marauder ends the raid at once,
  *   with no round left to end.
  * 0.59.0: after the 0.58.0 build: a demolished camp's guards, archers and knights move to
- *        other camps' barracks with room, the nearest first (demolish.ts `rehouseTroops`);
- *        until now they were lost with it. The state's shape is unchanged.
+ *        the other camps' barracks the player chooses (the demolish action's `homes`; left
+ *        out, the nearest with room), and one with no new home gives back half what it was
+ *        hired for (demolish.ts); until now they were lost with it. The state's shape is
+ *        unchanged.
  * 0.58.0: after the helmet-icon build: price trends on market days only, for that day; only a
  *        resource the player holds, or the market sells and has open, trends; demand up makes
  *        buying dearer (FRONTIER_TRENDS.upBuyTimes) instead of leaving none to buy.
@@ -631,12 +633,18 @@ export {
   buildingWorth,
   campRefund,
   campWorth,
+  barracksFor,
+  campTroops,
+  letGoRefund,
+  moveTroops,
   refundOf,
-  rehouseTroops,
   removeBuilding,
   removeBuildingRefusal,
+  suggestedHomes,
+  troopHomesRefusal,
+  troopWorth,
 } from './frontier/demolish';
-export type { TroopsMoved } from './frontier/demolish';
+export type { CampTroop, TroopHomesRefusal } from './frontier/demolish';
 export { deepUpgradeRefusal, sinkCamp, sinkPlan, sinkRefusal, upgradeDeep } from './frontier/shaft';
 export type { Prospect } from './frontier/prospect';
 export type { DigAreaRefusal } from './frontier/dig';
