@@ -633,6 +633,30 @@ test('wood, clay, grass and animals pay for level 2, and the ring grows', async 
   }
 });
 
+/**
+ * With a camp's card open, the map gives way to the bigger card (owner, after
+ * the helmet-icon build: "Bigger expanded card when you select a camp"): its
+ * top, left and width stay where they were, and it is shorter by exactly the
+ * tray's growth, whose bottom stays put. Everything else still never moves it.
+ */
+async function givesWayToCard(
+  page: Page,
+  map: { x: number; y: number; width: number; height: number },
+  tray: { x: number; y: number; width: number; height: number },
+): Promise<void> {
+  const nowMap = await page.getByTestId('lab-map').boundingBox();
+  const nowTray = await page.getByTestId('lab2-tray').boundingBox();
+  if (nowMap === null || nowTray === null) throw new Error('the map or tray is not on screen');
+  expect(nowTray.height).toBeGreaterThan(tray.height);
+  expect(nowTray.y + nowTray.height).toBeCloseTo(tray.y + tray.height, 1);
+  expect({ x: nowMap.x, y: nowMap.y, width: nowMap.width }).toEqual({
+    x: map.x,
+    y: map.y,
+    width: map.width,
+  });
+  expect(nowMap.height).toBeCloseTo(map.height - (nowTray.height - tray.height), 1);
+}
+
 test('the map never moves while the tool and the panels open and close', async ({ page }) => {
   const canvas = await openLab2(page);
   const world = newCampWorld(SEED);
@@ -659,7 +683,8 @@ test('the map never moves while the tool and the panels open and close', async (
 
   await tapFixed(camp); // the camp's panel
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
-  await unmoved();
+  if (tray === null) throw new Error('the tray is not on screen');
+  await givesWayToCard(page, before, tray);
   await page.getByTestId('lab2-camp-close').click();
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'idle');
   await unmoved();
@@ -1609,7 +1634,8 @@ test('the recipe book: pin two recipes, watch them fill as you gather, unpin one
   await page.getByTestId('lab2-pin-upgrade-2').locator('.lab2-pin-go').click();
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
   await expect(page.getByTestId('lab2-camp-title')).toContainText('Level 1');
-  await unmoved();
+  if (before === null || trayBefore === null) throw new Error('the map is not on screen');
+  await givesWayToCard(page, before, trayBefore);
 });
 
 test('the pinned row scrolls sideways at 320 px: every card can be reached, the tray keeps its height', async ({

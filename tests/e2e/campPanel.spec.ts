@@ -1,9 +1,11 @@
 // A camp's panel (owner, on build 294, question 180: "One row of buttons"):
 // the camp, its smelter, pen, defenses and lantern each have a button in one
-// row, and only the open part is shown, so the panel is never taller than
-// the tray and the map never shrinks while it is open. Until then a level-3
-// camp with everything built made the tray 400 px tall on a 360 x 740 phone,
-// and the map 184 px.
+// row, and only the open part is shown. Until then a level-3 camp with
+// everything built made the tray 400 px tall on a 360 x 740 phone, and the
+// map 184 px. Since the helmet-icon build (owner: "Bigger expanded card when
+// you select a camp") the card opens bigger, and the map gives up that room
+// while it is open; it stays one size whichever part is open, and shows the
+// whole of the open part (no cost chip cut off).
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { createFrontier, saveFrontier } from '../../src/engine';
@@ -41,7 +43,7 @@ async function tapSquare(page: Page, canvas: Locator, x: number, y: number): Pro
 const heightOf = async (locator: Locator): Promise<number> =>
   Math.round((await locator.boundingBox())?.height ?? 0);
 
-test('a camp with everything built has one row of buttons, and its panel never shrinks the map', async ({
+test('a camp with everything built has one row of buttons, and its bigger card is one size for every part', async ({
   page,
 }) => {
   const start = createFrontier(110);
@@ -77,6 +79,11 @@ test('a camp with everything built has one row of buttons, and its panel never s
 
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-camp-title')).toHaveText('⛺ Camp 1 · Level 3');
+  // The card is bigger than the tray was, and the map gave up the room.
+  const trayOpen = await heightOf(tray);
+  const mapOpen = await heightOf(canvas);
+  expect(trayOpen).toBeGreaterThanOrEqual(trayBefore + 100);
+  expect(mapOpen).toBe(mapBefore - (trayOpen - trayBefore));
   // It opens on the camp itself: its ring, and its upgrade.
   const tabs = page.getByTestId('lab2-camp-tabs');
   await expect(tabs).toHaveAttribute('data-open', 'camp');
@@ -102,8 +109,14 @@ test('a camp with everything built has one row of buttons, and its panel never s
     await expect(page.getByTestId(`lab2-camp-tab-${part}`)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId(testid)).toBeVisible();
     await expect(page.getByTestId('lab2-camp-line')).toBeVisible();
-    expect(await heightOf(tray), `${part}: the tray`).toBe(trayBefore);
-    expect(await heightOf(canvas), `${part}: the map`).toBe(mapBefore);
+    expect(await heightOf(tray), `${part}: the tray`).toBe(trayOpen);
+    expect(await heightOf(canvas), `${part}: the map`).toBe(mapOpen);
+    // Every cost chip and button of the open part is on screen whole.
+    for (const chip of await page
+      .locator('.lab2-camp-part .lab2-cost-chip, .lab2-camp-acts button')
+      .all()) {
+      await expect(chip, `${part}: a chip or button`).toBeInViewport({ ratio: 1 });
+    }
   }
 
   // The open part is kept while the panel is drawn again: load the smelter, and it is still open.
@@ -122,5 +135,48 @@ test('a level-1 camp, with nothing to build at it, has no row of buttons', async
   await expect(page.getByTestId('lab2-camp-title')).toHaveText('⛺ Camp 1 · Level 1');
   await expect(page.getByTestId('lab2-camp-tabs')).toBeHidden();
   await expect(page.getByTestId('lab2-upgrade')).toBeVisible();
-  expect(await heightOf(page.locator('.lab2-tray'))).toBe(trayBefore);
+  expect(await heightOf(page.locator('.lab2-tray'))).toBeGreaterThanOrEqual(trayBefore + 100);
+});
+
+test('the open camp stays on the map, clear of its edges, and the map goes back when the card closes', async ({
+  page,
+}) => {
+  // The card takes rows off the bottom of the map as it opens. A camp low on
+  // the map would go under it, or under End shift and Undo, which ride on the
+  // map's bottom edge: the map centres on the camp instead, and goes back
+  // once the card is closed.
+  const start = createFrontier(110);
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, start);
+  const cameraOf = async (): Promise<{ x: number; y: number; cellPx: number }> => {
+    const data = await canvas.evaluate((el) => ({ ...(el as HTMLElement).dataset }));
+    return { x: Number(data['camX']), y: Number(data['camY']), cellPx: Number(data['cellPx']) };
+  };
+  // Pan the map up until the camp is on its lowest rows, as a finger would.
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error('the map is not on screen');
+  const before = await cameraOf();
+  const rows = box.height / before.cellPx;
+  const lift = (camp.y - before.y - (rows - 1.5)) * before.cellPx; // camp 1.5 rows from the bottom
+  const fromY = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, fromY);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, fromY - lift, { steps: 10 });
+  await page.mouse.up();
+  const panned = await cameraOf();
+  expect(camp.y - panned.y).toBeGreaterThan(rows - 3);
+
+  await tapSquare(page, canvas, camp.x, camp.y);
+  await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
+  const open = await canvas.boundingBox();
+  if (open === null) throw new Error('the map is not on screen');
+  const shown = await cameraOf();
+  const openRows = open.height / shown.cellPx;
+  // At least two squares clear above and below the camp.
+  expect(camp.y - shown.y).toBeGreaterThanOrEqual(2);
+  expect(shown.y + openRows - (camp.y + 1)).toBeGreaterThanOrEqual(2);
+
+  await page.getByTestId('lab2-camp-close').click();
+  await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'idle');
+  await expect.poll(cameraOf).toEqual(panned);
 });
