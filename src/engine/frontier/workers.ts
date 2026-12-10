@@ -1,14 +1,14 @@
 // Work camps and their workers (owner, after the 0.20.0 build: the
 // lumberjack camp, the farm camp and the hermit camp; FRONTIER_WORK_CAMPS).
 //
-// - A work camp is a 2 x 2 building (buildings.ts). A lumberjack camp must
-//   touch a saw house.
+// - A work camp is a one-square building (buildings.ts; 2 x 2 until engine
+//   0.58.0). A lumberjack camp must touch a saw house.
 // - Workers are hired from the camp's panel, for FRONTIER_WORK_CAMPS[kind].hire
 //   coins paid once and 1 tap (shift.ts charges it), up to `most`. At a
 //   lumberjack camp, each lumberjack past `withoutHorses` needs a horse
 //   there first; a horse is hired the same way, for its own coins.
-// - A camp's reach is `reachEach` for each worker, round any square of its
-//   2 x 2 (`inReach`).
+// - A camp's reach is `reachEach` for each worker, round its square
+//   (`inReach`).
 // - Every night (`nightOfWorkers`, at End shift after the crops grow), each
 //   camp with workers works, in the order built:
 //   - upkeep first, on the nights the crew eats (FRONTIER_SHIFT.foodEveryShifts):
@@ -44,7 +44,7 @@ import type { FrontierBuilding, FrontierState } from './state';
 /** A work camp's kind. */
 export type WorkCampKind = 'lumberCamp' | 'farmCamp' | 'hermitCamp';
 
-/** The work camp whose 2 x 2 covers (x, y), or `null`. */
+/** The work camp on square (x, y), or `null`. */
 export function workCampAt(state: FrontierState, x: number, y: number): FrontierBuilding | null {
   return (
     state.buildings.find(
@@ -61,7 +61,7 @@ export function campReach(camp: FrontierBuilding): number {
   return camp.workers * FRONTIER_WORK_CAMPS[camp.kind].reachEach;
 }
 
-/** True if square (x, y) is in `camp`'s reach: within its reach of any square of its 2 x 2. */
+/** True if square (x, y) is in `camp`'s reach: within its reach of the camp's square. */
 export function inReach(camp: FrontierBuilding, x: number, y: number): boolean {
   const reach = campReach(camp);
   if (reach <= 0) return false;

@@ -115,7 +115,6 @@ export function woodFromTree(state: FrontierState, x: number, y: number): number
  * - 'hazard': it is flooded, burning, or a dragon is on it;
  * - 'sawHouse': a lumberjack camp that touches no saw house;
  * - 'cost': the store does not hold its cost.
- * For a 2 x 2 work camp, every square of it is checked.
  */
 export type BuildRefusal =
   | 'unknown'
@@ -139,7 +138,7 @@ export function buildRefusal(
   const width = state.cube.size.x;
   const surface = FRONTIER_SURFACE.plantsGrowOn.map((id) => BLOCKS[id].code);
   const fieldwork = kind === 'barricade' || kind === 'trench';
-  // Every square of its footprint must do (a work camp is 2 x 2).
+  // Every square of its footprint must do (one square, for every kind).
   for (const sq of buildingFootprint(kind, x, y)) {
     const onMap = sq.x >= 0 && sq.y >= 0 && sq.x < width && sq.y < state.cube.size.y;
     if (!onMap || sightAt(state, sq.x, sq.y) !== 'shown') return 'notShown';
@@ -177,14 +176,18 @@ export function buildRefusal(
   return null;
 }
 
-/** True if a 2 x 2 at (x, y) touches a saw house: a saw house on one of the squares round it, corners too. */
+/** True if square (x, y) touches a saw house: a saw house on one of the 8 squares round it, corners too. */
 export function besideSawHouse(
   state: { buildings: FrontierBuilding[] },
   x: number,
   y: number,
 ): boolean {
   return state.buildings.some(
-    (b) => b.kind === 'sawHouse' && b.x >= x - 1 && b.x <= x + 2 && b.y >= y - 1 && b.y <= y + 2,
+    (b) =>
+      b.kind === 'sawHouse' &&
+      Math.abs(b.x - x) <= 1 &&
+      Math.abs(b.y - y) <= 1 &&
+      !(b.x === x && b.y === y),
   );
 }
 

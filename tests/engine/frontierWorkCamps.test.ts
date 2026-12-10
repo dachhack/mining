@@ -29,7 +29,7 @@ function act(state: FrontierState, action: Parameters<typeof frontierAct>[1]): F
 
 const RICH = { wood: 200, stone: 100, clay: 100, coin: 2000, syrup: 50, apple: 50 };
 const SAW = { x: MID + 3, y: MID };
-/** A lumberjack camp's top-left square, touching the saw house. */
+/** A lumberjack camp's square, beside the saw house. */
 const LUMBER = { x: MID + 4, y: MID };
 const at = (x: number, y: number): number => x + SIDE * y;
 
@@ -49,20 +49,28 @@ describe('saplings grow quicker', () => {
 });
 
 describe('work camps', () => {
-  it('are 2 x 2: the whole of it must be free, and a camp cannot stand on one', () => {
+  it('stand on one square, like every other building (2 x 2 until engine 0.58.0)', () => {
+    // Owner, after the helmet-icon build: "Let's have all of the outbuildings be one square."
     const w = world({ inventory: RICH });
     const farm = act(w, { kind: 'build', building: 'farmCamp', x: MID - 5, y: MID });
     expect(farm.buildings).toEqual([
       { kind: 'farmCamp', x: MID - 5, y: MID, workers: 0, horses: 0 },
     ]);
-    // Any square of it is taken.
-    expect(buildRefusal(farm, 'sawHouse', MID - 4, MID + 1)).toBe('occupied');
-    expect(buildRefusal(farm, 'farmCamp', MID - 6, MID - 1)).toBe('occupied');
-    expect(placeRefusal({ ...farm, inventory: new Map([['wood', 99]]) }, MID - 6, MID + 1)).toBe(
-      'occupied',
-    );
-    // A tap on any square of it mines nothing.
-    expect(frontierAct(farm, { kind: 'tap', x: MID - 4, y: MID + 1 }).refusal).toBe('building');
+    // Its square is taken, and a tap on it mines nothing.
+    expect(buildRefusal(farm, 'sawHouse', MID - 5, MID)).toBe('occupied');
+    expect(frontierAct(farm, { kind: 'tap', x: MID - 5, y: MID }).refusal).toBe('building');
+    // The squares round it are free: other buildings stand right beside it.
+    const beside = [
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: 1, dy: 1 },
+      { dx: -1, dy: 0 },
+      { dx: 0, dy: -1 },
+    ];
+    for (const { dx, dy } of beside) {
+      expect(buildRefusal(farm, 'sawHouse', MID - 5 + dx, MID + dy)).toBe(null);
+    }
+    expect(frontierAct(farm, { kind: 'tap', x: MID - 4, y: MID + 1 }).refusal).not.toBe('building');
   });
 
   it('a lumberjack camp must touch a saw house', () => {
@@ -70,7 +78,9 @@ describe('work camps', () => {
     expect(buildRefusal(w, 'lumberCamp', LUMBER.x, LUMBER.y)).toBe('sawHouse');
     const saw = act(w, { kind: 'build', building: 'sawHouse', ...SAW });
     expect(buildRefusal(saw, 'lumberCamp', LUMBER.x, LUMBER.y)).toBe(null);
-    expect(buildRefusal(saw, 'lumberCamp', LUMBER.x + 2, LUMBER.y)).toBe('sawHouse');
+    // One of the 8 squares round the saw house, corners too; two squares off is too far.
+    expect(buildRefusal(saw, 'lumberCamp', SAW.x - 1, SAW.y + 1)).toBe(null);
+    expect(buildRefusal(saw, 'lumberCamp', LUMBER.x + 1, LUMBER.y)).toBe('sawHouse');
   });
 
   it('hire workers for coins and a tap; each adds 3 to the reach; past 3 lumberjacks each needs a horse', () => {
