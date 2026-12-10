@@ -137,7 +137,8 @@ export type FrontierAction =
   // Place a deep camp (FRONTIER_DEEP_CAMP) at any depth (progression PR 6).
   | { kind: 'placeDeep'; x: number; y: number }
   | { kind: 'upgrade'; id: number }
-  | { kind: 'demolish'; id: number }
+  // `homes`: the new barracks of each of its troops, in `campTroops` order (null: let go); left out, `suggestedHomes`.
+  | { kind: 'demolish'; id: number; homes?: (number | null)[] }
   | { kind: 'endShift' }
   // End a round of the encounter (encounters.ts): its pieces move. No tap.
   | { kind: 'endRound' }
@@ -1016,7 +1017,7 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
       : action.kind === 'upgrade'
         ? upgradeFrontierCamp(state, action.id)
         : action.kind === 'demolish'
-          ? demolishFrontierCamp(state, action.id)
+          ? demolishFrontierCamp(state, action.id, action.homes)
           : state;
   return next === state ? refused(state, action.kind) : spent(next);
 }

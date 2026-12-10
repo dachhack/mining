@@ -6,6 +6,7 @@
 // here changes the game.
 
 import {
+  FRONTIER_AUGER,
   FRONTIER_AXE,
   FRONTIER_CROPS,
   FRONTIER_DEEP_CAMP,
@@ -115,6 +116,8 @@ export function itemInfo(item: string): string | null {
       return 'Tap a dragon with it to drive it off. You keep the sword.';
     case FRONTIER_DRILL.item:
       return 'Mines iron, copper and tin ore on any camp’s ground, and the old hold’s masonry and hoards, while you have one.';
+    case FRONTIER_AUGER.item:
+      return `Dig steep: a square may go ${FRONTIER_AUGER.step} levels below the squares beside it, not 1.`;
     case FRONTIER_STEEL_DRILL.item:
       return 'Mines every ore, crystal, gems, heirlooms and keystones, and the old hold’s masonry and hoards, while you have one.';
     case FRONTIER_AXE.item:

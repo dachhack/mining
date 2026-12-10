@@ -79,7 +79,7 @@ import { APPLE_TREE, MAPLE_TREE, NO_FEATURE, TREE, cropOf } from '../src/engine/
 
 /**
  * One step of the new game, as a short text: "tap X,Y", "place X,Y",
- * "upgrade ID", "demolish ID", "endShift", "close",
+ * "upgrade ID", "demolish ID" (or "demolish ID HOMES": see below), "endShift", "close",
  * "buildSmelter ID" (a smelter at camp ID), "make RECIPE" (a recipe id,
  * such as "smelt-iron"), "hangLantern ID" (a lantern at camp ID), or
  * "sell ITEM LOTS" / "buy ITEM LOTS" at the market (an item id, such as
@@ -143,6 +143,16 @@ export function actionOf(step: FrontierStep): FrontierAction {
     arg !== undefined
   ) {
     return { kind: verb, id: arg };
+  }
+  // "demolish ID HOMES": HOMES names each troop's new barracks, in
+  // `campTroops` order, "-" to let one go ("demolish 2 1,1,-"); left out,
+  // they go where `suggestedHomes` says.
+  if (verb === 'demolish' && arg !== undefined && third !== undefined) {
+    const homes = third.split(',').map((h) => (h === '-' ? null : Number(h)));
+    if (homes.some((h) => h !== null && !Number.isInteger(h))) {
+      throw new Error(`"${third}" is not a list of camps, or - to let a troop go`);
+    }
+    return { kind: 'demolish', id: Number(arg), homes };
   }
   if (
     (verb === 'upgrade' ||

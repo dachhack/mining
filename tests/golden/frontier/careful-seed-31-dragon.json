@@ -1,7 +1,7 @@
 {
   "description": "The careful policy on seed 31 for 30 shifts: a dragon comes and its troops beat it (added with cave trolls, engine 0.55.0: the full run on seed 10 now meets and beats a cave troll, and no longer beats a dragon)",
   "recordedWith": "careful",
-  "engineVersion": "0.58.0",
+  "engineVersion": "0.59.0",
   "seed": 31,
   "stepCount": 3117,
   "expectedHash": "945d3faae0fb9815",

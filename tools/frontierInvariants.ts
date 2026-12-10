@@ -134,6 +134,7 @@ import { marauderDef } from '../src/engine';
 import type { FrontierOutcome, FrontierState } from '../src/engine';
 import { NO_FEATURE, cropOf, isTree } from '../src/engine/frontier/state';
 import { fullCrop } from '../src/engine/frontier/surface';
+import { levelStep } from '../src/engine/frontier/tap';
 import type { FrontierStep } from './frontierRun';
 
 /** Every broken rule in going from `before` to `outcome.state` by `step`. Empty if none. */
@@ -261,11 +262,13 @@ export function checkStep(
       const was = depthAt(before.cube, x, y);
       const now = depthAt(after.cube, x, y);
       if (now !== was + 1) say(`mined ${x},${y} went from depth ${was} to ${now}`);
+      // 1 level, or 2 while the store held an auger (FRONTIER_AUGER).
+      const steep = levelStep(before.inventory);
       for (const s of SQUARE_STEPS) {
         const nx = x + s.dx;
         const ny = y + s.dy;
-        if (isSquare(after.cube, nx, ny) && now - depthAt(after.cube, nx, ny) > 1) {
-          say(`${x},${y} is more than 1 level below its neighbour ${nx},${ny}`);
+        if (isSquare(after.cube, nx, ny) && now - depthAt(after.cube, nx, ny) > steep) {
+          say(`${x},${y} is more than ${steep} level(s) below its neighbour ${nx},${ny}`);
         }
       }
     }

@@ -37,6 +37,8 @@ export function drawBlockSquare(
   box: SquareBox,
   /** A texture to draw in place of block `code`'s (Lab 2's clay); the block's own if left out. */
   override?: HTMLCanvasElement | null,
+  /** The edges in `shadows` that face a drop of 2 levels or more: their shadow is deeper. */
+  steep: SquareDirection[] = [],
 ): void {
   const { left, top, inner } = box;
   const texture = override ?? textureFor(code, x, y);
@@ -60,14 +62,21 @@ export function drawBlockSquare(
   ctx.fillRect(left, top + inner - bevel, inner, bevel);
 
   for (const edge of shadows) {
-    drawShadow(ctx, edge, box);
+    drawShadow(ctx, edge, box, steep.includes(edge) ? LAB_LOOK.steepShadowScale : 1);
   }
 }
 
 /** A soft shadow inside the square, along one edge, fading towards the middle. */
-function drawShadow(ctx: CanvasRenderingContext2D, edge: SquareDirection, box: SquareBox): void {
+function drawShadow(
+  ctx: CanvasRenderingContext2D,
+  edge: SquareDirection,
+  box: SquareBox,
+  /** 1 for a 1-level step; LAB_LOOK.steepShadowScale for a deeper drop. */
+  scale: number,
+): void {
   const { left, top, inner } = box;
-  const depth = inner * LAB_LOOK.shadowWidth;
+  const depth = inner * LAB_LOOK.shadowWidth * scale;
+  const alpha = Math.min(0.9, LAB_LOOK.shadowAlpha * scale);
   // Where the gradient starts (on the edge) and ends (inside the square).
   let fromX = left;
   let fromY = top;
@@ -91,15 +100,15 @@ function drawShadow(ctx: CanvasRenderingContext2D, edge: SquareDirection, box: S
     rect = { x: left + inner - depth, y: top, w: depth, h: inner };
   }
   const gradient = ctx.createLinearGradient(fromX, fromY, toX, toY);
-  gradient.addColorStop(0, `rgba(0, 0, 0, ${LAB_LOOK.shadowAlpha})`);
-  gradient.addColorStop(0.45, `rgba(0, 0, 0, ${LAB_LOOK.shadowAlpha * 0.35})`);
+  gradient.addColorStop(0, `rgba(0, 0, 0, ${alpha})`);
+  gradient.addColorStop(0.45, `rgba(0, 0, 0, ${alpha * 0.35})`);
   gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 
   // A thin sharp line right on the edge, so the step reads even when zoomed out.
-  const line = Math.max(1, inner * 0.035);
-  ctx.fillStyle = `rgba(0, 0, 0, ${LAB_LOOK.shadowLineAlpha})`;
+  const line = Math.max(1, inner * 0.035 * scale);
+  ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.9, LAB_LOOK.shadowLineAlpha * scale)})`;
   if (edge === 'north') ctx.fillRect(left, top, inner, line);
   else if (edge === 'south') ctx.fillRect(left, top + inner - line, inner, line);
   else if (edge === 'west') ctx.fillRect(left, top, line, inner);

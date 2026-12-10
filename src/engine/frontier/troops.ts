@@ -100,7 +100,7 @@ export function healingOf(camp: FrontierCamp, kind: TroopKind): number[] {
 }
 
 /** `camp` with `count` troops of `kind`, and `healing` for its wounded ones. */
-function withTroops(
+export function withTroops(
   camp: FrontierCamp,
   kind: TroopKind,
   count: number,
