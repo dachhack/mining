@@ -26,6 +26,8 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Only things you hold, or the market sells now, are in the news.',
       'Something in demand sells for more, costs more to buy, and contracts for it pay more.',
       'The market no longer lists what is not on sale yet.',
+      'Lumberjack, farm and hermit camps take one square, like every other building.',
+      'New pictures for the saw house, sugar shack, cider house and lumberjack camp, and for the pump.',
     ],
   },
   {

@@ -68,8 +68,7 @@ export type BuildingKind =
   | 'hermitCamp';
 
 /**
- * A building (buildings.ts): one square at (x, y), or for a work camp
- * (workers.ts) the 2 x 2 whose top-left square is (x, y).
+ * A building (buildings.ts; a work camp, workers.ts): one square at (x, y).
  */
 export interface FrontierBuilding {
   kind: BuildingKind;
@@ -81,24 +80,23 @@ export interface FrontierBuilding {
   horses: number;
 }
 
-/** True for the 2 x 2 work camps (workers.ts); false for the one-square buildings. */
+/** True for the work camps (workers.ts), whose workers work every night. */
 export function isWorkCamp(kind: BuildingKind): kind is 'lumberCamp' | 'farmCamp' | 'hermitCamp' {
   return kind === 'lumberCamp' || kind === 'farmCamp' || kind === 'hermitCamp';
 }
 
-/** The squares a `kind` whose top-left square is (x, y) stands on: 1, or 2 x 2 for a work camp. */
+/**
+ * The squares a `kind` on (x, y) stands on: that one square. (A work camp
+ * was 2 x 2 until engine 0.58.0; owner, after the helmet-icon build:
+ * "Let's have all of the outbuildings be one square." A run saved before
+ * keeps its work camps, each on the top-left square of its old 2 x 2.)
+ */
 export function buildingFootprint(
-  kind: BuildingKind,
+  _kind: BuildingKind,
   x: number,
   y: number,
 ): { x: number; y: number }[] {
-  if (!isWorkCamp(kind)) return [{ x, y }];
-  return [
-    { x, y },
-    { x: x + 1, y },
-    { x, y: y + 1 },
-    { x: x + 1, y: y + 1 },
-  ];
+  return [{ x, y }];
 }
 
 /** A roaming animal, on square (x, y). */

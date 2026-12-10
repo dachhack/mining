@@ -82,8 +82,7 @@ describe('every building can be removed, for 1 tap and half its cost', () => {
     w = act(w, { kind: 'hire', ...AT, who: 'worker' });
     w = act(w, { kind: 'hire', ...AT, who: 'worker' });
     const coins = w.inventory.get('coin') ?? 0;
-    // Any square of its 2 x 2 will do.
-    const out = act(w, { kind: 'removeBuilding', x: AT.x + 1, y: AT.y + 1 });
+    const out = act(w, { kind: 'removeBuilding', ...AT });
     expect(out.inventory.get('coin')).toBe(coins + FRONTIER_WORK_CAMPS.farmCamp.hire);
   });
 

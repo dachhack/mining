@@ -1,5 +1,7 @@
-// Work camps (owner, after the 0.20.0 build): built 2 x 2 from the 🔨 tray,
-// their panel opened with a tap, and a worker hired there.
+// Work camps (owner, after the 0.20.0 build): built on one square from the 🔨
+// tray (2 x 2 until engine 0.58.0; owner, after the helmet-icon build: "Let's
+// have all of the outbuildings be one square"), their panel opened with a
+// tap, and a worker hired there.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { FRONTIER_WORK_CAMPS } from '../../src/data/frontier';
@@ -33,7 +35,7 @@ async function tapSquare(page: Page, canvas: Locator, x: number, y: number): Pro
   );
 }
 
-test('a farm camp is built 2 x 2 from 🔨, and a tap on it opens its panel to hire a farmer', async ({
+test('a farm camp is built on one square from 🔨, and a tap on it opens its panel to hire a farmer', async ({
   page,
 }) => {
   const start = createFrontier(110);
@@ -50,7 +52,7 @@ test('a farm camp is built 2 x 2 from 🔨, and a tap on it opens its panel to h
     ]),
   };
   const camp = state.camps[0] ?? { x: 0, y: 0 };
-  // The nearest top-left square near the camp where a farm camp can go.
+  // The nearest square near the camp where a farm camp can go.
   let at: { x: number; y: number } | null = null;
   for (let d = 2; d <= 8 && at === null; d += 1) {
     for (let dy = -d; dy <= d && at === null; dy += 1) {
@@ -61,16 +63,16 @@ test('a farm camp is built 2 x 2 from 🔨, and a tap on it opens its panel to h
       }
     }
   }
-  if (at === null) throw new Error('a 2 x 2 for a farm camp near the camp');
+  if (at === null) throw new Error('a square for a farm camp near the camp');
   const canvas = await openGame(page, state);
   await page.getByTestId('lab2-place-tool').click();
   await page.getByTestId('lab2-place-sawHouse').click();
   await page.getByTestId('lab2-build-farmCamp').click();
-  await expect(page.getByTestId('lab2-build-line')).toContainText('2 × 2');
+  await expect(page.getByTestId('lab2-build-line')).toContainText('Tap bare ground');
   await tapSquare(page, canvas, at.x, at.y);
   await expect(canvas).toHaveAttribute('data-buildings', `farmCamp@${at.x},${at.y}`);
-  // A tap on another square of it opens its panel.
-  await tapSquare(page, canvas, at.x + 1, at.y + 1);
+  // A tap on it opens its panel.
+  await tapSquare(page, canvas, at.x, at.y);
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'workCamp');
   await expect(page.getByTestId('lab2-work-line')).toContainText('0/3 farmers');
   await page.getByTestId('lab2-hire-worker').click();

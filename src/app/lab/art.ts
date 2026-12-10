@@ -39,6 +39,8 @@ const ICONS = {
   sheep7: 'sheep-7',
   sheep8: 'sheep-8',
   lantern: 'lantern',
+  // A pump set on flooded ground (hazards PR 2).
+  pump: 'pump',
   mushroom1: 'mushroom-1',
   mushroom2: 'mushroom-2',
   mushroom3: 'mushroom-3',
