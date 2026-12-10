@@ -95,6 +95,7 @@ test('build a pen at a camp, put animals in and take one out, and undo', async (
   };
   const camp = state.camps[0] ?? { x: 0, y: 0 };
   const canvas = await openGame(page, state);
+  const full = (await canvas.boundingBox())?.height;
   await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'camp');
   await page.getByTestId('lab2-camp-tab-pen').click();
@@ -108,7 +109,14 @@ test('build a pen at a camp, put animals in and take one out, and undo', async (
   await page.getByTestId('lab2-pen-out').click();
   await expect(page.getByTestId('lab2-camp-pen')).toContainText('🐑 1/4 · 2 breed');
   await page.getByTestId('lab2-undo').click();
-  await tapSquare(page, canvas, camp.x, camp.y); // Undo closes the panel
+  // Undo closes the panel: wait for the map to be its full size again (the
+  // open card makes it shorter) and back where it was, then tap the camp.
+  await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'idle');
+  await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(full);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await tapSquare(page, canvas, camp.x, camp.y);
   await expect(page.getByTestId('lab2-camp-pen')).toContainText('🐑 2/4');
   await expect(page.getByTestId('lab2-hud')).toHaveAttribute(
     'data-taps',

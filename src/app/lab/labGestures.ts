@@ -250,6 +250,19 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
   }
   canvas.addEventListener('pointerup', (event) => lift(event, false));
   canvas.addEventListener('pointercancel', (event) => lift(event, true));
+  // A finger's tap is acted on at pointerup, above. After it, the browser
+  // also sends a click to whatever is under the finger by then. A tap that
+  // opens a camp's card shrinks the map, and a button that rides on the map
+  // (Undo) can move under the finger and take that click. Cancelling the
+  // touch's end stops the browser sending the click at all; the map does not
+  // need it. `passive: false` lets preventDefault work here.
+  canvas.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.cancelable) event.preventDefault();
+    },
+    { passive: false },
+  );
 
   canvas.addEventListener(
     'wheel',

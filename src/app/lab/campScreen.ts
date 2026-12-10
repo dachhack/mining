@@ -1522,6 +1522,9 @@ export function mountCampLab(
    * is first asked for). The canvas's ResizeObserver keeps it.
    */
   let mapTop: number | null = null;
+  // When an open camp's card moved the map to keep the camp in view: where
+  // the map was before, and where the card put it (see keepOpenCampInView).
+  let cardMoved: { before: LabCamera; after: LabCamera } | null = null;
   function mapTopNow(): number {
     if (mapTop === null) {
       mapTop = canvas.getBoundingClientRect().top;
@@ -3669,8 +3672,57 @@ export function mountCampLab(
       }
       mapTop = topNow;
       drawnBox = box;
+      keepOpenCampInView();
+      putBackAfterCard();
       draw();
     }).observe(canvas);
+  }
+
+  /**
+   * While a camp's card is open, keep that camp on the map: the card is
+   * bigger than the tray (owner, after the helmet-icon build: "Bigger
+   * expanded card when you select a camp"), so the map loses rows at its
+   * bottom as it opens, and a camp near the bottom would go under it. If the
+   * camp's square is not wholly in view, or is within two squares of the
+   * top or bottom edge, where buttons (End shift, Undo, the tools) ride on
+   * the map, the map centres on it.
+   */
+  function keepOpenCampInView(): void {
+    if (mode.kind !== 'camp') return;
+    const id = mode.id;
+    const open = world.camps.find((c) => c.id === id);
+    const v = view();
+    if (open === undefined || v.width === 0) return;
+    const rows = rowsOf(camera, v);
+    const edge = 2; // squares kept clear above and below the camp
+    const inView =
+      open.x >= camera.x &&
+      open.x + 1 <= camera.x + camera.cells &&
+      open.y >= camera.y + edge &&
+      open.y + 1 <= camera.y + rows - edge;
+    if (inView) return;
+    const before = cardMoved?.before ?? camera;
+    camera = clampLabCamera(
+      { ...camera, x: open.x + 0.5 - camera.cells / 2, y: open.y + 0.5 - rows / 2 },
+      world.lab.state.size,
+      v,
+    );
+    cardMoved = { before, after: camera };
+  }
+
+  /**
+   * Once the card is closed and the map is its full size again, the map goes
+   * back to where it was before the card moved it, so the squares you were
+   * looking at are where you left them. If you panned or zoomed meanwhile,
+   * the map stays where you put it.
+   */
+  function putBackAfterCard(): void {
+    if (mode.kind === 'camp' || cardMoved === null) return;
+    const { before, after } = cardMoved;
+    cardMoved = null;
+    if (camera.x === after.x && camera.y === after.y && camera.cells === after.cells) {
+      camera = before;
+    }
   }
 
   function addEffect(effect: Omit<Effect, 'start'>): void {
