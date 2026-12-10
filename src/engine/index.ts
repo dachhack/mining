@@ -47,6 +47,9 @@ import type { GameState } from './state';
  *        troops that are not hired or fed; state version 44.
  * 0.54.0: after the 371 build: the strike that beats the last marauder ends the raid at once,
  *   with no round left to end.
+ * 0.58.0: after the helmet-icon build: price trends on market days only, for that day; only a
+ *        resource the player holds, or the market sells and has open, trends; demand up makes
+ *        buying dearer (FRONTIER_TRENDS.upBuyTimes) instead of leaving none to buy.
  * 0.57.0: after the 387 build: deeper veins in every new world (FRONTIER_DEEP_VEINS): coal at
  *   depth 12 to 24, a little crystal and silver from depth 9, more crystal, silver and
  *   platinum at depth 12 to 19. The state's shape is unchanged: a saved run keeps its world.
@@ -144,7 +147,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.57.0';
+export const ENGINE_VERSION = '0.58.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -739,6 +742,7 @@ export {
   trade,
   tradeRefusal,
   lotNow,
+  lotIsOpen,
 } from './frontier/market';
 export type { TradeRefusal, TradeSide } from './frontier/market';
 // Price trends (decision note 0113).

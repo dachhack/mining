@@ -60,7 +60,7 @@ import {
   contractLimit,
   contractPay,
   lotNow,
-  trendOf,
+  lotIsOpen,
   trendsNow,
   deliverRefusal,
   heldContracts,
@@ -311,10 +311,9 @@ function shiftLine(report: ShiftReport, state: FrontierState): string {
     report.trollCame === null
       ? ''
       : `a cave troll smashed its way out at ${report.trollCame.x},${report.trollCame.y} (now ${report.trollCame.depth} deep), making for camp ${report.trollCame.campId}: "round" ends a round`,
-    report.trendStarted === null
-      ? ''
-      : `word is, demand for ${report.trendStarted.item} is ${report.trendStarted.up ? 'UP' : 'DOWN'} through shift ${report.trendStarted.until}`,
-    ...report.trendsEnded.map((t) => `demand for ${t.item} is back to normal`),
+    ...report.trendsStarted.map(
+      (t) => `${t.item} is ${t.up ? 'in demand' : 'plentiful'} today (market day only)`,
+    ),
     report.dragonCame ? 'a dragon flew in' : '',
     report.dragonAttacks
       ? 'the dragon attacks: "deploy N X,Y" a troop beside where it will land, "strike T dragon" when it has, "round" ends a round'
@@ -979,7 +978,7 @@ function lotsText(lots: { item: string; count: number; coins: number }[]): strin
 function trendLines(state: FrontierState): string[] {
   return trendsNow(state).map(
     (t) =>
-      `  Trend: demand for ${t.item} is ${t.up ? `UP (sells x${FRONTIER_TRENDS.upSellTimes}, none to buy, contracts +${FRONTIER_TRENDS.contractUpPercent}%)` : `DOWN (sells for 1/${FRONTIER_TRENDS.downSellTimes}, contracts ${FRONTIER_TRENDS.contractDownPercent}%)`} through shift ${t.until}.`,
+      `  Trend, today only: ${t.item} is ${t.up ? `in demand (sells x${FRONTIER_TRENDS.upSellTimes}, costs x${FRONTIER_TRENDS.upBuyTimes}, contracts +${FRONTIER_TRENDS.contractUpPercent}%)` : `plentiful (sells for 1/${FRONTIER_TRENDS.downSellTimes}, contracts ${FRONTIER_TRENDS.contractDownPercent}%)`}.`,
   );
 }
 
@@ -1018,7 +1017,7 @@ function marketLines(state: FrontierState): string[] {
     '  from your store, "deliver ID" delivers one held; no taps. "leave" starts the day.',
     // Today's lots, with the price trends (trends.ts).
     `  Sell (coins a lot): ${lotsText(FRONTIER_MARKET.sellPrices.map((l) => lotNow(state, 'sell', l.item) ?? l))}.`,
-    `  Buy (coins a lot): ${lotsText(FRONTIER_MARKET.buyPrices.filter((l) => trendOf(state, l.item) !== 'up'))}.`,
+    `  Buy (coins a lot): ${lotsText(FRONTIER_MARKET.buyPrices.filter((l) => lotIsOpen(state, l)).map((l) => lotNow(state, 'buy', l.item) ?? l))}.`,
     ...trendLines(state),
     ...contractBoard(state).map(
       (c) =>

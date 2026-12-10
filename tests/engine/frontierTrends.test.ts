@@ -1,20 +1,24 @@
-// Price trends (decision note 0113). The owner, after the 339 build: "Let's
-// add resources price fluctuations. Daily there is a chance that you hear a
-// resource demand is trending up or down. The demand change is in effect for
-// 1 to 7 days and effects contract prices and availability of goods in the
-// market."
+// Price trends (decision notes 0113 and 0127). The owner, after the 339
+// build: "Let's add resources price fluctuations." Then, after the
+// helmet-icon build: "Market trends only on market days. They don't really
+// make sense or are actionable other days. Tips on products you can buy at
+// the market are okey, just price those items higher. If an item is not
+// unlocked in the market for whatever reason, just don't show it. For the
+// increased demand, just say x is in demand this day and fetching higher
+// prices. Contract values for that item go up."
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_CONTRACTS, FRONTIER_MARKET, FRONTIER_TRENDS } from '../../src/data/frontier';
 import {
   contractPay,
   frontierAct,
+  isMarketDay,
   lotNow,
   mostLots,
   tradeRefusal,
   trendOf,
 } from '../../src/engine';
 import type { FrontierState, FrontierTrend } from '../../src/engine';
-import { nightOfTrends } from '../../src/engine/frontier/trends';
+import { canTrend, nightOfTrends } from '../../src/engine/frontier/trends';
 import { createRng } from '../../src/engine/rng';
 import { world } from './frontierHelpers';
 
@@ -27,66 +31,78 @@ function market(
   return { ...world({ inventory }), shift, marketOpen: true, trends };
 }
 
-const up = (item: string, until = 12): FrontierTrend => ({ item, up: true, until });
-const down = (item: string, until = 12): FrontierTrend => ({ item, up: false, until });
+const up = (item: string, until = 10): FrontierTrend => ({ item, up: true, until });
+const down = (item: string, until = 10): FrontierTrend => ({ item, up: false, until });
 
-describe('a trend starts in the night', () => {
-  it(`on about ${Math.round(FRONTIER_TRENDS.chance * 100)}% of nights: one resource, up or down, for ${FRONTIER_TRENDS.minDays} to ${FRONTIER_TRENDS.maxDays} days`, () => {
-    const w = { ...world(), shift: 5 };
+/** Every resource that can trend, a few of each in the store. */
+const holdingAll = Object.fromEntries(FRONTIER_TRENDS.items.map((item) => [item, 5]));
+
+describe('trends come on market days only', () => {
+  // With a level-1 camp the market opens every 10 shifts: shift 10 is a market day, 11 is not.
+  const marketDay = { ...world({ inventory: holdingAll }), shift: 10 };
+  const otherDay = { ...world({ inventory: holdingAll }), shift: 11 };
+
+  it('the night before a market day may start some, each for that day only', () => {
+    expect(isMarketDay(marketDay)).toBe(true);
     let started = 0;
     let ups = 0;
-    const days = new Set<number>();
     for (let seed = 1; seed <= 600; seed += 1) {
-      const night = nightOfTrends(w, createRng(seed));
-      if (night.started === null) {
-        expect(night.state.trends).toEqual([]);
-        continue;
+      const night = nightOfTrends(marketDay, createRng(seed));
+      expect(night.started.length).toBeLessThanOrEqual(FRONTIER_TRENDS.most);
+      expect(night.state.trends).toEqual(night.started);
+      expect(new Set(night.started.map((t) => t.item)).size).toBe(night.started.length);
+      for (const t of night.started) {
+        expect(FRONTIER_TRENDS.items).toContain(t.item);
+        expect(t.until).toBe(marketDay.shift);
+        started += 1;
+        if (t.up) ups += 1;
       }
-      started += 1;
-      if (night.started.up) ups += 1;
-      expect(FRONTIER_TRENDS.items).toContain(night.started.item);
-      expect(night.state.trends).toEqual([night.started]);
-      // In effect from the shift that is starting.
-      days.add(night.started.until - w.shift + 1);
     }
-    expect(started / 600).toBeGreaterThan(FRONTIER_TRENDS.chance - 0.06);
-    expect(started / 600).toBeLessThan(FRONTIER_TRENDS.chance + 0.06);
+    // FRONTIER_TRENDS.most rolls, each with FRONTIER_TRENDS.chance.
+    const expected = FRONTIER_TRENDS.most * FRONTIER_TRENDS.chance;
+    expect(started / 600).toBeGreaterThan(expected - 0.1);
+    expect(started / 600).toBeLessThan(expected + 0.1);
     expect(ups / started).toBeGreaterThan(0.35);
     expect(ups / started).toBeLessThan(0.65);
-    expect([...days].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('a trend whose days are over is gone, and the night says so', () => {
-    const w = { ...world(), shift: 13, trends: [up('coal', 12), down('wood', 13)] };
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const night = nightOfTrends(w, createRng(seed));
-      expect(night.ended).toEqual([up('coal', 12)]);
-      expect(night.state.trends.some((t) => t.item === 'coal' && t.until === 12)).toBe(false);
-      expect(night.state.trends).toContainEqual(down('wood', 13));
+  it('the night before any other day starts none, draws nothing, and ends the last ones', () => {
+    expect(isMarketDay(otherDay)).toBe(false);
+    const rng = createRng(5);
+    const before = JSON.stringify(rng);
+    const night = nightOfTrends({ ...otherDay, trends: [up('coal'), down('wood')] }, rng);
+    expect(night.started).toEqual([]);
+    expect(night.state.trends).toEqual([]);
+    expect(JSON.stringify(rng)).toBe(before);
+  });
+
+  it('only a resource the player can act on trends: held, or sold by the market and open', () => {
+    const bare = { ...world(), shift: 10 };
+    // Wood and apples are sold from the start; coal is not sold, and none is held.
+    expect(canTrend(bare, 'wood')).toBe(true);
+    expect(canTrend(bare, 'coal')).toBe(false);
+    expect(canTrend({ ...world({ inventory: { coal: 1 } }), shift: 10 }, 'coal')).toBe(true);
+    for (let seed = 1; seed <= 200; seed += 1) {
+      for (const t of nightOfTrends(bare, createRng(seed)).started) {
+        expect(canTrend(bare, t.item)).toBe(true);
+      }
     }
   });
 
-  it(`at most ${FRONTIER_TRENDS.most} at a time, and never two on one resource`, () => {
-    let w: FrontierState = { ...world(), shift: 5 };
-    const rng = createRng(3);
-    for (let night = 0; night < 400; night += 1) {
-      w = nightOfTrends({ ...w, trends: w.trends.map((t) => ({ ...t, until: 99 })) }, rng).state;
-      expect(w.trends.length).toBeLessThanOrEqual(FRONTIER_TRENDS.most);
-      expect(new Set(w.trends.map((t) => t.item)).size).toBe(w.trends.length);
-    }
-    expect(w.trends).toHaveLength(FRONTIER_TRENDS.most);
-  });
-
-  it('End shift rolls it and reports it', () => {
+  it('End shift rolls them before a market day, reports them, and the next night ends them', () => {
     let seen = false;
     for (let seed = 1; seed <= 40 && !seen; seed += 1) {
-      const w = { ...world({ inventory: { wood: 9, apple: 9 } }), rng: createRng(seed) };
+      const w = { ...world({ inventory: holdingAll }), shift: 9, rng: createRng(seed) };
       const out = frontierAct(w, { kind: 'endShift' });
-      const started = out.report?.trendStarted ?? null;
-      if (started === null) continue;
+      expect(out.state.marketOpen).toBe(true);
+      const started = out.report?.trendsStarted ?? [];
+      if (started.length === 0) continue;
       seen = true;
-      expect(out.state.trends).toEqual([started]);
-      expect(trendOf(out.state, started.item)).toBe(started.up ? 'up' : 'down');
+      expect(out.state.trends).toEqual(started);
+      for (const t of started) expect(trendOf(out.state, t.item)).toBe(t.up ? 'up' : 'down');
+      const after = frontierAct({ ...out.state, marketOpen: false }, { kind: 'endShift' });
+      expect(after.state.trends).toEqual([]);
+      expect(after.report?.trendsStarted).toEqual([]);
     }
     expect(seen).toBe(true);
   });
@@ -118,11 +134,16 @@ describe('a trend changes the market', () => {
     expect(out.state.inventory.get('coal') ?? 0).toBe(0);
   });
 
-  it('demand up: the market has none of it to sell you', () => {
-    const w = market([up('wood')], { coin: 100 });
-    expect(tradeRefusal(w, 'buy', 'wood', 1)).toBe('scarce');
-    expect(mostLots(w, 'buy', 'wood')).toBe(0);
-    expect(frontierAct(w, { kind: 'buy', item: 'wood', lots: 1 }).done).toBe(false);
+  it(`demand up: buying it costs ${FRONTIER_TRENDS.upBuyTimes} times the coins`, () => {
+    const dearer = wood.coins * FRONTIER_TRENDS.upBuyTimes;
+    const w = market([up('wood')], { coin: 3 * dearer });
+    expect(lotNow(w, 'buy', 'wood')).toMatchObject({ count: wood.count, coins: dearer });
+    expect(tradeRefusal(w, 'buy', 'wood', 1)).toBe(null);
+    expect(mostLots(w, 'buy', 'wood')).toBe(3);
+    const out = frontierAct(w, { kind: 'buy', item: 'wood', lots: 1 });
+    expect(out.done).toBe(true);
+    expect(out.state.inventory.get('coin')).toBe(2 * dearer);
+    expect(out.state.inventory.get('wood')).toBe(wood.count);
     // Down, or no trend: it is sold at its usual price.
     const glut = market([down('wood')], { coin: 100 });
     expect(tradeRefusal(glut, 'buy', 'wood', 1)).toBe(null);

@@ -1,27 +1,36 @@
-// Price trends (decision note 0113).
+// Price trends (decision note 0113; market days only, decision note 0127).
 //
 // The owner, after the 339 build: "Let's add resources price fluctuations.
 // Daily there is a chance that you hear a resource demand is trending up or
-// down. The demand change is in effect for 1 to 7 days and effects contract
-// prices and availability of goods in the market."
+// down. [...]" Then, after the helmet-icon build: "Market trends only on
+// market days. They don't really make sense or are actionable other days.
+// Tips on products you can buy at the market are okey, just price those
+// items higher. If an item is not unlocked in the market for whatever
+// reason, just don't show it. For the increased demand, just say x is in
+// demand this day and fetching higher prices. Contract values for that item
+// go up."
 //
-// - Each night (`nightOfTrends`, at End shift) the trends whose days are over
-//   are dropped, and with a chance of FRONTIER_TRENDS.chance a new one
-//   starts: one resource of FRONTIER_TRENDS.items that is not trending, up
-//   or down alike, in effect for minDays to maxDays shifts from the shift
-//   that is starting. No more than FRONTIER_TRENDS.most run at once.
-// - Demand **up**: the market pays more for it, has none of it to sell, and
-//   a contract that asks for it pays more.
+// - Each night (`nightOfTrends`, at End shift) the trends of the day that
+//   ended are dropped. If the shift that is starting is a market day,
+//   FRONTIER_TRENDS.most times, with a chance of FRONTIER_TRENDS.chance
+//   each, a resource starts a trend, up or down alike, for that day only.
+//   The resource is one of FRONTIER_TRENDS.items the player can act on that
+//   day (`canTrend`): the store holds some, or the market sells it and has
+//   it open. No two trends are on one resource. A night before any other
+//   day draws nothing from the generator.
+// - Demand **up**: the market pays more for it and asks more for it, and a
+//   contract that asks for it pays more.
 // - Demand **down**: the market pays less for it, and a contract that asks
 //   for it pays less. It is sold at its usual price.
-// - The market's side of this is in market.ts (`lotNow`, 'scarce'), the
-//   contracts' in contracts.ts (`contractTrendPercent`).
+// - The market's side of this is in market.ts (`lotNow`), the contracts' in
+//   contracts.ts (`contractTrendPercent`).
 //
 // The numbers are in src/data/frontier.ts.
 
 import { FRONTIER_TRENDS } from '../../data/frontier';
 import { nextFloat, nextInt } from '../rng';
 import type { RngState } from '../rng';
+import { isMarketDay, lotIsOpen, marketLot } from './market';
 import type { FrontierState, FrontierTrend } from './state';
 
 /** The trend on `item` this shift: 'up', 'down', or `null` if there is none. */
@@ -35,34 +44,42 @@ export function trendsNow(state: FrontierState): FrontierTrend[] {
   return state.trends.filter((t) => t.until >= state.shift);
 }
 
+/**
+ * True if `item` can trend on this shift's market day: the store holds some,
+ * or the market sells it and has it open (owner: "If an item is not
+ * unlocked in the market for whatever reason, just don't show it").
+ */
+export function canTrend(state: FrontierState, item: string): boolean {
+  if ((state.inventory.get(item) ?? 0) > 0) return true;
+  const lot = marketLot('buy', item);
+  return lot !== null && lotIsOpen(state, lot);
+}
+
 /** What a night did to the trends. */
 export interface TrendNight {
   state: FrontierState;
-  /** The trend that started, or `null`. */
-  started: FrontierTrend | null;
-  /** The trends whose days are over. */
-  ended: FrontierTrend[];
+  /** The trends that started, for the market day that is starting (none before any other day). */
+  started: FrontierTrend[];
 }
 
 /**
  * The night's trends, for `state` on the shift that is starting, rolled with
- * `rng` (which it advances): see the top of this file.
+ * `rng` (which it advances only before a market day): see the top of this file.
  */
 export function nightOfTrends(state: FrontierState, rng: RngState): TrendNight {
-  const ended = state.trends.filter((t) => t.until < state.shift);
   const running = state.trends.filter((t) => t.until >= state.shift);
-  const free = FRONTIER_TRENDS.items.filter((item) => !running.some((t) => t.item === item));
-  if (
-    running.length >= FRONTIER_TRENDS.most ||
-    free.length === 0 ||
-    nextFloat(rng) >= FRONTIER_TRENDS.chance
-  ) {
-    return { state: { ...state, trends: running }, started: null, ended };
+  if (!isMarketDay(state)) return { state: { ...state, trends: running }, started: [] };
+  const started: FrontierTrend[] = [];
+  for (let roll = 0; roll < FRONTIER_TRENDS.most; roll += 1) {
+    if (nextFloat(rng) >= FRONTIER_TRENDS.chance) continue;
+    const taken = [...running, ...started];
+    const free = FRONTIER_TRENDS.items.filter(
+      (item) => canTrend(state, item) && !taken.some((t) => t.item === item),
+    );
+    if (free.length === 0) break;
+    const item = free[nextInt(rng, free.length)] ?? free[0] ?? '';
+    const up = nextFloat(rng) < 0.5;
+    started.push({ item, up, until: state.shift });
   }
-  const item = free[nextInt(rng, free.length)] ?? free[0] ?? '';
-  const up = nextFloat(rng) < 0.5;
-  const days =
-    FRONTIER_TRENDS.minDays + nextInt(rng, FRONTIER_TRENDS.maxDays - FRONTIER_TRENDS.minDays + 1);
-  const started: FrontierTrend = { item, up, until: state.shift + days - 1 };
-  return { state: { ...state, trends: [...running, started] }, started, ended };
+  return { state: { ...state, trends: [...running, ...started] }, started };
 }

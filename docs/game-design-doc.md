@@ -484,14 +484,15 @@ Owner, after the 0.19.0 build: "Let's add seeds to the market for a few grains a
 - **Interface:** a camp's panel has "🐑 Build pen", then the pen's count, when the next animal is due, and In and Out buttons. The night says when an animal is born.
 - **The camp's panel** (owner, on build 294, question 180: "One row of buttons"; note 0101): four rows, whatever the camp has, so it is never taller than the tray and the map never shrinks: the title; one row of buttons, Camp, Smelter, Pen, Defense and Lantern (or Tower), only those the camp has or could build, with a dashed edge on the ones not built; the camp's ring and what it mines; and the open part alone, its words or cost beside its buttons. The open part is kept from camp to camp.
 
-### Price trends [Decided: that they happen, last 1 to 7 days, and touch contract pay and what the market sells; the numbers Default]
+### Price trends [Decided: on market days only, for that day, and only on what the player can act on; they touch contract pay and market prices; the numbers Default]
 
-Owner, after build 339: "Daily there is a chance that you hear a resource demand is trending up or down. The demand change is in effect for 1 to 7 days and effects contract prices and availability of goods in the market." Note 0113, question 225.
+Owner, after build 339: "Daily there is a chance that you hear a resource demand is trending up or down. The demand change is in effect for 1 to 7 days and effects contract prices and availability of goods in the market." Note 0113, question 225. Then, after the helmet-icon build (engine 0.58.0, note 0127): "Market trends only on market days. They don't really make sense or are actionable other days. Tips on products you can buy at the market are okey, just price those items higher. If an item is not unlocked in the market for whatever reason, just don't show it. For the increased demand, just say x is in demand this day and fetching higher prices. Contract values for that item go up."
 
-- **Each night** there is a chance (`FRONTIER_TRENDS.chance`, 25%) that a trend starts: one resource from the list in `FRONTIER_TRENDS.items`, up or down with equal odds, for 1 to 7 days counting the day it is heard. At most 3 run at once, and never two on one resource. The shift report says it, and says when one ends; the market and the goals card list the ones running.
-- **Demand up:** the market pays twice the coins for a lot of it, and has none of it to sell. A contract that asks for it pays 50% more.
-- **Demand down:** the market wants twice as much of it for the same coins. Its buying price does not change (so nothing can be bought low and sold high on the same day). A contract that asks for it pays 25% less.
-- **Contracts** are paid at the price of the day they are delivered, so holding a delivery for a better day is a real choice. A contract that asks for two trending resources adds both.
+- **The night before a market day**, [Default] twice (`FRONTIER_TRENDS.most`), there is a [Default] 50% chance (`chance`) that a trend starts, up or down with equal odds, for that market day only. Its resource is one from `FRONTIER_TRENDS.items` the player can act on that day: one the store holds, or one the market sells and has open. Never two on one resource. No other night brings one. The shift report says it in plain words ("Coal is in demand today and fetching higher prices. Contracts for it pay more."); the market and the goals card list it.
+- **Demand up:** the market pays [Default] twice the coins for a lot of it, and asks [Default] twice the coins to sell you a lot of it (until engine 0.58.0 it had none to sell). A contract that asks for it pays [Default] 50% more.
+- **Demand down** ("plentiful"): the market wants twice as much of it for the same coins. Its buying price does not change (so nothing can be bought low and sold high on the same day). A contract that asks for it pays 25% less.
+- **Contracts** delivered on the market day are paid at its prices. A contract that asks for two trending resources adds both.
+- **The market** leaves out a lot that is not open yet (until engine 0.58.0 it showed it with a lock and when it would open).
 
 ### The combat playtest [Decided: a ready army and a fight every morning, from a button in Options; the numbers Default]
 

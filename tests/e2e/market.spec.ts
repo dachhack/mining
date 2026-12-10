@@ -150,22 +150,16 @@ test('the market shows what you own of each thing to buy, and an info chip says 
   await expect(page.getByTestId('lab2-buy-info-text-pump')).toHaveCount(0);
 });
 
-test('a lot not on sale yet says when it will be', async ({ page }) => {
-  // Owner: "I have 5 coins but I can't buy the apples." The camp kit is
-  // sold after the first tier-1 contract; the drill with a level-3 camp.
-  // Apples and wood are on sale from the start (owner, after the 0.17.0 build).
+test('a lot not on sale yet is not shown', async ({ page }) => {
+  // Owner, after the helmet-icon build: "If an item is not unlocked in the
+  // market for whatever reason, just don't show it." The camp kit is sold
+  // after the first tier-1 contract; the drill with a level-3 camp. Apples
+  // and wood are on sale from the start (owner, after the 0.17.0 build).
   await openGame(page, worldOn(10, { coin: 100 }, true));
-  await expect(page.getByTestId('lab2-buy-locked-campKit')).toContainText(
-    'Unlocks after your first tier-1 contract',
-  );
-  await expect(page.getByTestId('lab2-buy-locked-drill')).toContainText(
-    'Unlocks with a level-3 camp',
-  );
-  await expect(page.getByTestId('lab2-buy-one-campKit')).toBeDisabled();
-  // What is on sale says nothing of the kind.
-  await expect(page.getByTestId('lab2-buy-locked-pump')).toHaveCount(0);
-  await expect(page.getByTestId('lab2-buy-locked-apple')).toHaveCount(0);
   await expect(page.getByTestId('lab2-buy-one-apple')).toBeEnabled();
+  await expect(page.getByTestId('lab2-buy-one-pump')).toBeVisible();
+  await expect(page.getByTestId('lab2-buy-campKit')).toHaveCount(0);
+  await expect(page.getByTestId('lab2-buy-drill')).toHaveCount(0);
 });
 
 test('an item you have and would gain nothing from buying again is not on sale', async ({
@@ -201,38 +195,43 @@ test('a miner hired at the market adds its taps to the day at once, and the note
   await expect(note).toContainText(`at most ${first?.areaCost ?? 0} taps`);
 });
 
-test('price trends: the market says what is in demand, pays double for it, and has none to sell', async ({
+test('price trends: on a market day the market says what is in demand, and it sells and costs more', async ({
   page,
 }) => {
-  // Owner, after the 339 build: "Daily there is a chance that you hear a
-  // resource demand is trending up or down. The demand change is in effect
-  // for 1 to 7 days and effects contract prices and availability of goods in
-  // the market."
+  // Owner, after the helmet-icon build: "Market trends only on market days.
+  // [...] Tips on products you can buy at the market are okey, just price
+  // those items higher. [...] just say x is in demand this day and fetching
+  // higher prices. Contract values for that item go up."
   const coal = FRONTIER_MARKET.sellPrices.find((l) => l.item === 'coal') ?? { count: 1, coins: 1 };
+  const wood = FRONTIER_MARKET.buyPrices.find((l) => l.item === 'wood') ?? { count: 1, coins: 1 };
   const state: FrontierState = {
-    ...worldOn(10, { coal: 6, wood: 4, coin: 50 }, true),
+    ...worldOn(10, { coal: 6, coin: 50 }, true),
     trends: [
-      { item: 'coal', up: true, until: 12 },
+      { item: 'coal', up: true, until: 10 },
       { item: 'wood', up: true, until: 10 },
-      { item: 'clay', up: false, until: 11 },
+      { item: 'clay', up: false, until: 10 },
     ],
   };
   await openGame(page, state);
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
   // The word at the market.
-  await expect(page.getByTestId('lab2-trend-coal')).toContainText('demand up · 3 days');
-  await expect(page.getByTestId('lab2-trend-wood')).toContainText('today only');
-  await expect(page.getByTestId('lab2-trend-clay')).toContainText('demand down · 2 days');
+  await expect(page.getByTestId('lab2-trend-coal')).toContainText(
+    'Coal is in demand today and fetching higher prices',
+  );
+  await expect(page.getByTestId('lab2-trend-clay')).toContainText(
+    'Clay is plentiful today and fetching lower prices',
+  );
   // Coal sells for double.
   const doubled = coal.coins * FRONTIER_TRENDS.upSellTimes;
   await expect(page.getByTestId('lab2-sell-coal')).toContainText(`→ ${doubled} 🪙 📈`);
   await page.getByTestId('lab2-sell-one-coal').click();
   await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(50 + doubled));
-  // Wood is in demand: the market has none to sell.
-  await expect(page.getByTestId('lab2-buy-locked-wood')).toContainText('None to be had');
-  await expect(page.getByTestId('lab2-buy-one-wood')).toBeDisabled();
-  // Once the market is closed, the goals card still lists them.
-  await page.getByTestId('lab2-market-close').click();
-  await page.getByTestId('lab2-goals').click();
-  await expect(page.getByTestId('lab2-goals-trend-coal')).toContainText('demand up');
+  // Wood is in demand: it can be bought, at the higher price.
+  const dearer = wood.coins * FRONTIER_TRENDS.upBuyTimes;
+  await expect(page.getByTestId('lab2-buy-wood')).toContainText(`${dearer} 🪙 →`);
+  await page.getByTestId('lab2-buy-one-wood').click();
+  await expect(page.getByTestId('lab-coins')).toHaveAttribute(
+    'data-count',
+    String(50 + doubled - dearer),
+  );
 });
