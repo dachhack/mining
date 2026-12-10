@@ -2342,3 +2342,69 @@ body[data-screen='lab2'] {
 .lab .lab2-battle .lab2-battle-continue {
   margin: 4px auto 0;
 }
+
+/* A camp's card, bigger (owner, after the helmet-icon build: "Bigger expanded
+   card when you select a camp"). While a camp is open the tray grows: bigger
+   part buttons, the open part's words full width, its whole cost on as many
+   lines as it needs (nothing scrolls out of sight), and its buttons in a row
+   of their own under them. The map gives up the height while it is open. */
+.lab2-tray[data-mode='camp'] {
+  min-height: 390px;
+  padding: 14px 14px 16px;
+  gap: 10px;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-panel {
+  gap: 10px;
+}
+.lab2-tray[data-mode='camp'] .lab2-panel-title {
+  font-size: 1.05rem;
+}
+.lab2-tray[data-mode='camp'] .lab2-panel-line {
+  font-size: 0.95rem;
+  height: auto;
+  white-space: normal;
+  text-overflow: clip;
+}
+/* The part buttons, three to a row, full size: a camp with more than three
+   parts has two rows, so none is cut short or scrolled out of sight. */
+.lab2-tray[data-mode='camp'] .lab2-camp-tabs:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.lab .lab2-tray[data-mode='camp'] .lab2-camp-tab {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.9rem;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-part {
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  gap: 10px;
+  margin-top: 0;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-words {
+  gap: 6px;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-words .lab2-panel-line.lab2-camp-two-lines {
+  height: auto;
+}
+.lab2-tray[data-mode='camp'] .lab2-cost {
+  flex-wrap: wrap;
+  overflow: visible;
+  mask-image: none;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-words .lab2-cost-chip {
+  height: 32px;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-acts {
+  max-width: none;
+  flex-wrap: wrap;
+}
+.lab2-tray[data-mode='camp'] .lab2-camp-acts .lab2-button {
+  flex: 1 1 0;
+  min-height: 48px;
+  font-size: 1rem;
+}

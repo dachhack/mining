@@ -28,6 +28,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'The market no longer lists what is not on sale yet.',
       'Lumberjack, farm and hermit camps take one square, like every other building.',
       'New pictures for the saw house, sugar shack, cider house and lumberjack camp, and for the pump.',
+      'A bigger card when you tap a camp: larger text and buttons, and the map makes room for it while it is open.',
     ],
   },
   {
