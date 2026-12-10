@@ -17,6 +17,12 @@ export const LAB_LOOK = {
   /** A thin, sharp dark line right on the shadowed edge, so the step reads at any zoom. */
   shadowLineAlpha: 0.35,
   /**
+   * Along a drop of 2 levels or more (the auger's steep pits), the shadow is
+   * this many times as wide and as dark (darkness to at most 0.9), so a
+   * 2-level cliff reads deeper than a 1-level step.
+   */
+  steepShadowScale: 1.6,
+  /**
    * Each level down dims a square of plain ground by this much, to no less
    * than `depthMinBrightness` (depthLook.ts). They were 0.9 and 0.5: half
    * brightness by depth 7 (owner, after the 0.31.0 build: "Really dark at

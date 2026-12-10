@@ -58,6 +58,7 @@ import {
   FRONTIER_SAW_HOUSE,
   FRONTIER_SMELTER,
   FRONTIER_STEEL_DRILL,
+  FRONTIER_AUGER,
   FRONTIER_CAMP_PLACE,
 } from '../../data/frontier';
 import type { FrontierContractDef, FrontierLot, TroopKind } from '../../data/frontier';
@@ -95,9 +96,19 @@ import {
   buildingWorth,
   marauderDef,
   campRefund,
+  barracksFor,
+  campTroops,
+  letGoRefund,
+  suggestedHomes,
   saveFrontier,
 } from '../../engine';
-import type { BuildingKind, DragonAttack, FrontierBuilding, TradeSide } from '../../engine';
+import type {
+  BuildingKind,
+  DragonAttack,
+  FrontierBuilding,
+  TradeSide,
+  CampTroop,
+} from '../../engine';
 import { randomSeed } from '../previewSession';
 import { CAMP_LOOK, CAMP_MARKS } from './campLook';
 import {
@@ -241,7 +252,7 @@ import { PINS_KEY, labRecipes, parsePins, recipeById } from './recipes';
 import type { Recipe } from './recipes';
 import { emptyHistory, noteAction, undoCount, undoLast } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
-import { shadowEdges } from './shadows';
+import { shadowEdges, steepEdges } from './shadows';
 import {
   drawCampWall,
   drawDefenseTag,
@@ -2760,6 +2771,7 @@ export function mountCampLab(
           y,
           box,
           clay,
+          steepEdges(world.lab.depths, x, y),
         );
         drawFeature(ctx, i, box, x, y, { px, py, c });
         // Hazards (docs/plans/hazards.md): water, and a pump on it.
@@ -3860,6 +3872,7 @@ export function mountCampLab(
       FRONTIER_PICKAXE.item,
       FRONTIER_DRILL.item,
       FRONTIER_STEEL_DRILL.item,
+      FRONTIER_AUGER.item,
       FRONTIER_LANTERN.item,
       FRONTIER_AXE.item,
       'sapling',
@@ -5438,10 +5451,103 @@ export function mountCampLab(
     return `Need ${short.length > 0 ? `${short.join(', ')} and ${last}` : last}`;
   }
 
+  /**
+   * Where each of a camp's troops goes when it is demolished (owner, after
+   * the 0.58.0 build: "Let's let players decide which barracks each troop
+   * goes to. If there is not enough room, warn the player before demolishing
+   * the camp. Allow half refund for troops with no new home."). The room
+   * each barracks has left, then a row for each troop: its kind (and rest,
+   * if wounded), a button for each other camp with a barracks, and Let go. A
+   * full barracks is off, unless this troop already chose it. A line warns
+   * of those let go and what they give back. Cancel, or Demolish.
+   */
+  function troopHomesView(camp: Camp, homes: (number | null)[]): HTMLElement {
+    const view = element('div', 'lab2-troop-homes');
+    view.dataset['testid'] = 'lab2-troop-homes';
+    const troops = campTroops(camp);
+    const open = barracksFor(world.camps, camp.id);
+    view.append(element('p', 'lab2-panel-line', 'Where do its troops go?'));
+    // The room each barracks has left, with the choices made so far.
+    if (open.length > 0) {
+      const room = element(
+        'p',
+        'lab2-panel-line',
+        `Room left: ${open
+          .map((home) => {
+            const coming = homes.filter((h) => h === home.id).length;
+            return `camp ${home.id} · ${FRONTIER_BARRACKS.capacity - troopsAt(home) - coming}`;
+          })
+          .join(', ')}`,
+      );
+      room.dataset['testid'] = 'lab2-troops-room';
+      view.append(room);
+    }
+    const choose = (i: number, to: number | null): void => {
+      if (demolishPlan === null) return;
+      demolishPlan = { ...demolishPlan, homes: homes.map((h, j) => (j === i ? to : h)) };
+      showCampTray(camp);
+    };
+    troops.forEach((troop, i) => {
+      const row = element('div', 'lab2-troop-row');
+      row.dataset['testid'] = `lab2-troop-${i}`;
+      const rest = troop.rest > 0 ? ` · resting ${troop.rest}` : '';
+      row.append(element('span', 'lab2-troop-name', `${FRONTIER_TROOPS[troop.kind].name}${rest}`));
+      const choices = element('div', 'lab2-troop-choices');
+      for (const home of open) {
+        const coming = homes.filter((h) => h === home.id).length;
+        const left = FRONTIER_BARRACKS.capacity - troopsAt(home) - coming;
+        const chosen = homes[i] === home.id;
+        const b = button('lab2-camp-tab', `Camp ${home.id}`);
+        b.dataset['testid'] = `lab2-troop-${i}-camp-${home.id}`;
+        b.setAttribute('aria-pressed', String(chosen));
+        b.disabled = !chosen && left <= 0;
+        b.addEventListener('click', () => choose(i, home.id));
+        choices.append(b);
+      }
+      const go = button('lab2-camp-tab', 'Let go');
+      go.dataset['testid'] = `lab2-troop-${i}-letgo`;
+      go.setAttribute('aria-pressed', String(homes[i] === null));
+      go.addEventListener('click', () => choose(i, null));
+      choices.append(go);
+      row.append(choices);
+      view.append(row);
+    });
+    const letGo = troops.filter((_, i) => homes[i] === null);
+    if (letGo.length > 0) {
+      const many = letGo.length === 1;
+      const warn = element(
+        'p',
+        'lab2-panel-line lab2-panel-warn',
+        `${open.length === 0 ? 'No other camp has a barracks. ' : ''}${troopsText(letGo)} ${many ? 'has' : 'have'} no new home and will be let go, for half ${many ? 'its' : 'their'} cost: ${refundText(letGoRefund(letGo))}.`,
+      );
+      warn.dataset['testid'] = 'lab2-troops-warn';
+      view.append(warn);
+    }
+    const acts = element('div', 'lab2-camp-acts');
+    const cancel = button('lab2-button', 'Cancel');
+    cancel.dataset['testid'] = 'lab2-troops-cancel';
+    cancel.addEventListener('click', () => {
+      demolishPlan = null;
+      showCampTray(camp);
+    });
+    const go = button('lab2-button lab2-button-main', 'Demolish');
+    go.dataset['testid'] = 'lab2-troops-demolish';
+    go.addEventListener('click', () => demolishWith(camp.id, homes));
+    acts.append(cancel, go);
+    view.append(acts);
+    return view;
+  }
+
   /** The parts of a camp's panel: the camp itself, and what can be built at it. */
   type CampTab = 'camp' | 'smelter' | 'pen' | 'defense' | 'guards' | 'lantern';
   /** The part of the camp's panel that is open; kept while the panel is drawn again and from camp to camp. */
   let campTab: CampTab = 'camp';
+  /**
+   * While Demolish asks where a camp's troops go: the camp, and the home
+   * chosen so far for each of its troops (engine `campTroops` order; null:
+   * let go). Null the rest of the time.
+   */
+  let demolishPlan: { id: number; homes: (number | null)[] } | null = null;
 
   /**
    * A camp's panel (owner, on build 294, question 180: "One row of buttons").
@@ -5478,6 +5584,15 @@ export function mountCampLab(
     close.dataset['testid'] = 'lab2-camp-close';
     close.addEventListener('click', () => setMode({ kind: 'idle' }));
     head.append(close);
+
+    // Demolish asked where its troops go: that, in place of its parts.
+    if (demolishPlan !== null && demolishPlan.id === camp.id) {
+      demolish.hidden = true;
+      const panel = element('div', 'lab2-camp-panel');
+      panel.append(head, troopHomesView(camp, demolishPlan.homes));
+      tray.replaceChildren(panel);
+      return;
+    }
 
     // Its ring and what it mines: always shown.
     const line = element('p', 'lab2-panel-line');
@@ -6219,6 +6334,8 @@ export function mountCampLab(
 
   function setMode(next: Mode): void {
     mode = next;
+    // Leaving a camp's panel drops a demolish half chosen.
+    if (mode.kind !== 'camp' || mode.id !== demolishPlan?.id) demolishPlan = null;
     page.dataset['mode'] = mode.kind; // for the map-alone view: the idle tray is hidden
     if (mode.kind !== 'placing') placingDeep = false;
     preview =
@@ -6488,20 +6605,85 @@ export function mountCampLab(
     setHint(hints[kind], false);
   }
 
+  /** "1 guard", "2 knights": `n` troops of `kind`, in lower case. */
+  function troopCount(kind: TroopKind, n: number): string {
+    const name = FRONTIER_TROOPS[kind].name.toLowerCase();
+    return `${n} ${name}${n === 1 ? '' : 's'}`;
+  }
+
+  /** "a, b and c". */
+  function joinAnd(parts: string[]): string {
+    return parts.length <= 1
+      ? (parts[0] ?? '')
+      : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
+  }
+
+  /** `troops`, counted by kind: "1 knight and 2 guards". */
+  function troopsText(troops: CampTroop[]): string {
+    const kinds = [...new Set(troops.map((t) => t.kind))];
+    return joinAnd(kinds.map((k) => troopCount(k, troops.filter((t) => t.kind === k).length)));
+  }
+
+  /**
+   * Where a demolished camp's troops went, as sentences to follow the hint
+   * (owner, after the 0.58.0 build): " 1 knight and 1 guard moved to camp
+   * 1's barracks. 1 guard was let go: you got back 15 coins." Empty with no troops.
+   */
+  function troopsMovedText(troops: CampTroop[], homes: (number | null)[]): string {
+    const sentences: string[] = [];
+    // The moves first, then those let go.
+    const order = [...new Set(homes)].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
+    for (const to of order) {
+      const here = troops.filter((_, i) => (homes[i] ?? null) === to);
+      if (here.length === 0) continue;
+      sentences.push(
+        to === null
+          ? `${troopsText(here)} ${here.length === 1 ? 'was' : 'were'} let go: you got back ${refundText(letGoRefund(here))}.`
+          : `${troopsText(here)} moved to camp ${to}'s barracks.`,
+      );
+    }
+    return sentences.map((t) => ` ${t.charAt(0).toUpperCase()}${t.slice(1)}`).join('');
+  }
+
+  /**
+   * Demolish, from the camp's panel. A camp with troops first asks where each
+   * goes (owner, after the 0.58.0 build: "Let's let players decide which
+   * barracks each troop goes to. If there is not enough room, warn the
+   * player before demolishing the camp"): the panel shows `showTroopHomes`,
+   * starting from the nearest barracks with room. Without troops it goes at once.
+   */
   function confirmDemolish(id: number): void {
-    const next = demolishCamp(world, id);
-    if (next === world) {
+    const camp = world.camps.find((c) => c.id === id);
+    if (camp === undefined) return;
+    if (demolishCamp(world, id) === world) {
       const why = turnRefusal(world);
       setHint(why === 'noTaps' ? NO_TAPS_HINT : why === 'over' ? OVER_HINT : DEMOLISH_FIRST, true);
       return;
     }
+    if (campTroops(camp).length === 0) {
+      demolishWith(id, []);
+      return;
+    }
+    demolishPlan = { id, homes: suggestedHomes(world.camps, id) };
+    showCampTray(camp);
+  }
+
+  /** Demolish camp `id`, its troops going to `homes` (null: let go for half their cost). */
+  function demolishWith(id: number, homes: (number | null)[]): void {
     const gone = world.camps.find((c) => c.id === id);
-    const back = gone === undefined ? [] : campRefund(gone);
-    remember({ kind: 'demolish', id });
+    const next = demolishCamp(world, id, homes);
+    if (gone === undefined || next === world) {
+      setHint(DEMOLISH_FIRST, true);
+      return;
+    }
+    const back = campRefund(gone);
+    const troops = troopsMovedText(campTroops(gone), homes);
+    remember({ kind: 'demolish', id, homes });
+    demolishPlan = null;
     mode = { kind: 'idle' };
     setWorld(next);
     setHint(
-      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.`,
+      `Camp demolished: its ground can be mined now. You got back ${refundText(back)}.${troops}`,
       false,
     );
   }

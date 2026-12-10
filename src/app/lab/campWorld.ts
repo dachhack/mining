@@ -1070,8 +1070,12 @@ export function demolishRefusal(
  * Demolish camp `id` and spend a tap: it goes, and gives nothing back. If
  * `demolishRefusal` says no, the very same world comes back.
  */
-export function demolishCamp(world: CampWorld, id: number): CampWorld {
-  return act(world, { kind: 'demolish', id }).world;
+export function demolishCamp(world: CampWorld, id: number, homes?: (number | null)[]): CampWorld {
+  // `homes`: where each of its troops goes (engine `campTroops` order, null: let go).
+  return act(
+    world,
+    homes === undefined ? { kind: 'demolish', id } : { kind: 'demolish', id, homes },
+  ).world;
 }
 
 // ----- Shifts (plan A4) -----
@@ -1290,7 +1294,8 @@ export type CampStep =
   // A deep camp (progression PR 6).
   | { kind: 'placeDeep'; x: number; y: number }
   | { kind: 'upgrade'; id: number }
-  | { kind: 'demolish'; id: number }
+  // `homes`: each troop's new barracks (null: let go), as the player chose them.
+  | { kind: 'demolish'; id: number; homes?: (number | null)[] }
   // Build a smelter at a camp; make a recipe (smelting and crafting, PR 1).
   | { kind: 'buildSmelter'; id: number }
   // Load a smelter with ore and coal; upgrade it with a kit (owner, after the 0.27.0 build).
@@ -1430,7 +1435,7 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
   if (step.kind === 'build') {
     return buildCampBuilding(world, step.building, step.x, step.y);
   }
-  return demolishCamp(world, step.id);
+  return demolishCamp(world, step.id, step.homes);
 }
 
 /** A new world on `seed` with `steps` applied in order. */

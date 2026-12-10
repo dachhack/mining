@@ -18,6 +18,14 @@
 //     nothing.
 //   What a smelter holds (ore and coal loaded) comes back whole: it was
 //   never spent. So do a pen's animals, as before.
+// - A camp's guards, archers and knights move to other camps' barracks,
+//   each to the one the player chooses (owner, after the 0.58.0 build: "I'd
+//   like to move the troops to a new barracks if there is one", then "Let's
+//   let players decide which barracks each troop goes to. If there is not
+//   enough room, warn the player before demolishing the camp. Allow half
+//   refund for troops with no new home"; `moveTroops`). One with no new
+//   home is let go, for half what it was hired for. Until engine 0.59.0
+//   they were all lost with the camp.
 //
 // The numbers are in src/data/frontier.ts.
 
@@ -32,11 +40,15 @@ import {
   FRONTIER_SMELTER,
   FRONTIER_WATCH_TOWER,
   FRONTIER_BARRACKS,
+  FRONTIER_TROOPS,
   FRONTIER_WORK_CAMPS,
+  HIRED_KINDS,
 } from '../../data/frontier';
 import { BUILDING_COSTS, besideSawHouse, buildingAt } from './buildings';
+import type { TroopKind } from '../../data/frontier';
 import { upgradeCostFrom } from './camps';
 import { isWorkCamp } from './state';
+import { healingOf, troopsAt, troopsOf, withTroops } from './troops';
 import type { FrontierBuilding, FrontierCamp, FrontierState } from './state';
 import { gained } from './surface';
 
@@ -139,4 +151,128 @@ export function removeBuilding(state: FrontierState, x: number, y: number): Fron
   let inventory = state.inventory;
   for (const stack of refundOf(buildingWorth(b))) inventory = gained(inventory, stack);
   return { ...state, buildings: state.buildings.filter((o) => o !== b), inventory };
+}
+
+/** One hired troop of a camp: its kind, and the shifts it still rests (0 if it is not wounded). */
+export interface CampTroop {
+  kind: TroopKind;
+  rest: number;
+}
+
+/**
+ * Every guard, archer and knight hired at `camp`, in the order a demolish
+ * names their new homes (`homes`): knights, then archers, then guards (the
+ * dearest first), and of a kind the healthy ones before the wounded.
+ */
+export function campTroops(camp: FrontierCamp): CampTroop[] {
+  const list: CampTroop[] = [];
+  // HIRED_KINDS lists guard, archer, knight: the dearest first is the other way.
+  for (const kind of [...HIRED_KINDS].reverse()) {
+    const wounded = healingOf(camp, kind);
+    const healthy = troopsOf(camp, kind) - wounded.length;
+    for (let n = 0; n < healthy; n += 1) list.push({ kind, rest: 0 });
+    for (const rest of wounded) list.push({ kind, rest });
+  }
+  return list;
+}
+
+/** The other camps with a barracks that troops of a demolished camp `id` may move to, the nearest first (then the lower id). */
+export function barracksFor(camps: FrontierCamp[], id: number): FrontierCamp[] {
+  const gone = camps.find((c) => c.id === id);
+  if (gone === undefined) return [];
+  const dist = (c: FrontierCamp): number => (c.x - gone.x) ** 2 + (c.y - gone.y) ** 2;
+  return camps
+    .filter((c) => c.id !== id && c.barracks)
+    .sort((a, b) => dist(a) - dist(b) || a.id - b.id);
+}
+
+/**
+ * Where each of camp `id`'s troops (`campTroops`) goes if the player does not
+ * say: the nearest barracks with room, each filled before the next; `null`
+ * (let go, for half its cost) where none has room. The screen starts from it.
+ */
+export function suggestedHomes(camps: FrontierCamp[], id: number): (number | null)[] {
+  const gone = camps.find((c) => c.id === id);
+  if (gone === undefined) return [];
+  const room = new Map(
+    barracksFor(camps, id).map((c) => [c.id, FRONTIER_BARRACKS.capacity - troopsAt(c)]),
+  );
+  return campTroops(gone).map(() => {
+    for (const [to, left] of room) {
+      if (left > 0) {
+        room.set(to, left - 1);
+        return to;
+      }
+    }
+    return null;
+  });
+}
+
+/**
+ * Why `homes` cannot be the new homes of camp `id`'s troops, or `null` if it can:
+ * - 'count': it does not name one home (or `null`) for each of its troops;
+ * - 'noBarracks': a home is not another camp with a barracks;
+ * - 'full': more would go to a barracks than it has room for (FRONTIER_BARRACKS.capacity).
+ */
+export type TroopHomesRefusal = 'count' | 'noBarracks' | 'full';
+
+export function troopHomesRefusal(
+  camps: FrontierCamp[],
+  id: number,
+  homes: (number | null)[],
+): TroopHomesRefusal | null {
+  const gone = camps.find((c) => c.id === id);
+  if (gone === undefined || homes.length !== campTroops(gone).length) return 'count';
+  const open = barracksFor(camps, id);
+  for (const to of homes) {
+    if (to !== null && !open.some((c) => c.id === to)) return 'noBarracks';
+  }
+  for (const c of open) {
+    const coming = homes.filter((to) => to === c.id).length;
+    if (troopsAt(c) + coming > FRONTIER_BARRACKS.capacity) return 'full';
+  }
+  return null;
+}
+
+/** What hiring a troop of `kind` cost: its coins and its goods (FRONTIER_TROOPS). */
+export function troopWorth(kind: TroopKind): ItemStack[] {
+  const def = FRONTIER_TROOPS[kind];
+  return def.coins > 0 ? [{ item: 'coin', count: def.coins }, ...def.cost] : [...def.cost];
+}
+
+/** What letting `troops` go gives back: half of what they were hired for, like items together, rounded down. */
+export function letGoRefund(troops: CampTroop[]): ItemStack[] {
+  return refundOf(troops.flatMap((t) => troopWorth(t.kind)));
+}
+
+/**
+ * Move camp `id`'s troops to their new `homes` (owner, after the 0.58.0
+ * build: "Let's let players decide which barracks each troop goes to. If
+ * there is not enough room, warn the player before demolishing the camp.
+ * Allow half refund for troops with no new home."). A wounded one keeps the
+ * shifts it still rests. Returns the other camps, with the troops added, and
+ * the troops let go (`null` homes). `troopHomesRefusal` must say yes first.
+ */
+export function moveTroops(
+  camps: FrontierCamp[],
+  id: number,
+  homes: (number | null)[],
+): { camps: FrontierCamp[]; letGo: CampTroop[] } {
+  const gone = camps.find((c) => c.id === id);
+  const others = camps.filter((c) => c.id !== id);
+  if (gone === undefined) return { camps: others, letGo: [] };
+  const byId = new Map(others.map((c) => [c.id, c]));
+  const letGo: CampTroop[] = [];
+  campTroops(gone).forEach((troop, i) => {
+    const to = homes[i] ?? null;
+    const home = to === null ? undefined : byId.get(to);
+    if (to === null || home === undefined) {
+      letGo.push(troop);
+      return;
+    }
+    const healing =
+      troop.rest > 0 ? [...healingOf(home, troop.kind), troop.rest] : healingOf(home, troop.kind);
+    byId.set(to, withTroops(home, troop.kind, troopsOf(home, troop.kind) + 1, healing));
+  });
+  return { camps: others.map((c) => byId.get(c.id) ?? c), letGo };
 }

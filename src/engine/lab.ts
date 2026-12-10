@@ -36,7 +36,7 @@ export interface LabMineResult {
 /**
  * Mine the top block of square (x, y) the lab's way: if the level rule allows
  * it, the block is removed and its yield is returned; otherwise nothing
- * changes.
+ * changes. `step`: how steep the level rule lets it go (`mayMine`; 2 with the auger).
  *
  * Pure: `state` is never changed. A mine works on a copy, which is returned.
  *
@@ -45,11 +45,11 @@ export interface LabMineResult {
  * exactly 1 level and the level rule keeps holding. Whatever the pocket held
  * is left on the square, where the lab ignores it.
  */
-export function labMine(state: GameState, x: number, y: number): LabMineResult {
+export function labMine(state: GameState, x: number, y: number, step = 1): LabMineResult {
   if (!isSquare(state, x, y)) {
     return refused(state, 'outside', []);
   }
-  const check = mayMine(state, x, y);
+  const check = mayMine(state, x, y, step);
   if (!check.allowed) {
     // `?? 'bottom'`: `refusal` is only null when `allowed` is true.
     return refused(state, check.refusal ?? 'bottom', check.higherNeighbours);

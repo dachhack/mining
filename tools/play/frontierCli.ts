@@ -535,6 +535,11 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     const verb = verbs[square[1] ?? ''] ?? square[1] ?? '';
     return `${verb} ${square[2] ?? ''},${square[3] ?? ''}`;
   }
+  // "demolish 2 1,-,1": where each of its troops goes ("-": let go).
+  const homes = /^demolish (\d+) ([\d,-]+)$/.exec(text);
+  if (homes !== null) {
+    return `demolish ${homes[1] ?? ''} ${homes[2] ?? ''}`;
+  }
   const camp = /^(upgrade|demolish|rest) (\d+)$/.exec(text);
   if (camp !== null) {
     return `${camp[1] ?? ''} ${camp[2] ?? ''}`;

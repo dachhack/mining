@@ -1,7 +1,7 @@
 {
   "description": "The careful policy on seed 14 for a whole run: cave trolls come twice and its troops beat both, and each drops its loot (seed 32 until engine 0.58.0, when work camps became one square; added with engine 0.56.0: the full run on seed 10 no longer meets a troll)",
   "recordedWith": "careful",
-  "engineVersion": "0.58.0",
+  "engineVersion": "0.59.0",
   "seed": 14,
   "stepCount": 9005,
   "expectedHash": "9e72c993fed4c3e8",

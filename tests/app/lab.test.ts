@@ -4,7 +4,7 @@ import { BLOCKS } from '../../src/data';
 import { depthAt, hashState } from '../../src/engine';
 import type { DepthMap } from '../../src/engine';
 import { labTap, labWorldFromState, newLabWorld } from '../../src/app/lab/labWorld';
-import { shadowEdges } from '../../src/app/lab/shadows';
+import { shadowEdges, steepEdges } from '../../src/app/lab/shadows';
 import { buildState } from '../engine/helpers';
 
 /** A depth map from rows of digits, y = 0 first: '010' is a row whose middle square is 1 down. */
@@ -40,6 +40,21 @@ describe('shadowEdges', () => {
     expect(shadowEdges(map, 0, 0)).toEqual([]);
     expect(shadowEdges(map, 1, 0)).toEqual([]);
     expect(shadowEdges(depthMap(['1']), 0, 0)).toEqual([]);
+  });
+});
+
+describe("steepEdges: the deeper shadow of the auger's 2-level drops", () => {
+  it('names only the edges whose neighbour is 2 or more levels higher', () => {
+    // (2, 1) is 2 down: north (0) is 2 higher, west and south (1) only 1.
+    const map = depthMap(['0000', '1122', '0011']);
+    expect(steepEdges(map, 2, 1)).toEqual(['north']);
+    expect(steepEdges(map, 0, 1)).toEqual([]);
+    expect(steepEdges(depthMap(['000', '020', '000']), 1, 1)).toEqual([
+      'north',
+      'east',
+      'south',
+      'west',
+    ]);
   });
 });
 

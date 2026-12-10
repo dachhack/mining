@@ -29,7 +29,12 @@
 
 import { blockDefByCode } from '../../data';
 import type { ItemId, ItemStack } from '../../data';
-import { FRONTIER_PICKAXE, FRONTIER_PUMP, FRONTIER_SURFACE } from '../../data/frontier';
+import {
+  FRONTIER_AUGER,
+  FRONTIER_PICKAXE,
+  FRONTIER_PUMP,
+  FRONTIER_SURFACE,
+} from '../../data/frontier';
 import { depthAt, mayMine, topBlockAt } from '../heightmap';
 import type { HigherNeighbour, MineRefusal } from '../heightmap';
 import { labMine } from '../lab';
@@ -126,6 +131,15 @@ export function miningGain(inventory: Map<string, number>, yields: ItemStack[]):
 }
 
 /**
+ * How many levels below a face neighbour the player may dig a square: 1, or
+ * FRONTIER_AUGER.step while the store holds an auger (owner, after the 0.58.0
+ * build: "a drill that lets you go down two blocks").
+ */
+export function levelStep(inventory: ReadonlyMap<string, number>): number {
+  return (inventory.get(FRONTIER_AUGER.item) ?? 0) > 0 ? FRONTIER_AUGER.step : 1;
+}
+
+/**
  * Tap square (x, y). See the order at the top of this file.
  *
  * `careful` (true for a single tap) mines with care (owner, after the 0.31.0
@@ -205,7 +219,8 @@ export function frontierTap(
   if (isFlooded(state, x, y)) {
     return pumpTap(state, x, y, nothing);
   }
-  const check = mayMine(state.cube, x, y);
+  const step = levelStep(state.inventory);
+  const check = mayMine(state.cube, x, y, step);
   if (!check.allowed) {
     return {
       ...nothing('refused'),
@@ -219,7 +234,7 @@ export function frontierTap(
     return { ...nothing('tooHard'), needs: hard.needs, needsTool: hard.needsTool };
   }
   const wasDepth = depthAt(state.cube, x, y);
-  const mined = labMine(state.cube, x, y);
+  const mined = labMine(state.cube, x, y, step);
   if (!mined.mined) {
     return { ...nothing('refused'), refusal: mined.refusal };
   }
@@ -359,7 +374,8 @@ export function previewTap(
     const held = (state.inventory.get(FRONTIER_PUMP.item) ?? 0) > 0;
     return { kind: pumpHere || held ? 'pump' : 'flooded', gain: [] };
   }
-  if (!mayMine(state.cube, x, y).allowed) return { kind: 'refused', gain: [] };
+  if (!mayMine(state.cube, x, y, levelStep(state.inventory)).allowed)
+    return { kind: 'refused', gain: [] };
   const code = topBlockAt(state.cube, x, y);
   if (!frontierMineCheck(state.camps, state.inventory, x, y, code).ok)
     return { kind: 'tooHard', gain: [] };

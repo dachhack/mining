@@ -8,7 +8,8 @@
 // whole of the open part (no cost chip cut off).
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { createFrontier, saveFrontier } from '../../src/engine';
+import { FRONTIER_KNIGHT } from '../../src/data/frontier';
+import { createFrontier, frontierAct, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
@@ -16,7 +17,7 @@ test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 /** Where the game keeps its run (`RUN_KEY` in src/app/lab/campScreen.ts). */
 const RUN_KEY = 'mining-game.run';
 
-async function openGame(page: Page, state: FrontierState): Promise<Locator> {
+async function openGame(page: Page, state: FrontierState, camps = 1): Promise<Locator> {
   await page.goto('/');
   await page.evaluate(([key, text]) => window.localStorage.setItem(key, text), [
     RUN_KEY,
@@ -24,7 +25,7 @@ async function openGame(page: Page, state: FrontierState): Promise<Locator> {
   ] as const);
   await page.reload();
   const canvas = page.getByTestId('lab-map');
-  await expect(canvas).toHaveAttribute('data-camps', '1');
+  await expect(canvas).toHaveAttribute('data-camps', String(camps));
   return canvas;
 }
 
@@ -179,4 +180,85 @@ test('the open camp stays on the map, clear of its edges, and the map goes back 
   await page.getByTestId('lab2-camp-close').click();
   await expect(page.getByTestId('lab2-tray')).toHaveAttribute('data-mode', 'idle');
   await expect.poll(cameraOf).toEqual(panned);
+});
+
+test("Demolish asks where a camp's troops go, warns of those with no room, and lets them go for half", async ({
+  page,
+}) => {
+  // Owner, after the 0.58.0 build: "I'd like to move the troops to a new barracks if there is one."
+  const start = createFrontier(110);
+  const first = start.camps[0] ?? { x: 0, y: 0 };
+  const rich: FrontierState = {
+    ...start,
+    inventory: new Map(
+      Object.entries({ wood: 100, stone: 100, clay: 100, grass: 100, animal: 10 }),
+    ),
+  };
+  // A second camp near the first, inside its ring (so the first covers it).
+  let placed: FrontierState | null = null;
+  for (let d = 4; d <= 6 && placed === null; d += 1) {
+    for (const [dx, dy] of [
+      [d, 0],
+      [-d, 0],
+      [0, d],
+      [0, -d],
+    ] as const) {
+      const out = frontierAct(rich, { kind: 'place', x: first.x + dx, y: first.y + dy });
+      if (out.done && frontierAct(out.state, { kind: 'demolish', id: 2 }).done) {
+        placed = out.state;
+        break;
+      }
+    }
+  }
+  if (placed === null) throw new Error('no spot for a second camp the first covers');
+  const state: FrontierState = {
+    ...placed,
+    camps: placed.camps.map((c) =>
+      c.id === 1
+        ? { ...c, level: 2, barracks: true, guards: 1 }
+        : { ...c, level: 2, barracks: true, guards: 2, knights: 1 },
+    ),
+  };
+  const second = state.camps[1] ?? { x: 0, y: 0 };
+  const canvas = await openGame(page, state, 2);
+  await tapSquare(page, canvas, second.x, second.y);
+  await expect(page.getByTestId('lab2-camp-title')).toContainText('Camp 2');
+  await page.getByTestId('lab2-demolish').click();
+  // Owner: "Let's let players decide which barracks each troop goes to. If
+  // there is not enough room, warn the player before demolishing the camp.
+  // Allow half refund for troops with no new home."
+  // It asks first: a row for each troop, the nearest barracks with room
+  // chosen, and a warning for the one with no room.
+  await expect(canvas).toHaveAttribute('data-camps', '2');
+  const homes = page.getByTestId('lab2-troop-homes');
+  await expect(homes).toBeVisible();
+  await expect(page.getByTestId('lab2-troop-0')).toContainText('Knight');
+  await expect(page.getByTestId('lab2-troop-0-camp-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab2-troop-1-camp-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab2-troop-2-letgo')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lab2-troops-room')).toHaveText('Room left: camp 1 · 0');
+  // Camp 1 is full now: the third troop cannot go there.
+  await expect(page.getByTestId('lab2-troop-2-camp-1')).toBeDisabled();
+  await expect(page.getByTestId('lab2-troops-warn')).toContainText(
+    '1 guard has no new home and will be let go, for half its cost',
+  );
+  // Cancel keeps the camp.
+  await page.getByTestId('lab2-troops-cancel').click();
+  await expect(homes).toHaveCount(0);
+  await expect(page.getByTestId('lab2-camp-title')).toContainText('Camp 2');
+  // Again, and this time the knight is let go and both guards move.
+  await page.getByTestId('lab2-demolish').click();
+  await page.getByTestId('lab2-troop-0-letgo').click();
+  await page.getByTestId('lab2-troop-2-camp-1').click();
+  await expect(page.getByTestId('lab2-troops-warn')).toContainText('1 knight has no new home');
+  const coins = Number(await page.getByTestId('lab-coins').getAttribute('data-count'));
+  await page.getByTestId('lab2-troops-demolish').click();
+  await expect(canvas).toHaveAttribute('data-camps', '1');
+  await expect(page.getByTestId('lab-hint')).toContainText(
+    "2 guards moved to camp 1's barracks. 1 knight was let go: you got back",
+  );
+  await expect(page.getByTestId('lab-coins')).toHaveAttribute(
+    'data-count',
+    String(coins + Math.floor(FRONTIER_KNIGHT.coins / 2)),
+  );
 });
