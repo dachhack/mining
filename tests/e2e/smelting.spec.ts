@@ -125,7 +125,8 @@ test('a smelter from a level-2 camp is loaded with ore and coal, smelts overnigh
   await page.getByTestId('lab2-end-shift').click();
   const night = page.getByTestId('lab2-night');
   await expect(night).toBeVisible();
-  await expect(page.getByTestId('lab2-night-summary')).toContainText('The smelters 🔥 made 6');
+  // The night card says it in short (owner, on the night of shift 41: "Too much text").
+  await expect(page.getByTestId('lab2-night-summary')).toContainText('+6 iron ingot');
   await night.click();
   await expect.poll(() => count(page, 'ironIngot')).toBe(6);
 });
@@ -232,9 +233,7 @@ test('tin and copper loaded together smelt into bronze overnight (owner, after t
   await page.getByTestId('lab2-camp-close').click();
   await page.getByTestId('lab2-end-shift').click();
   const night = page.getByTestId('lab2-night');
-  await expect(page.getByTestId('lab2-night-summary')).toContainText(
-    'The smelters 🔥 made 6 bronze ingot',
-  );
+  await expect(page.getByTestId('lab2-night-summary')).toContainText('+6 bronze ingot');
   await night.click();
   await expect.poll(() => count(page, 'bronzeIngot')).toBe(6);
 });

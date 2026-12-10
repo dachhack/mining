@@ -1256,9 +1256,12 @@ test('night between shifts: End shift shows the night, with the moon of the shif
   await expect(night).toHaveAttribute('data-night', '1');
   await expect(night).toHaveAttribute('data-phase', String(moonPhase(1)));
   await expect(page.getByTestId('lab2-night-phase')).toHaveText(MOON_PHASES[moonPhase(1)] ?? '');
-  await expect(page.getByTestId('lab2-night-summary')).toContainText(
-    `Shift 1 of ${FRONTIER_RUN.shifts} over`,
-  );
+  // A few short lines, not the whole report (owner, on the night of shift
+  // 41: "Too much text"): the upkeep paid is left to the morning's hint.
+  const said = page.getByTestId('lab2-night-summary').locator('p');
+  expect(await said.count()).toBeGreaterThan(0);
+  expect(await said.count()).toBeLessThanOrEqual(4);
+  await expect(page.getByTestId('lab2-night-summary')).not.toContainText('paid');
   // Nothing behind it takes input meanwhile.
   await expect(page.locator('.lab')).toHaveJSProperty('inert', true);
   // It waits, however long, with "Tap to continue" (owner, on the hazards

@@ -2409,6 +2409,12 @@ body[data-screen='lab2'] {
   font-size: 1rem;
 }
 
+/* One item of a night line ("🪓 +24 wood") never breaks across two lines
+   (owner, on the night of shift 41: "Too much text"). */
+.lab2-night-item {
+  white-space: nowrap;
+}
+
 /* Where a demolished camp's troops go (owner, after the 0.58.0 build: "Let's
    let players decide which barracks each troop goes to"): a row for each
    troop, its name over a button for each barracks and Let go. */
