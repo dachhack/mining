@@ -42,7 +42,7 @@ async function pointOf(canvas: Locator, x: number, y: number): Promise<{ x: numb
   };
 }
 
-test('with 2 miners, a long press digs the 3 x 3 round the square, for 4 taps', async ({
+test('with 2 miners, a long press digs the 3 x 3 round the square, for at most 7 taps', async ({
   page,
 }) => {
   const start: FrontierState = {
@@ -62,6 +62,9 @@ test('with 2 miners, a long press digs the 3 x 3 round the square, for 4 taps', 
     }
   }
   if (best === null || best.n < 4) throw new Error('a 3 x 3 with 4 or more squares to dig');
+  // The miners' cap with 2 is 7 taps (engine 0.60.0; it was 4): the press costs the lesser.
+  const cost = digAreaPlan(start, best.x, best.y).cost;
+  expect(cost).toBeLessThanOrEqual(7);
   const canvas = await openGame(page, start);
   const taps = Number(await page.getByTestId('lab2-hud').getAttribute('data-taps'));
   const at = await pointOf(canvas, best.x, best.y);
@@ -70,11 +73,11 @@ test('with 2 miners, a long press digs the 3 x 3 round the square, for 4 taps', 
   await page.waitForTimeout(900);
   await page.mouse.up();
   await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', String(best.n));
-  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-taps', String(taps - 4));
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-taps', String(taps - cost));
   // (The press gathers what is on the surface round it too, since engine
-  // 0.32.0; the miners' cap of 4 taps covers the whole press.)
+  // 0.32.0; the miners' cap covers the whole press.)
   await expect(page.getByTestId('lab-hint')).toContainText(`dug ${best.n} squares`);
-  await expect(page.getByTestId('lab-hint')).toContainText('for 4 taps');
+  await expect(page.getByTestId('lab-hint')).toContainText(`for ${cost} taps`);
   // Not the camp tool.
   await expect(page.getByTestId('lab2-tray')).not.toHaveAttribute('data-mode', 'placing');
 });

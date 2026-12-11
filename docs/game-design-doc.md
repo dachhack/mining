@@ -329,17 +329,19 @@ The owner (2026-12-08, on build 373): "Let's have cave trolls demolish a mine ab
 There is no avatar. The crew is abstract: it has no position, and it does the work the player taps.
 
 - **No health, no rest** (owner, after the 0.22.0 build: "We don't need crew life anymore. Let's scrap that and the resting."): the crew cannot be lost. Each item of upkeep that cannot be paid costs [Default] 10 taps of the next shift (`FRONTIER_SHIFT.tapsLostPerUnpaid`; owner's choice, "Fewer taps next shift"), never below 0. (Until engine 0.22.0 the crew had 10 health, lost 1 for each unpaid item, rested at a camp to heal, and at 0 the run was lost.)
-- **Miners** (owner, after the 0.20.0 build: "Let's add miners to the market. You can hire a miner to add to the crew. You just pay them a annual salary when you hire them. They just need food upkeep."): hired at the market for 200 coins each (owner, after the 0.21.0 build: "Miners should be expensive. Like 200."; they were 80), the salary paid once, up to 6 (`FRONTIER_MINERS`; owner, on build 294: "Let's add two more levels of available miner hires"; it was 4; note 0102; engine 0.35.0); never sold or stolen. Each eats [Default] 1 food whenever the crew eats. The miners held set the crew's level. A miner hired on a market day adds its taps to that day at once (owner, after the 0.30.0 build: "Buying a miner did not increase my turns"; the day's taps are set before the market opens, so until engine 0.31.0 they counted only from the next shift):
+- **Miners** (owner, after the 0.20.0 build: "Let's add miners to the market. You can hire a miner to add to the crew. You just pay them a annual salary when you hire them. They just need food upkeep."): hired at the market one at a time, the first for 200 coins (owner, after the 0.21.0 build: "Miners should be expensive. Like 200."; they were 80) and each next one [Default] 100 coins dearer, so 200, 300, 400, 500, 600 and 700 (`FRONTIER_MINERS.priceStep`; owner, at shift 49 of a run: "already hitting depth 32 and looting the ruins", asked, "a mix", "I like pricier miners"; until engine 0.60.0 each cost 200), the salary paid once, up to 6 (`FRONTIER_MINERS`; owner, on build 294: "Let's add two more levels of available miner hires"; it was 4; note 0102; engine 0.35.0); never sold or stolen. Each eats [Default] 1 food whenever the crew eats. The miners held set the crew's level. A miner hired on a market day adds its taps to that day at once (owner, after the 0.30.0 build: "Buying a miner did not increase my turns"; the day's taps are set before the market opens, so until engine 0.31.0 they counted only from the next shift):
 
   | Miners | Taps a shift | Long press |
   |---|---|---|
   | 0 | 100 | digs the 3 × 3 round the square: 1 tap a square dug |
-  | 1 | 125 | digs the 3 × 3 round the square: the lesser of [Default] 5 taps and the squares dug (owner, after the 0.30.0 build: a miner "did not ... make long tap mining less expensive"; until engine 0.31.0, 1 tap a square) |
-  | 2 | 135 | digs the 3 × 3 round the square: the lesser of 4 taps and the squares dug |
-  | 3 | 150 | the same, the lesser of 3 and the squares dug |
-  | 4 | 165 | the same, the lesser of 2 and the squares dug |
-  | 5 | [Default] 180 | the same, the lesser of [Default] 2 and the squares dug |
-  | 6 | [Default] 200 | the same, [Default] 1 tap for the whole 3 × 3 |
+  | 1 | 125 | digs the 3 × 3 round the square: the lesser of [Default] 8 taps and the squares dug (owner, after the 0.30.0 build: a miner "did not ... make long tap mining less expensive"; until engine 0.31.0, 1 tap a square) |
+  | 2 | 135 | digs the 3 × 3 round the square: the lesser of [Default] 7 taps and the squares dug |
+  | 3 | 150 | the same, the lesser of [Default] 6 and the squares dug |
+  | 4 | 165 | the same, the lesser of [Default] 5 and the squares dug |
+  | 5 | [Default] 180 | the same, the lesser of [Default] 4 and the squares dug |
+  | 6 | [Default] 200 | the same, the lesser of [Default] 3 and the squares dug |
+
+  Until engine 0.60.0 the caps were the owner's 5, 4, 3, 2 and the [Default] 2, 1: a full crew dug 9 blocks a tap, 1,800 a shift, and reached the bottom of the cube by about shift 45 (owner, at shift 49: "already hitting depth 32 and looting the ruins"). Now at most 3 a tap, 600 a shift (decision note 0134).
 
   The long-press dig mines each square of the 3 × 3 whose tap would mine it, row by row, exactly as taps would (yields, water, gas, dragons); a square whose tap would do anything else is left alone. It needs as many taps as it costs. A long press always digs (owner, after the 0.21.0 build: "Long press should always be mine everything possible in 3 by 3 at the expense of one move for each square dug unless you have hired miners"); a camp is placed from ⊕ Place. On screen the dig happens on release (owner, after the 0.22.0 build: "Long press, it highlights squares that will get dug and tells you cost. Release and it digs."): while held, the squares it would dig are washed orange, the 3 × 3 is outlined, its cost shows above it (⚡N, red if the shift has too few taps) and in the hint; letting go off the map, or a second finger, digs nothing.
 

@@ -386,15 +386,26 @@ export const FRONTIER_MINERS = {
     // The first miner caps the dig too ([Default] 5; owner, after the 0.30.0
     // build: a miner "did not ... make long tap mining less expensive").
     // Until engine 0.31.0 it had no cap. The owner's own: 4, 3, 2.
-    { taps: 125, areaCost: 5 },
-    { taps: 135, areaCost: 4 },
-    { taps: 150, areaCost: 3 },
-    { taps: 165, areaCost: 2 },
+    // The dig's caps were 5, 4, 3, 2, 2, 1 until engine 0.60.0 (owner, at
+    // shift 49 of a run, "already hitting depth 32 and looting the ruins";
+    // asked, "a mix", "I like pricier miners"): a full crew dug 9 blocks a
+    // tap, 1,800 a shift. Now [Default] 8 to 3: at most 3 blocks a tap.
+    { taps: 125, areaCost: 8 },
+    { taps: 135, areaCost: 7 },
+    { taps: 150, areaCost: 6 },
+    { taps: 165, areaCost: 5 },
     // The fifth and sixth (owner, on build 294; the numbers are [Default]): the
     // fifth adds taps only, the sixth digs a whole 3 x 3 for 1 tap.
-    { taps: 180, areaCost: 2 },
-    { taps: 200, areaCost: 1 },
+    { taps: 180, areaCost: 4 },
+    { taps: 200, areaCost: 3 },
   ] as { taps: number; areaCost: number | null }[],
+  /**
+   * Each miner costs this many coins more than the last (owner, at shift 49:
+   * "I like pricier miners"; [Default]): the market's price is the first's,
+   * so 200, 300, 400, 500, 600 and 700 coins, 2,700 for six (it was 1,200).
+   * One is hired at a time.
+   */
+  priceStep: 100,
 };
 
 export interface FrontierCropDef {

@@ -13,6 +13,8 @@ import {
   digAreaPlan,
   digAreaRefusal,
   frontierAct,
+  lotNow,
+  mostLots,
   previewTap,
   tapsPerShift,
   tradeRefusal,
@@ -34,22 +36,31 @@ const withMiners = (n: number, extra: Record<string, number> = {}): FrontierStat
   world({ inventory: { [FRONTIER_MINERS.item]: n, ...extra } });
 
 describe('miners', () => {
-  it('are hired at the market for their salary, up to FRONTIER_MINERS.most', () => {
+  it('are hired one at a time, each 100 coins dearer than the last, up to FRONTIER_MINERS.most', () => {
+    // Owner, at shift 49 of a run: "I like pricier miners". 200, 300, ... 700.
     const lot = FRONTIER_MARKET.buyPrices.find((l) => l.item === FRONTIER_MINERS.item);
-    expect(lot).toBeDefined();
-    const market = (n: number): FrontierState => ({
-      ...world({ inventory: { coin: 1000, [FRONTIER_MINERS.item]: n } }),
+    expect(lot?.coins).toBe(200);
+    expect(FRONTIER_MINERS.priceStep).toBe(100);
+    const market = (n: number, coin = 5000): FrontierState => ({
+      ...world({ inventory: { coin, [FRONTIER_MINERS.item]: n } }),
       shift: 10,
       marketOpen: true,
     });
-    const hired = act(market(0), { kind: 'buy', item: FRONTIER_MINERS.item, lots: 2 });
-    expect(hired.inventory.get(FRONTIER_MINERS.item)).toBe(2);
-    expect(hired.inventory.get('coin')).toBe(1000 - 2 * (lot?.coins ?? 0));
+    const one = act(market(0), { kind: 'buy', item: FRONTIER_MINERS.item, lots: 1 });
+    expect(one.inventory.get('coin')).toBe(5000 - 200);
+    const two = act(one, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 1 });
+    expect(two.inventory.get(FRONTIER_MINERS.item)).toBe(2);
+    expect(two.inventory.get('coin')).toBe(5000 - 200 - 300);
+    expect(lotNow(market(5), 'buy', FRONTIER_MINERS.item)?.coins).toBe(700);
+    // One at a time.
+    expect(tradeRefusal(market(0), 'buy', FRONTIER_MINERS.item, 2)).toBe('lots');
+    expect(mostLots(market(0), 'buy', FRONTIER_MINERS.item)).toBe(1);
+    // The fourth costs 500: 499 coins are not enough.
+    expect(tradeRefusal(market(3, 499), 'buy', FRONTIER_MINERS.item, 1)).toBe('cost');
+    expect(tradeRefusal(market(3, 500), 'buy', FRONTIER_MINERS.item, 1)).toBe(null);
     // Up to 6 (owner, on build 294: "two more levels of available miner hires"; it was 4).
     expect(FRONTIER_MINERS.most).toBe(6);
     expect(FRONTIER_MINERS.levels.length).toBe(6);
-    expect(tradeRefusal(market(4), 'buy', FRONTIER_MINERS.item, 2)).toBe(null);
-    expect(tradeRefusal(market(5), 'buy', FRONTIER_MINERS.item, 2)).toBe('lots');
     expect(tradeRefusal(market(6), 'buy', FRONTIER_MINERS.item, 1)).toBe('owned');
     // Never sold.
     expect(FRONTIER_MARKET.sellPrices.some((l) => l.item === FRONTIER_MINERS.item)).toBe(false);
@@ -65,9 +76,10 @@ describe('miners', () => {
       180,
       200,
     ]);
-    // The long-press dig of a 3 x 3 costs at most 5, 4, 3, 2, 2 and 1 taps.
+    // The long-press dig of a 3 x 3 costs at most 8, 7, 6, 5, 4 and 3 taps
+    // (engine 0.60.0; it was 5, 4, 3, 2, 2 and 1).
     expect([1, 2, 3, 4, 5, 6].map((n) => areaCost(new Map([['miner', n]])))).toEqual([
-      5, 4, 3, 2, 2, 1,
+      8, 7, 6, 5, 4, 3,
     ]);
     const night = act(withMiners(3, { wood: 9, apple: 9 }), { kind: 'endShift' });
     expect(night.tapsLeft).toBe(150);
@@ -85,8 +97,8 @@ describe('miners', () => {
     };
     const one = act(market, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 1 });
     expect(one.tapsLeft).toBe(90 + (125 - FRONTIER_SHIFT.taps));
-    const three = act(one, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 2 });
-    expect(three.tapsLeft).toBe(90 + (150 - FRONTIER_SHIFT.taps));
+    const two = act(one, { kind: 'buy', item: FRONTIER_MINERS.item, lots: 1 });
+    expect(two.tapsLeft).toBe(90 + (135 - FRONTIER_SHIFT.taps));
     // Anything else bought changes no taps.
     const wood = act(market, { kind: 'buy', item: 'wood', lots: 1 });
     expect(wood.tapsLeft).toBe(90);
@@ -123,12 +135,12 @@ describe('the long-press dig of a 3 x 3', () => {
 
   it('digs every diggable square once, for the lesser of the crew cost and the squares dug', () => {
     // The first miner too (owner, after the 0.30.0 build: buying a miner did
-    // not "make long tap mining less expensive"): 5, then the owner's 4, 3, 2.
+    // not "make long tap mining less expensive"): 8, 7, 6, 5 since engine 0.60.0.
     for (const [n, cost] of [
-      [1, 5],
-      [2, 4],
-      [3, 3],
-      [4, 2],
+      [1, 8],
+      [2, 7],
+      [3, 6],
+      [4, 5],
     ] as const) {
       const w = withMiners(n);
       const out = act(w, { kind: 'digArea', ...C });
@@ -150,7 +162,7 @@ describe('the long-press dig of a 3 x 3', () => {
     expect(plan.done).toBe(true);
     const dug = plan.state.mined;
     expect(dug).toBeLessThan(9);
-    expect(plan.state.tapsLeft).toBe(w.tapsLeft - Math.min(4, dug));
+    expect(plan.state.tapsLeft).toBe(w.tapsLeft - Math.min(7, dug));
     expect(depthAt(plan.state.cube, MID + 1, MID + 1)).toBe(0); // the camp's ground
   });
 
@@ -173,10 +185,10 @@ describe('the long-press dig of a 3 x 3', () => {
     ]);
     expect(plan.dug.length).toBe(6);
     expect(plan.pickedApple).toBe(true);
-    // The miners' cap covers the whole press: 4 taps with 2 miners.
-    expect(plan.cost).toBe(4);
+    // The miners' cap covers the whole press: 7 taps with 2 miners.
+    expect(plan.cost).toBe(7);
     const out = act(w, { kind: 'digArea', ...C });
-    expect(out.tapsLeft).toBe(w.tapsLeft - 4);
+    expect(out.tapsLeft).toBe(w.tapsLeft - 7);
     expect(out.inventory.get('grass')).toBeGreaterThan(0);
     expect(out.inventory.get('wood')).toBeGreaterThan(0);
     expect(out.inventory.get('apple')).toBe(1); // one pick, as one tap

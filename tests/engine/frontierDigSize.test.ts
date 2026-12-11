@@ -45,12 +45,12 @@ describe('the area a dig covers', () => {
 describe('the miners’ cap, scaled with the area', () => {
   it('is the 3 x 3 cap for 9 squares, scaled and rounded up, at least 1', () => {
     const two = new Map([[FRONTIER_MINERS.item, 2]]);
-    expect(areaCost(two)).toBe(4);
-    expect(areaCostFor(two, 9)).toBe(4);
-    expect(areaCostFor(two, 25)).toBe(12); // 4 x 25 / 9 = 11.1
-    expect(areaCostFor(two, 49)).toBe(22); // 4 x 49 / 9 = 21.8
+    expect(areaCost(two)).toBe(7);
+    expect(areaCostFor(two, 9)).toBe(7);
+    expect(areaCostFor(two, 25)).toBe(20); // 7 x 25 / 9 = 19.4
+    expect(areaCostFor(two, 49)).toBe(39); // 7 x 49 / 9 = 38.1
     expect(areaCostFor(two, 1)).toBe(1);
-    expect(areaCostFor(new Map([[FRONTIER_MINERS.item, 6]]), 49)).toBe(6);
+    expect(areaCostFor(new Map([[FRONTIER_MINERS.item, 6]]), 49)).toBe(17); // 3 x 49 / 9 = 16.3
     expect(areaCostFor(new Map(), 49)).toBeNull();
   });
 });
@@ -75,11 +75,11 @@ describe('a dragged dig', () => {
     expect(depthAt(out.state.cube, from.x, from.y - 1)).toBe(0);
   });
 
-  it('costs the scaled cap with miners: 2 miners dig 8 squares for 4 taps', () => {
-    const w = withMiners(2);
+  it('costs the scaled cap with miners: 6 miners dig 8 squares for 3 taps', () => {
+    const w = withMiners(6);
     const out = frontierAct(w, { kind: 'digArea', ...from, to });
     expect(out.done).toBe(true);
-    expect(out.state.tapsLeft).toBe(w.tapsLeft - 4); // 4 x 8 / 9 = 3.6, so 4
+    expect(out.state.tapsLeft).toBe(w.tapsLeft - 3); // 3 x 8 / 9 = 2.7, so 3
   });
 
   it('of one square digs just that square, for 1 tap', () => {

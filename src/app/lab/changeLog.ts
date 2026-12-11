@@ -20,12 +20,14 @@ export interface ChangeLogEntry {
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
     version: '0.60.0',
-    title: 'Drag to size a dig',
+    title: 'Drag to size a dig, and pricier miners',
     points: [
       'Hold a square, then drag: the dig grows from it to your finger, up to 7 × 7. Release to dig.',
       'Held still, a long press digs the 3 × 3 round it, as before.',
       'Miners cap a bigger dig higher and a smaller one lower: their 3 × 3 cap, scaled by the squares.',
       'Letting go of a dig outside the map now always digs nothing.',
+      'Miners cost more: 200 coins for the first, then 100 more for each next one. Hired one at a time.',
+      'Miners make a long-press dig cheaper, but less than before: a 3 × 3 for at most 8 down to 3 taps.',
     ],
   },
   {

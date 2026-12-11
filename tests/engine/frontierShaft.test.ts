@@ -102,9 +102,9 @@ describe('the deep camp’s second level', () => {
   it('costs the miners’ cap with miners, and is refused with too few taps', () => {
     const w = pit(3, true, { miner: 2 });
     const plan = sinkPlan(w, 2);
-    expect('cost' in plan && plan.cost).toBe(4);
-    expect(sinkRefusal({ ...w, tapsLeft: 3 }, 2)).toBe('noTaps');
-    expect(frontierAct({ ...w, tapsLeft: 3 }, { kind: 'sinkCamp', id: 2 }).done).toBe(false);
+    expect('cost' in plan && plan.cost).toBe(7);
+    expect(sinkRefusal({ ...w, tapsLeft: 6 }, 2)).toBe('noTaps');
+    expect(frontierAct({ ...w, tapsLeft: 6 }, { kind: 'sinkCamp', id: 2 }).done).toBe(false);
   });
 
   it('cannot go more than a level below the floor round it', () => {

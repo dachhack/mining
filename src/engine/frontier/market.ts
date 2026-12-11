@@ -95,12 +95,19 @@ export function lotIsOpen(state: FrontierState, lot: FrontierLot): boolean {
  * trend (trends.ts): selling, demand up pays FRONTIER_TRENDS.upSellTimes
  * times the coins, and demand down takes downSellTimes times the goods for
  * the same coins. Buying, demand up costs upBuyTimes times the coins
- * (owner: "just price those items higher"); otherwise the usual price.
+ * (owner: "just price those items higher"); otherwise the usual price. A
+ * miner costs FRONTIER_MINERS.priceStep more for each already hired.
  * `null` if the market does not trade it.
  */
 export function lotNow(state: FrontierState, side: TradeSide, item: string): FrontierLot | null {
-  const lot = marketLot(side, item);
-  if (lot === null) return lot;
+  const base = marketLot(side, item);
+  if (base === null) return base;
+  // Each miner costs FRONTIER_MINERS.priceStep more than the last (owner: "I like pricier miners").
+  const hired = state.inventory.get(FRONTIER_MINERS.item) ?? 0;
+  const lot =
+    side === 'buy' && item === FRONTIER_MINERS.item
+      ? { ...base, coins: base.coins + FRONTIER_MINERS.priceStep * hired }
+      : base;
   const trend = trendOf(state, item);
   if (side === 'buy') {
     return trend === 'up' ? { ...lot, coins: lot.coins * FRONTIER_TRENDS.upBuyTimes } : lot;
@@ -118,7 +125,8 @@ export function lotNow(state: FrontierState, side: TradeSide, item: string): Fro
  *   `fromLevel` (the tools, from level 3), or once a tier-1 contract is
  *   done for a lot `afterTier1` (the camp kit, wood and apples);
  * - 'lots': `lots` is not a whole number of 1 or more, or more than 1 of an
- *   item a second of which adds nothing (FRONTIER_MARKET.uselessWhenHeld);
+ *   item a second of which adds nothing (FRONTIER_MARKET.uselessWhenHeld),
+ *   or more than 1 miner (each costs more than the last);
  * - 'owned': buying, the store already holds an item that makes another of
  *   it useless (FRONTIER_MARKET.uselessWhenHeld: a tool, the sword);
  * - 'cost': the store does not hold what the trade takes (the items to
@@ -139,14 +147,9 @@ export function tradeRefusal(
   if (!Number.isInteger(lots) || lots < 1) return 'lots';
   if (side === 'buy' && ownsUseful(state, item)) return 'owned';
   if (side === 'buy' && item in FRONTIER_MARKET.uselessWhenHeld && lots > 1) return 'lots';
-  // No more miners than the crew holds (FRONTIER_MINERS.most).
-  if (
-    side === 'buy' &&
-    item === FRONTIER_MINERS.item &&
-    (state.inventory.get(item) ?? 0) + lots > FRONTIER_MINERS.most
-  ) {
-    return 'lots';
-  }
+  // One miner at a time, since each costs more than the last, and no more
+  // than the crew holds (FRONTIER_MINERS.most).
+  if (side === 'buy' && item === FRONTIER_MINERS.item && lots > 1) return 'lots';
   const given = tradeOf(side, lot, lots).give;
   if (!canAfford(state.inventory, [given])) return 'cost';
   return null;
@@ -216,7 +219,8 @@ export function mostLots(state: FrontierState, side: TradeSide, item: string): n
     return ownsUseful(state, item) ? 0 : Math.min(most, 1);
   }
   if (side === 'buy' && item === FRONTIER_MINERS.item) {
-    return Math.max(0, Math.min(most, FRONTIER_MINERS.most - (state.inventory.get(item) ?? 0)));
+    // One at a time: each costs more than the last.
+    return ownsUseful(state, item) ? 0 : Math.min(most, 1);
   }
   return most;
 }
