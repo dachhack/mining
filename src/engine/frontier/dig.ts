@@ -21,19 +21,60 @@
 // water pocket it opens floods, and a gas pocket may explode. A single tap
 // is careful and does neither.
 //
+// Any size (owner, after the 0.59.0 build: "Let's let the user select the
+// size mined with long press"): dragged, the press digs the rectangle from
+// the pressed square to `to`, each side at most FRONTIER_DIG_AREA.maxSide.
+// Without `to` it is the 3 x 3 round (x, y), as before. The miners' cap
+// scales with the area (`areaCostFor`).
+//
 // The numbers are in src/data/frontier.ts.
 
+import { FRONTIER_DIG_AREA } from '../../data/frontier';
 import { areaCost } from './crew';
 import { frontierTap, previewTap } from './tap';
 import type { FrontierState } from './state';
 
-/** The squares of the 3 x 3 centred on (x, y), row by row. */
-function threeByThree(x: number, y: number): { x: number; y: number }[] {
+/** The other corner of a dragged dig: the square the finger is over. */
+export interface DigCorner {
+  x: number;
+  y: number;
+}
+
+/**
+ * The squares a dig covers, row by row: without `to`, the 3 x 3 centred on
+ * (x, y); with it, every square of the rectangle with corners (x, y) and
+ * `to`. Squares off the map are listed too; a tap on one does nothing.
+ */
+export function digSquares(x: number, y: number, to?: DigCorner): { x: number; y: number }[] {
+  const left = to === undefined ? x - 1 : Math.min(x, to.x);
+  const right = to === undefined ? x + 1 : Math.max(x, to.x);
+  const top = to === undefined ? y - 1 : Math.min(y, to.y);
+  const bottom = to === undefined ? y + 1 : Math.max(y, to.y);
   const squares: { x: number; y: number }[] = [];
-  for (let dy = -1; dy <= 1; dy += 1) {
-    for (let dx = -1; dx <= 1; dx += 1) squares.push({ x: x + dx, y: y + dy });
+  for (let sy = top; sy <= bottom; sy += 1) {
+    for (let sx = left; sx <= right; sx += 1) squares.push({ x: sx, y: sy });
   }
   return squares;
+}
+
+/** True if a side of the dig is longer than FRONTIER_DIG_AREA.maxSide. */
+export function digTooBig(x: number, y: number, to?: DigCorner): boolean {
+  if (to === undefined) return false;
+  return (
+    Math.abs(to.x - x) + 1 > FRONTIER_DIG_AREA.maxSide ||
+    Math.abs(to.y - y) + 1 > FRONTIER_DIG_AREA.maxSide
+  );
+}
+
+/**
+ * The most a dig of `squares` squares costs with the miners in `inventory`,
+ * or `null` for no cap (a tap a square): the 3 x 3's `areaCost`, scaled by
+ * the area and rounded up, at least 1 (owner: "Scale with the area").
+ */
+export function areaCostFor(inventory: Map<string, number>, squares: number): number | null {
+  const cap = areaCost(inventory);
+  if (cap === null) return null;
+  return Math.max(1, Math.ceil((cap * squares) / FRONTIER_DIG_AREA.capSquares));
 }
 
 /** What a dig of a 3 x 3 met: the squares water flooded, the gas pockets that exploded or vented, and the squares blown and set on fire. */
@@ -61,16 +102,17 @@ export interface DigPlan {
   hazards: DigHazards;
 }
 
-/** What a long press on the 3 x 3 round (x, y) would do: see `DigPlan`. */
-export function digAreaPlan(state: FrontierState, x: number, y: number): DigPlan {
+/** What a long press on the 3 x 3 round (x, y), or dragged to `to`, would do: see `DigPlan`. */
+export function digAreaPlan(state: FrontierState, x: number, y: number, to?: DigCorner): DigPlan {
+  const area = digSquares(x, y, to);
   // Without the miners' discount, a tap a square.
-  const most = areaCost(state.inventory) ?? Infinity;
+  const most = areaCostFor(state.inventory, area.length) ?? Infinity;
   let next = state;
   const dug: { x: number; y: number }[] = [];
   const taken: { x: number; y: number }[] = [];
   let pickedApple = false;
   const hazards: DigHazards = { flooded: [], exploded: 0, vented: 0, blown: [], fires: [] };
-  for (const sq of threeByThree(x, y)) {
+  for (const sq of area) {
     const kind = previewTap(next, sq.x, sq.y).kind;
     if (kind !== 'mined' && kind !== 'harvested') continue;
     // Not careful: a long press can flood and set off gas (tap.ts).
@@ -106,21 +148,29 @@ export function digAreaPlan(state: FrontierState, x: number, y: number): DigPlan
 }
 
 /**
- * Why the 3 x 3 round (x, y) cannot be dug now, or `null` if it can:
+ * Why the 3 x 3 round (x, y), or the area dragged to `to`, cannot be dug now,
+ * or `null` if it can:
+ * - 'tooBig': a side is longer than FRONTIER_DIG_AREA.maxSide;
  * - 'nothing': no square of it can be mined now, and nothing on it can be gathered;
  * - 'noTaps': fewer taps are left than it would cost.
  */
-export type DigAreaRefusal = 'nothing' | 'noTaps';
+export type DigAreaRefusal = 'tooBig' | 'nothing' | 'noTaps';
 
-export function digAreaRefusal(state: FrontierState, x: number, y: number): DigAreaRefusal | null {
-  const plan = digAreaPlan(state, x, y);
+export function digAreaRefusal(
+  state: FrontierState,
+  x: number,
+  y: number,
+  to?: DigCorner,
+): DigAreaRefusal | null {
+  if (digTooBig(x, y, to)) return 'tooBig';
+  const plan = digAreaPlan(state, x, y, to);
   if (plan.dug.length + plan.taken.length === 0) return 'nothing';
   return state.tapsLeft < plan.cost ? 'noTaps' : null;
 }
 
-/** Dig the 3 x 3 round (x, y), paying its taps. If `digAreaRefusal` says no, the very same state comes back. */
-export function digArea(state: FrontierState, x: number, y: number): FrontierState {
-  if (digAreaRefusal(state, x, y) !== null) return state;
-  const plan = digAreaPlan(state, x, y);
+/** Dig the 3 x 3 round (x, y), or the area dragged to `to`, paying its taps. If `digAreaRefusal` says no, the very same state comes back. */
+export function digArea(state: FrontierState, x: number, y: number, to?: DigCorner): FrontierState {
+  if (digAreaRefusal(state, x, y, to) !== null) return state;
+  const plan = digAreaPlan(state, x, y, to);
   return { ...plan.state, tapsLeft: state.tapsLeft - plan.cost };
 }

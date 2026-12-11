@@ -29,7 +29,11 @@ export function tapsPerShift(inventory: Map<string, number>): number {
     : (FRONTIER_MINERS.levels[n - 1]?.taps ?? FRONTIER_SHIFT.taps);
 }
 
-/** The most a long-press dig of a 3 x 3 costs with the miners in `inventory`, or `null` for no cap (a tap a square). */
+/**
+ * The most a long-press dig of a 3 x 3 costs with the miners in `inventory`,
+ * or `null` for no cap (a tap a square). For an area of another size see
+ * `areaCostFor` (dig.ts).
+ */
 export function areaCost(inventory: Map<string, number>): number | null {
   const n = minersHeld(inventory);
   return n === 0 ? null : (FRONTIER_MINERS.levels[n - 1]?.areaCost ?? null);

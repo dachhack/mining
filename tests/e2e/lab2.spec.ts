@@ -782,7 +782,7 @@ test('holding a lit square digs the 3 x 3 round it, a tap a square without miner
   await expect(page.getByTestId('lab-hint')).toContainText(`for ${plan.cost} taps`);
 });
 
-test('a held dig follows the finger, and dragging off the map lets go without digging', async ({
+test('a held dig is sized by a drag (up to 7 a side), and dragging off the map lets go without digging', async ({
   page,
 }) => {
   const canvas = await openLab2(page);
@@ -796,14 +796,18 @@ test('a held dig follows the finger, and dragging off the map lets go without di
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.clock.runFor(800);
-  const keys = (sq: Square): string =>
-    digAreaPlan(state, sq.x, sq.y)
+  const keys = (sq: Square, to?: Square): string =>
+    digAreaPlan(state, sq.x, sq.y, to)
       .dug.map((d) => `${d.x},${d.y}`)
       .join(' ');
   await expect(canvas).toHaveAttribute('data-dig-preview', keys(first));
-  // Slide: the 3 x 3 follows.
+  // Dragged: the rectangle from the held square to the finger, brought in to
+  // 7 a side (owner, after the 0.59.0 build: "Drag to size"). It was 6 away, so 7 squares.
   await page.mouse.move(b.x, b.y, { steps: 4 });
-  await expect(canvas).toHaveAttribute('data-dig-preview', keys(second));
+  await expect(canvas).toHaveAttribute('data-dig-preview', keys(first, second));
+  // Back on the held square: the 3 x 3 round it again.
+  await page.mouse.move(a.x, a.y, { steps: 4 });
+  await expect(canvas).toHaveAttribute('data-dig-preview', keys(first));
   // Off the map: nothing marked, and letting go digs nothing.
   const box = await canvas.boundingBox();
   if (box === null) throw new Error('no map');

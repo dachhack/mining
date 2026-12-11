@@ -87,7 +87,7 @@ import { APPLE_TREE, MAPLE_TREE, NO_FEATURE, TREE, cropOf } from '../src/engine/
  * an apple sapling on square X,Y), "buildPen ID", "penIn ID" or "penOut ID"
  * (a pen at camp ID, an animal into it or out of it), "takeContract ID"
  * (a contract from today's board), "deliver ID", "dropContract ID", or
- * "placeDeep X,Y" (a deep camp), "hire X,Y worker|horse" (at a work camp), "digArea X,Y" (the miners dig a 3 x 3), "fillSquare X,Y" (a block of dirt on a dug
+ * "placeDeep X,Y" (a deep camp), "hire X,Y worker|horse" (at a work camp), "digArea X,Y" (a long press digs the 3 x 3 round X,Y; "digArea X,Y X2,Y2" the rectangle to X2,Y2), "fillSquare X,Y" (a block of dirt on a dug
  * square), "build KIND X,Y" (a saw house or a sugar shack), or
  * "closeMarket" (the market closes and the day starts),
  * "endRound" (a round of an encounter ends: encounters.ts).
@@ -206,6 +206,10 @@ export function actionOf(step: FrontierStep): FrontierAction {
   // "loadSmelter ID ORE": load camp ID's smelter with raw ore ORE (and coal).
   if (verb === 'loadSmelter' && arg !== undefined && third !== undefined) {
     return { kind: 'loadSmelter', id: Number(arg), ore: third };
+  }
+  // "digArea X,Y X2,Y2": a dragged dig, the rectangle from X,Y to X2,Y2 (dig.ts).
+  if (verb === 'digArea' && arg !== undefined && third !== undefined) {
+    return { kind: 'digArea', ...squareOf(arg), to: squareOf(third) };
   }
   if (
     (verb === 'tap' ||

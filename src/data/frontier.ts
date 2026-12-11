@@ -352,6 +352,20 @@ export const FRONTIER_FOODS: ItemStack[] = [
 
 /** A grain or vegetable grown from seed (FRONTIER_CROPS). */
 /**
+ * The long-press dig's size (owner, after the 0.59.0 build: "Let's let the
+ * user select the size mined with long press"; asked, "Drag to size", "Up to
+ * 7x7", and the miners' cap "Scale with the area"). Held still, a press digs
+ * the 3 x 3 round it as before; dragged, it digs the rectangle from the
+ * pressed square to the finger, each side at most `maxSide` squares. The
+ * miners' `areaCost` is the cap for `capSquares` squares (a 3 x 3); an area
+ * of n squares is capped at areaCost x n / capSquares, rounded up, at least 1.
+ */
+export const FRONTIER_DIG_AREA = {
+  maxSide: 7,
+  capSquares: 9,
+};
+
+/**
  * Miners (owner, after the 0.20.0 build: "Let's add miners to the market.
  * You can hire a miner to add to the crew. You just pay them a annual salary
  * when you hire them. They just need food upkeep."). A miner is hired at the

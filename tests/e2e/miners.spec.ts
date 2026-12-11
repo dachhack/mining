@@ -79,6 +79,49 @@ test('with 2 miners, a long press digs the 3 x 3 round the square, for 4 taps', 
   await expect(page.getByTestId('lab2-tray')).not.toHaveAttribute('data-mode', 'placing');
 });
 
+test('a long press dragged sizes the dig: the rectangle from the held square to the finger', async ({
+  page,
+}) => {
+  // Owner, after the 0.59.0 build: "Let's let the user select the size mined
+  // with long press"; asked, "Drag to size".
+  const start: FrontierState = {
+    ...createFrontier(110),
+    inventory: new Map([[FRONTIER_MINERS.item, 2]]),
+  };
+  const camp = start.camps[0] ?? { x: 0, y: 0 };
+  // A held square near the camp whose 4 x 2 to the south-east has the most to dig.
+  let best: { x: number; y: number; n: number } | null = null;
+  for (let dy = -6; dy <= 5; dy += 1) {
+    for (let dx = -6; dx <= 3; dx += 1) {
+      const x = camp.x + dx;
+      const y = camp.y + dy;
+      const n = digAreaPlan(start, x, y, { x: x + 3, y: y + 1 }).dug.length;
+      if (best === null || n > best.n) best = { x, y, n };
+    }
+  }
+  if (best === null || best.n < 4) throw new Error('a 4 x 2 with 4 or more squares to dig');
+  const to = { x: best.x + 3, y: best.y + 1 };
+  const plan = digAreaPlan(start, best.x, best.y, to);
+  const canvas = await openGame(page, start);
+  const taps = Number(await page.getByTestId('lab2-hud').getAttribute('data-taps'));
+  const at = await pointOf(canvas, best.x, best.y);
+  const end = await pointOf(canvas, to.x, to.y);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  // Held still: the 3 x 3 round it, and how to size it.
+  await expect(page.getByTestId('lab-hint')).toContainText('Drag to size it');
+  await page.mouse.move(end.x, end.y, { steps: 6 });
+  await expect(canvas).toHaveAttribute(
+    'data-dig-preview',
+    plan.dug.map((d) => `${d.x},${d.y}`).join(' '),
+  );
+  await expect(page.getByTestId('lab-hint')).toContainText('(4 × 2)');
+  await page.mouse.up();
+  await expect(page.getByTestId('lab-dug')).toHaveAttribute('data-count', String(best.n));
+  await expect(page.getByTestId('lab2-hud')).toHaveAttribute('data-taps', String(taps - plan.cost));
+});
+
 test('a tap on a planted sapling pulls it up, back into the store, and digs nothing', async ({
   page,
 }) => {

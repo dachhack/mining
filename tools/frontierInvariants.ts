@@ -88,6 +88,7 @@ import {
   FRONTIER_CONTRACTS,
   FRONTIER_DEEP_CAMP,
   FRONTIER_DEFENSE,
+  FRONTIER_DIG_AREA,
   FRONTIER_DRAGON,
   FRONTIER_BARRACKS,
   TROOP_KINDS,
@@ -159,12 +160,31 @@ export function checkStep(
   // for the lesser of the crew's cost and the squares dug.
   if (verb === 'digArea' && outcome.done) {
     const [cx, cy] = (step.split(' ')[1] ?? '').split(',').map(Number);
-    const plan = digAreaPlan(before, cx ?? -1, cy ?? -1);
-    // A tap a square, or with 2 or more miners their cap (crew.ts).
-    const most = areaCost(before.inventory) ?? Infinity;
+    // A dragged dig names its other corner (dig.ts).
+    const corner = step.split(' ')[2];
+    const to =
+      corner === undefined
+        ? undefined
+        : { x: Number(corner.split(',')[0]), y: Number(corner.split(',')[1]) };
+    const plan = digAreaPlan(before, cx ?? -1, cy ?? -1, to);
+    // A tap a square, or with miners their cap (crew.ts), scaled by the area's
+    // squares as a share of a 3 x 3, rounded up, at least 1: worked out here.
+    const squares =
+      to === undefined ? 9 : (Math.abs(to.x - (cx ?? 0)) + 1) * (Math.abs(to.y - (cy ?? 0)) + 1);
+    const cap3 = areaCost(before.inventory);
+    const most =
+      cap3 === null
+        ? Infinity
+        : Math.max(1, Math.ceil((cap3 * squares) / FRONTIER_DIG_AREA.capSquares));
+    if (
+      to !== undefined &&
+      (Math.abs(to.x - (cx ?? 0)) >= FRONTIER_DIG_AREA.maxSide ||
+        Math.abs(to.y - (cy ?? 0)) >= FRONTIER_DIG_AREA.maxSide)
+    )
+      say('dug an area wider than the largest');
     // What it gathers from the surface counts as a square too (engine 0.32.0).
     const acted = plan.dug.length + plan.taken.length;
-    if (acted === 0) say('dug a 3 x 3 that had nothing to dig or gather');
+    if (acted === 0) say('dug an area that had nothing to dig or gather');
     if (plan.cost !== Math.min(most, acted)) say(`a dig cost ${plan.cost}`);
     if (after.tapsLeft !== before.tapsLeft - plan.cost)
       say(`taps went from ${before.tapsLeft} to ${after.tapsLeft} for a dig costing ${plan.cost}`);

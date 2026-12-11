@@ -71,7 +71,7 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   },
   {
     id: 'hold',
-    text: 'Press and hold a square: it shows the 3×3 it will dig and the cost. Let go to dig.',
+    text: 'Press and hold a square: it shows the 3×3 it will dig and the cost. Drag to make it bigger or smaller. Let go to dig.',
     done: (f) => f.dugArea,
   },
   {
@@ -161,7 +161,7 @@ export function tipsDue(facts: TutorialFacts, seen: string[]): string[] {
  * tutorial"): general advice, one at a time, in this order, round and round.
  */
 export const ROTATING_TIPS: string[] = [
-  'Press and hold a square to dig the 3×3 round it. With miners the whole dig costs only a few taps.',
+  'Press and hold a square to dig the 3×3 round it, or drag to size the dig, up to 7×7. With miners it costs only a few taps.',
   'A single tap is careful: it never floods and never sets off gas. A long-press dig is fast, but it can do both.',
   'Each night costs wood, and food every other night. Going short costs taps the next shift, so keep a little of both.',
   'A better camp brings the market more often, and you can hold as many contracts as your best camp’s level.',

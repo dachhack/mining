@@ -92,7 +92,7 @@ import {
   upgradeRefusal as engineUpgradeRefusal,
 } from '../../engine';
 import type { TroopKind } from '../../data/frontier';
-import type { DigHazards } from '../../engine/frontier/dig';
+import type { DigCorner, DigHazards } from '../../engine/frontier/dig';
 import type { Prospect } from '../../engine/frontier/prospect';
 import type {
   CampGround,
@@ -927,10 +927,18 @@ export function buildCampBuilding(
 
 // ----- Digging a 3 x 3 with miners (owner, after the 0.20.0 build) -----
 
-/** Why the 3 x 3 round (x, y) cannot be dug now ('over', or the engine's reason), or `null` if it can. */
-export function digAreaRefusal(world: CampWorld, x: number, y: number): string | null {
+/**
+ * Why the 3 x 3 round (x, y), or the rectangle dragged to `to`, cannot be dug
+ * now ('over', or the engine's reason), or `null` if it can.
+ */
+export function digAreaRefusal(
+  world: CampWorld,
+  x: number,
+  y: number,
+  to?: DigCorner,
+): string | null {
   if (world.turn.status !== 'active') return 'over';
-  return engineDigAreaRefusal(toFrontier(world), x, y);
+  return engineDigAreaRefusal(toFrontier(world), x, y, to);
 }
 
 /** The squares a dig of the 3 x 3 round (x, y) would dig, and what it would cost, for the long-press preview. */
@@ -938,6 +946,7 @@ export function digAreaPreview(
   world: CampWorld,
   x: number,
   y: number,
+  to?: DigCorner,
 ): {
   dug: { x: number; y: number }[];
   taken: { x: number; y: number }[];
@@ -945,7 +954,7 @@ export function digAreaPreview(
   cost: number;
   hazards: DigHazards;
 } {
-  const plan = engineDigAreaPlan(toFrontier(world), x, y);
+  const plan = engineDigAreaPlan(toFrontier(world), x, y, to);
   // `hazards`: the water and gas the dig would set off. Shown only after the
   // dig (it says what happened), never before it: it would give the pockets away.
   return {
@@ -957,9 +966,10 @@ export function digAreaPreview(
   };
 }
 
-/** Dig the 3 x 3 round (x, y), for its taps; the very same world if it cannot. */
-export function digCampArea(world: CampWorld, x: number, y: number): CampWorld {
-  return act(world, { kind: 'digArea', x, y }).world;
+/** Dig the 3 x 3 round (x, y), or the rectangle dragged to `to`, for its taps; the very same world if it cannot. */
+export function digCampArea(world: CampWorld, x: number, y: number, to?: DigCorner): CampWorld {
+  return act(world, to === undefined ? { kind: 'digArea', x, y } : { kind: 'digArea', x, y, to })
+    .world;
 }
 
 // ----- Work camps (owner, after the 0.20.0 build) -----
@@ -1340,7 +1350,7 @@ export type CampStep =
   // Set a blasting charge off (owner, at shift 79 of a run).
   | { kind: 'blast'; x: number; y: number }
   // Dig a 3 x 3 with miners (owner, after the 0.20.0 build).
-  | { kind: 'digArea'; x: number; y: number }
+  | { kind: 'digArea'; x: number; y: number; to?: DigCorner }
   // Hire a worker or a horse at a work camp (owner, after the 0.20.0 build).
   | { kind: 'hire'; x: number; y: number; who: 'worker' | 'horse' }
   // End the shift or close the mine (A4).
@@ -1424,7 +1434,7 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
     return hireAtCamp(world, step.x, step.y, step.who);
   }
   if (step.kind === 'digArea') {
-    return digCampArea(world, step.x, step.y);
+    return digCampArea(world, step.x, step.y, step.to);
   }
   if (step.kind === 'fillSquare') {
     return fillCampSquare(world, step.x, step.y);

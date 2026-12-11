@@ -119,7 +119,8 @@ import { minersHeld, tapsPerShift } from './crew';
 import { blast, blastRefusal } from './blast';
 import { removeBuilding, removeBuildingRefusal } from './demolish';
 import { deepUpgradeRefusal, sinkCamp, sinkRefusal, upgradeDeep } from './shaft';
-import { digArea, digAreaPlan, digAreaRefusal } from './dig';
+import { digArea, digAreaPlan, digAreaRefusal, digSquares } from './dig';
+import type { DigCorner } from './dig';
 import { nightOfMushrooms } from './mushrooms';
 import { growCrops } from './crops';
 import { hire, hireRefusal, nightOfWorkers } from './workers';
@@ -194,7 +195,8 @@ export type FrontierAction =
   // Fill square (x, y) with one block of dirt (fill.ts).
   | { kind: 'fillSquare'; x: number; y: number }
   // Dig every diggable square of the 3 x 3 round (x, y), with 2 or more miners (dig.ts).
-  | { kind: 'digArea'; x: number; y: number }
+  // `to`: the other corner of a dragged dig; without it, the 3 x 3 round (x, y) (dig.ts).
+  | { kind: 'digArea'; x: number; y: number; to?: DigCorner }
   // Set a blasting charge off on (x, y): it clears the 5 x 5 round it, for 1 charge and 1 tap (blast.ts).
   | { kind: 'blast'; x: number; y: number }
   // Hire a worker, or a horse, at the work camp on (x, y) (workers.ts).
@@ -737,9 +739,10 @@ export function frontierAct(state: FrontierState, action: FrontierAction): Front
   const at =
     action.kind === 'tap' || action.kind === 'digArea' || action.kind === 'blast' ? action : null;
   const dug: { x: number; y: number }[] = [];
-  if (at !== null) {
-    const reach =
-      action.kind === 'digArea' ? 1 : action.kind === 'blast' ? FRONTIER_BLAST.radius : 0;
+  if (action.kind === 'digArea') {
+    dug.push(...digSquares(action.x, action.y, action.to));
+  } else if (at !== null) {
+    const reach = action.kind === 'blast' ? FRONTIER_BLAST.radius : 0;
     for (let dy = -reach; dy <= reach; dy += 1) {
       for (let dx = -reach; dx <= reach; dx += 1) dug.push({ x: at.x + dx, y: at.y + dy });
     }
@@ -960,15 +963,15 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   }
   if (action.kind === 'digArea') {
     // Its own taps: the lesser of the crew's cost and the squares dug (dig.ts).
-    const why = digAreaRefusal(state, action.x, action.y);
+    const why = digAreaRefusal(state, action.x, action.y, action.to);
     return why === null
       ? {
-          state: digArea(state, action.x, action.y),
+          state: digArea(state, action.x, action.y, action.to),
           done: true,
           refusal: null,
           tap: null,
           report: null,
-          pickedApple: digAreaPlan(state, action.x, action.y).pickedApple,
+          pickedApple: digAreaPlan(state, action.x, action.y, action.to).pickedApple,
         }
       : refused(state, why);
   }

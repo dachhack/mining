@@ -47,6 +47,9 @@ import type { GameState } from './state';
  *        troops that are not hired or fed; state version 44.
  * 0.54.0: after the 371 build: the strike that beats the last marauder ends the raid at once,
  *   with no round left to end.
+ * 0.60.0: after the 0.59.0 build: a long-press dig may be dragged to any rectangle up to
+ *        7 x 7 (the digArea action's `to`), its miners' cap scaled with the area (dig.ts).
+ *        The state's shape is unchanged.
  * 0.59.0: after the 0.58.0 build: a demolished camp's guards, archers and knights move to
  *        the other camps' barracks the player chooses (the demolish action's `homes`; left
  *        out, the nearest with room), and one with no new home gives back half what it was
@@ -152,7 +155,7 @@ import type { GameState } from './state';
  * 0.18.0: after the 0.17.0 build: the axe (3 wood a tree) and the saw house
  *        (1 more wood from each tree in its reach); state version 20.
  */
-export const ENGINE_VERSION = '0.59.0';
+export const ENGINE_VERSION = '0.60.0';
 
 /** What `applyAction` and `endShift` return: the new state and what happened. */
 export interface StepResult {
@@ -626,7 +629,15 @@ export {
 } from './frontier/buildings';
 export { fillSquare, fillSquareRefusal } from './frontier/fill';
 export { areaCost, minersHeld, tapsPerShift } from './frontier/crew';
-export { digArea, digAreaPlan, digAreaRefusal } from './frontier/dig';
+export {
+  areaCostFor,
+  digArea,
+  digAreaPlan,
+  digAreaRefusal,
+  digSquares,
+  digTooBig,
+} from './frontier/dig';
+export type { DigCorner } from './frontier/dig';
 export { blast, blastPlan, blastRefusal } from './frontier/blast';
 export { prospects } from './frontier/prospect';
 export {

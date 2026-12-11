@@ -36,6 +36,7 @@ import {
   HIRED_KINDS,
   TROOP_KINDS,
   FRONTIER_DEFENSE,
+  FRONTIER_DIG_AREA,
   FRONTIER_DEFENSE_MIN_LEVEL,
   FRONTIER_DRAGON,
   FRONTIER_DRILL,
@@ -70,6 +71,7 @@ import {
   isBuildingKind,
   isWorkCamp,
   areaCost,
+  digSquares,
   buildingFootprint,
   campReach,
   campUpkeep,
@@ -234,7 +236,7 @@ import { topBlocksOf } from './labWorld';
 import { APPLE_TREE, GRASS, MAPLE_TREE, NO_FEATURE, TREE, isTree } from './surface';
 import type { Animal } from './surface';
 import { healingOf, readyTroops, troopsAt, troopsOf } from '../../engine';
-import type { FrontierDragon, FrontierTrend, FrontierTroop } from '../../engine';
+import type { DigCorner, FrontierDragon, FrontierTrend, FrontierTroop } from '../../engine';
 import {
   clayTexture,
   drawAnimal,
@@ -1484,12 +1486,17 @@ export function mountCampLab(
   /**
    * A held long press (owner, after the 0.22.0 build: "Long press, it
    * highlights squares that will get dug and tells you cost. Release and it
-   * digs."): the middle of the 3 x 3 under the finger, and the squares a dig
-   * there would dig. `null` when no press is held.
+   * digs."): the square pressed, the other corner if the finger was dragged
+   * off it (owner, after the 0.59.0 build: "Let's let the user select the
+   * size mined with long press"; asked, "Drag to size"), and the squares a
+   * dig there would dig. Without `to` it is the 3 x 3 round (x, y), as
+   * before. `null` when no press is held.
    */
   let held: {
     x: number;
     y: number;
+    /** `undefined`: the 3 x 3 round (x, y), a press held still. */
+    to?: DigCorner | undefined;
     dug: { x: number; y: number }[];
     /** The squares where the press would gather what is on the surface instead (after the 0.31.0 build). */
     taken: { x: number; y: number }[];
@@ -3415,7 +3422,7 @@ export function mountCampLab(
     ctx.restore();
   }
 
-  /** A held long press: the squares it would dig washed orange, and the 3 x 3 outlined. */
+  /** A held long press: the squares it would dig washed orange, and its area outlined. */
   function drawDigPreview(
     ctx: CanvasRenderingContext2D,
     at: NonNullable<typeof held>,
@@ -3433,28 +3440,34 @@ export function mountCampLab(
       const { px, py } = toPx(sq.x, sq.y);
       ctx.fillRect(px, py, c, c);
     }
-    const { px, py } = toPx(at.x - 1, at.y - 1);
+    // The area's corners: the 3 x 3 round the press, or the dragged rectangle.
+    const area = digSquares(at.x, at.y, at.to);
+    const first = area[0] ?? { x: at.x, y: at.y };
+    const last = area[area.length - 1] ?? first;
+    const across = last.x - first.x + 1;
+    const down = last.y - first.y + 1;
+    const { px, py } = toPx(first.x, first.y);
     ctx.strokeStyle = CAMP_MARKS.digOutline;
     ctx.lineWidth = Math.max(2, c * 0.08);
     ctx.setLineDash([c * 0.25, c * 0.15]);
     ctx.strokeRect(
       px + ctx.lineWidth / 2,
       py + ctx.lineWidth / 2,
-      c * 3 - ctx.lineWidth,
-      c * 3 - ctx.lineWidth,
+      c * across - ctx.lineWidth,
+      c * down - ctx.lineWidth,
     );
-    // The cost on the map, above the 3 x 3 (below it at the top edge), where
+    // The cost on the map, above the area (below it at the top edge), where
     // the finger does not cover it: "⚡4", red if the shift has too few taps.
     if (at.dug.length + at.taken.length > 0) {
-      const cost = digAreaPreview(world, at.x, at.y).cost;
+      const cost = digAreaPreview(world, at.x, at.y, at.to).cost;
       const label = `⚡${cost}`;
       ctx.setLineDash([]);
       ctx.font = `700 ${Math.max(11, Math.round(c * 0.42))}px system-ui, sans-serif`;
       const w = ctx.measureText(label).width + c * 0.4;
       const h = Math.max(16, c * 0.62);
       const above = py - h - c * 0.12;
-      const top = above >= 0 ? above : py + c * 3 + c * 0.12;
-      const left = px + (c * 3 - w) / 2;
+      const top = above >= 0 ? above : py + c * down + c * 0.12;
+      const left = px + (c * across - w) / 2;
       ctx.fillStyle = 'rgba(24, 19, 15, 0.92)';
       ctx.strokeStyle =
         cost > world.turn.tapsLeft ? CAMP_MARKS.notLevelWash : CAMP_MARKS.digOutline;
@@ -7918,9 +7931,35 @@ export function mountCampLab(
    * the finger; letting go digs, and letting go off the map does not (owner,
    * after the 0.22.0 build: "Long press, it highlights squares that will get
    * dug and tells you cost. Release and it digs."). A camp is placed from ⊕ Place.
+   *
+   * Dragged (owner, after the 0.59.0 build: "Let's let the user select the
+   * size mined with long press"; asked, "Drag to size" and "Up to 7x7"): the
+   * square first held stays put, and the area is the rectangle from it to
+   * the finger, each side at most FRONTIER_DIG_AREA.maxSide. Back on the
+   * held square, it is the 3 x 3 round it again.
    */
   function hold(x: number, y: number): void {
+    holdAnchor = { x, y };
     holdOver({ x, y });
+  }
+
+  /** The square a long press first held, which a drag sizes the dig from; `null` when none is held. */
+  let holdAnchor: { x: number; y: number } | null = null;
+
+  /**
+   * The other corner of the dig for a finger over `square`: `undefined`
+   * (the 3 x 3 round the held square) while it is on the held square, else
+   * the finger's square, brought in so no side is longer than the largest.
+   */
+  function dragCorner(
+    anchor: { x: number; y: number },
+    square: { x: number; y: number },
+  ): DigCorner | undefined {
+    if (square.x === anchor.x && square.y === anchor.y) return undefined;
+    const reach = FRONTIER_DIG_AREA.maxSide - 1;
+    const pull = (from: number, to: number): number =>
+      from + Math.max(-reach, Math.min(reach, to - from));
+    return { x: pull(anchor.x, square.x), y: pull(anchor.y, square.y) };
   }
 
   /**
@@ -7945,15 +7984,17 @@ export function mountCampLab(
       setHint('Let go here to dig nothing.', false);
       return;
     }
-    const { x, y } = square;
-    if (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null) {
+    const anchor = holdAnchor ?? square;
+    const { x, y } = anchor;
+    const to = dragCorner(anchor, square);
+    if (to === undefined && (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null)) {
       setHeld({ x, y, dug: [], taken: [] });
-      setHint('Nothing round there can be dug now.', true);
+      setHint('Nothing round there can be dug now. Drag to choose the squares.', true);
       return;
     }
-    const plan = digAreaPreview(world, x, y);
-    setHeld({ x, y, dug: plan.dug, taken: plan.taken });
-    const dig = digAreaRefusal(world, x, y);
+    const plan = digAreaPreview(world, x, y, to);
+    setHeld({ x, y, to, dug: plan.dug, taken: plan.taken });
+    const dig = digAreaRefusal(world, x, y, to);
     // "dig 6 squares and gather from 3": what the press would do.
     const what = [
       plan.dug.length > 0 ? `dig ${many(plan.dug.length, 'square')}` : '',
@@ -7961,8 +8002,18 @@ export function mountCampLab(
     ]
       .filter((part) => part !== '')
       .join(' and ');
+    // "4 × 3": the size, while dragged; a held still press says how to size it.
+    const area = digSquares(x, y, to);
+    const across = to === undefined ? 3 : Math.abs(to.x - x) + 1;
+    const down = to === undefined ? 3 : Math.abs(to.y - y) + 1;
+    const size = to === undefined ? ' Drag to size it.' : ` (${across} × ${down})`;
     if (dig === null) {
-      setHint(`Release to ${what} for ${many(plan.cost, 'tap')}.`, false);
+      setHint(
+        to === undefined
+          ? `Release to ${what} for ${many(plan.cost, 'tap')}.${size}`
+          : `Release to ${what}${size} for ${many(plan.cost, 'tap')}.`,
+        false,
+      );
     } else if (dig === 'noTaps') {
       setHint(
         `To ${what} would take ${many(plan.cost, 'tap')}: only ${world.turn.tapsLeft} left.`,
@@ -7971,7 +8022,12 @@ export function mountCampLab(
     } else if (dig === 'over') {
       setHint(OVER_HINT, true);
     } else {
-      setHint('Nothing round there can be dug now.', true);
+      setHint(
+        area.length > 9
+          ? 'Nothing in there can be dug now.'
+          : `Nothing round there can be dug now.${size}`,
+        true,
+      );
     }
   }
 
@@ -7983,22 +8039,28 @@ export function mountCampLab(
       return;
     }
     setHeld(null);
-    if (square === null || cancelled) {
+    const anchor = holdAnchor ?? square;
+    holdAnchor = null;
+    if (square === null || anchor === null || cancelled) {
       setHint('Nothing dug.', false);
       return;
     }
-    const { x, y } = square;
-    if (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null) return;
-    if (digAreaRefusal(world, x, y) !== null) return; // the hint already says why
+    const { x, y } = anchor;
+    const to = dragCorner(anchor, square);
+    if (to === undefined && (sightOf(x, y) !== 'shown' || campAt(world, x, y) !== null)) return;
+    if (digAreaRefusal(world, x, y, to) !== null) return; // the hint already says why
     const before = world.lab.mined;
     const taps = world.turn.tapsLeft;
     // What the dig sets off: worked out on the world as it is, as the dig itself will.
-    const planned = digAreaPreview(world, x, y);
+    const planned = digAreaPreview(world, x, y, to);
     const met = planned.hazards;
     // A picked apple is never undone (question 141), so nor is the press that picked it.
-    remember({ kind: 'digArea', x, y }, !planned.pickedApple);
+    remember(
+      to === undefined ? { kind: 'digArea', x, y } : { kind: 'digArea', x, y, to },
+      !planned.pickedApple,
+    );
     if (tutorial !== null && !tutorial.dugArea) setTutorial({ ...tutorial, dugArea: true });
-    setWorld(digCampArea(world, x, y));
+    setWorld(digCampArea(world, x, y, to));
     const dug = world.lab.mined - before;
     const spent = taps - world.turn.tapsLeft;
     const who = areaCost(world.lab.counts) === null ? 'You' : 'Your miners';

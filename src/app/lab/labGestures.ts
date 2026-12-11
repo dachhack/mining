@@ -92,6 +92,16 @@ export function attachLabGestures(canvas: HTMLCanvasElement, hooks: LabGestureHo
   /** The square under the page point (clientX, clientY), or `null` if it is off the map. */
   function squareAt(clientX: number, clientY: number): { x: number; y: number } | null {
     const rect = canvas.getBoundingClientRect();
+    // Outside the map's frame is off the map, even where the world goes on
+    // beyond what is shown: a held dig let go there digs nothing.
+    if (
+      clientX < rect.left ||
+      clientY < rect.top ||
+      clientX >= rect.right ||
+      clientY >= rect.bottom
+    ) {
+      return null;
+    }
     const camera = hooks.camera();
     const cell = cellAt(
       camera,

@@ -19,6 +19,16 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.60.0',
+    title: 'Drag to size a dig',
+    points: [
+      'Hold a square, then drag: the dig grows from it to your finger, up to 7 × 7. Release to dig.',
+      'Held still, a long press digs the 3 × 3 round it, as before.',
+      'Miners cap a bigger dig higher and a smaller one lower: their 3 × 3 cap, scaled by the squares.',
+      'Letting go of a dig outside the map now always digs nothing.',
+    ],
+  },
+  {
     version: '0.59.0',
     title: 'Troops find a new barracks, and the auger',
     points: [

@@ -620,6 +620,11 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (saw !== null) {
     return `build sawHouse ${saw[2] ?? ''},${saw[3] ?? ''}`;
   }
+  // "area X,Y X2,Y2": a dragged dig, the rectangle from X,Y to X2,Y2.
+  const dragged = /^(area|digarea) (\d+)[ ,]+(\d+) (\d+)[ ,]+(\d+)$/.exec(text);
+  if (dragged !== null) {
+    return `digArea ${dragged[2] ?? ''},${dragged[3] ?? ''} ${dragged[4] ?? ''},${dragged[5] ?? ''}`;
+  }
   const area = /^(area|digarea) (\d+)[ ,]+(\d+)$/.exec(text);
   if (area !== null) {
     return `digArea ${area[2] ?? ''},${area[3] ?? ''}`;
