@@ -9,6 +9,7 @@ import type { FrontierCamp } from '../../engine';
 import { readyText } from './campReady';
 import type { CampTurn, ShiftReport } from './campWorld';
 import { sentencesOf } from './night';
+import { unfedLines } from './unfedText';
 
 /** `text` that never breaks across two lines: its spaces are no-break spaces ("+24 wood" stays whole). */
 function whole(text: string): string {
@@ -34,7 +35,7 @@ function title(item: string): string {
  * hint once it is morning (`shiftText`).
  * - what needs doing first, a short line each: upkeep not paid, marauders,
  *   a troll, a dragon, fire, water, smelters and pens to see to, and work
- *   camps that went unfed;
+ *   camps that went unfed, each with what ran short and what it needs;
  * - what the night brought, on one line: "🐑 +1 · 🌾 5 ripe · 🔥 +20 iron ingot";
  * - a market day, with its price news, on one line: "🏪 Market day · 📈 Coal".
  * Routine upkeep paid and the prospectors' finds are left to the hint.
@@ -74,11 +75,8 @@ export function nightLines(
   if (report.waterSpread > 0) lines.push('💧 Water is spreading: set a pump.');
   // Smelters to load and pens that filled, in their own short words.
   lines.push(...sentencesOf(readyText(campsBefore, campsAfter)).map(shortReady));
-  if (report.workCampsUnfed.length > 0) {
-    lines.push(
-      `${report.workCampsUnfed.length === 1 ? 'A work camp' : `${report.workCampsUnfed.length} work camps`} went unfed and did no work.`,
-    );
-  }
+  // Which camp, what ran short and what it needs (unfedText.ts).
+  lines.push(...unfedLines(report.workCampsUnfed));
   // What it brought, on one line.
   const gains: string[] = [];
   if (report.born > 0) gains.push(`🐑 +${report.born}`);

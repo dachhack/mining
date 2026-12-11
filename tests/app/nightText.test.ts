@@ -103,4 +103,25 @@ describe('the night card', () => {
       'That was the last shift: the run is over.',
     ]);
   });
+
+  it('names each unfed work camp, what ran short and what it needs (owner, night 48: "Still need more info on this")', () => {
+    const lines = plain(
+      nightLines(
+        {
+          ...quiet,
+          workCampsUnfed: [
+            { kind: 'lumberCamp', x: 3, y: 4, food: 2, syrup: 1, short: 'syrup' },
+            { kind: 'farmCamp', x: 5, y: 6, food: 2, syrup: 0, short: 'food' },
+          ],
+        },
+        turn,
+        [],
+        [],
+      ),
+    );
+    expect(lines).toEqual([
+      '🪓 Lumberjack camp did no work: out of syrup. It needs 2 food and 1 syrup each time the crew eats.',
+      '🚜 Farm camp did no work: not enough food after the crew ate. It needs 2 food each time the crew eats.',
+    ]);
+  });
 });
