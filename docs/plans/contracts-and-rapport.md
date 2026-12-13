@@ -8,18 +8,18 @@ Once the player can mine anything they need, the mid and late game lose their de
 
 - **Make contract choice the core mid-game decision.** Each accepted order means turning another down.
 - **Give every part of the mine a second life.** Each depth band and each processing step is some buyer's favourite.
-- **Earn the endgame item through relationships.** It comes from a chain of favours built over many runs, not one long grind.
+- **Earn the endgame item through relationships.** It comes from a chain of favours built up over the run's 100 shifts, not one long grind.
 - **Stay cosy.** Progress is never lost. Mistakes slow you down; they never set you back.
 
 ## How this fits the game
 
-(Rewritten on 2026-12-13 for the game as it is now: design doc sections 0, 5.1, 6a, 8 and 9, and `docs/plans/progression-phases.md` section 5. The first draft described the old run, with keystone escapes, credits and 1-of-3 contracts. "Conflicts with the current design", at the end, lists what else in this doc still needs a decision.)
+(Rewritten on 2026-12-13 for the game as it is now, and again the same day for the owner's rule that **every game is contained in a run**: "Nothing should be tracked between runs. Let's alter the plan so that every game is contained in a run." Sources: design doc sections 0, 5.1, 6a, 8 and 9, and `docs/plans/progression-phases.md` section 5. The first draft described the old run, with keystone escapes, credits and 1-of-3 contracts. "Conflicts with the current design", at the end, lists what else in this doc still needs a decision.)
 
 **The game today.** Cosy Miner is the turn-based roguelike on a 32×32×32 cube:
 
 - **A run is 100 shifts**, the season before winter closes the pass. The crew is never lost. A run ends after its last shift, or sooner if the player closes the mine.
 - **The score is the coins held at the end.** There is no escape. Keystones and heirlooms are the family's own goals, brought up for glory; they are never sold, and no contract asks for them.
-- **Nothing is kept between runs yet**, apart from the best glory on the phone. Design doc section 9 still speaks of credits and unlocks; neither is built.
+- **Nothing is kept between runs, and nothing will be** (the owner, above). The best glory is the one thing the phone already remembers across runs. Design doc section 9's credits and unlocks are not built and are not planned.
 
 **The contract board today** (design doc section 8):
 
@@ -37,9 +37,9 @@ Once the player can mine anything they need, the mid and late game lose their de
 - **Named buyers on the existing board.** Each contract the board draws comes from a buyer. The board keeps its cadence, its size (3 to 7), its stages and its rule of offering only what can be filled. Buyers change who asks, not how the board is drawn.
 - **The doc's "slots" are the existing contract limit.** The best camp's level already gives 1 to 4 places, rising as camps level up. No separate slot unlock is needed.
 - **Two kinds of tier.** A contract's tier (1 to 3) stays its size. Rapport tiers (Stranger to Confidant) are per buyer. Stages decide which items any buyer can ask for. A buyer's rapport tier decides how big and how special that buyer's orders get.
-- **Time is counted in shifts and market days, not runs.** Due windows are already in shifts. The doc's other "per run" numbers (gifts, saturation recovery, the exclusive-deal pause) become per market day or per shift. One run already holds about 10 to 33 market days.
+- **Time is counted in shifts and market days, not runs.** Due windows are already in shifts. The doc's other "per run" numbers (gifts, saturation recovery, the exclusive-deal pause) become per market day or per shift. One run holds about 10 to 33 market days.
 - **Pay is coins, and coins are the score.** Rapport rewards are options, such as recipes, market stock, bigger orders or a hint, never raw power, as section 9 requires.
-- **Rapport is the first thing kept between runs.** It needs a family save beside the run's own save. A run's starting rapport becomes part of its starting state, so the same seed, starting rapport and inputs still give the same run.
+- **Rapport belongs to the run.** Every run starts with every buyer a Stranger, and nothing about them is kept on the phone. The whole arc, from Stranger to the Patron's commission, has to fit in one 100-shift run. The same seed and inputs give the same run, as now.
 - **Buyers map to today's bands and stages:**
   - the Builder: clay, stone, wood and coal (the upper band, stages 1 and 2);
   - the Smith: raw iron, copper and tin, and ingots and bronze (the middle band, stages 2 and 4);
@@ -52,11 +52,11 @@ Once the player can mine anything they need, the mid and late game lose their de
 
 ## Core contract loop
 
-The key decision each run is which buyer to advance, not how much to mine.
+The key decision each market day is which buyer to advance, not how much to mine.
 
 1. **Read the board.** It shows 4 to 6 offers from buyers you have met. Each offer names the buyer, items, quantity, quality grade, reward and a soft due window.
 2. **Fill your slots.** Accept up to your slot limit (2 at the start, up to 4 later). Declining is free, and declined offers can return.
-3. **Plan the run.** Orders that share a depth band are efficient together. Scattered orders cost extra runs.
+3. **Plan the run.** Orders that share a depth band are efficient together. Scattered orders cost extra shifts.
 4. **Mine and process.** Refine where the order asks for a higher grade.
 5. **Deliver.** Earn coin and rapport with that buyer.
 6. **Climb a tier.** Crossing a rapport threshold opens bigger orders, recipes or new areas, and the board refreshes.
@@ -79,7 +79,7 @@ Each buyer also has:
 
 - **A favourite item:** delivering it gives +50% rapport.
 - **A dislike:** one item they pay less for, which gives the player a reason to remember who is who.
-- **Gifts:** handing over a liked item outside a contract gives a little rapport, capped at once per buyer per run.
+- **Gifts:** handing over a liked item outside a contract gives a little rapport, capped at once per buyer per market day.
 - **A voice:** a few lines that change by tier, so rapport feels like a friendship and not a meter.
 
 ## Rapport tiers and unlocks
@@ -94,7 +94,7 @@ Rapport is tracked per buyer and climbs through five tiers; each tier opens new 
 | 4    | Partner   | 700            | Rare special orders, a new area or biome, exclusive deals           |
 | 5    | Confidant | 1,200          | Cosmetics, the buyer's story, cheaper endgame parts from this buyer |
 
-**Earning rapport:** each order gives 10 to 40 by size, multiplied by its quality grade. Favourite items add 50%. Late deliveries give half.
+**Earning rapport:** each order gives 10 to 40 by size, multiplied by its quality grade. Favourite items add 50%. A late delivery's rapport is cut by the same percent as its pay, down to half (question 245).
 
 **Floors:** once reached, a tier is never lost. Rapport can dip inside a tier but never below that tier's threshold.
 
@@ -110,7 +110,7 @@ Pairs of buyers want the same scarce thing, so helping one means slower progress
 Two ways the tension shows up:
 
 - **Shared scarce finds.** A rare vein or specimen is enough for one order, and both buyers have one open. The player chooses who gets it.
-- **Exclusive deals.** From Partner tier, a buyer may offer a rich order on the condition that their rival's rare orders pause for 3 runs. The rival's common orders keep coming.
+- **Exclusive deals.** From Partner tier, a buyer may offer a rich order on the condition that their rival's rare orders pause for 3 market days. The rival's common orders keep coming.
 
 ## Quality grades
 
@@ -133,7 +133,7 @@ Each buyer tracks how much of each item they have received lately; past a soft c
 \text{price} = \text{base} \times \max\left(\text{floor},\ 1 - k \cdot \frac{\text{recent} - \text{cap}}{\text{cap}}\right) \quad \text{when recent} > \text{cap}
 ```
 
-Starting values: cap of 20 units per item per buyer, k of 0.5, floor of 0.4, and one third of the excess fading each run. Rapport per unit halves past the cap.
+Starting values: cap of 20 units per item per buyer, k of 0.5, floor of 0.4, and one third of the excess fading each market day. Rapport per unit halves past the cap.
 
 The buyer says it in words before the player overdoes it, such as "I've plenty of copper for now, but I'd love some coal." That line doubles as a hint toward another order.
 
@@ -145,7 +145,7 @@ A Patron commissions the endgame item once the player is a Partner with any two 
 
 1. **Reach Partner with any two buyers.** The Patron arrives and offers the commission.
 2. **Choose suppliers.** The Core comes from the Jeweler (a flawless cut crystal) or the Collector (an ancient geode). The Frame comes from the Smith (a forged frame) or the Builder (a carved stone frame).
-3. **Fill their part orders.** Each supplier asks for raw materials at Fine or Flawless grade over a few runs.
+3. **Fill their part orders.** Each supplier asks for raw materials at Fine or Flawless grade over a few market days.
 4. **Finish it.** Mine one deep-band rare yourself, then bring both parts and the rare to the Patron.
 
 Because each part has two possible suppliers, one neglected buyer can never block the endgame, and the rival pair makes the Core choice matter. The commission works as a final legendary contract: the deep rare is its keystone, and the run ends with the usual escape.
@@ -154,34 +154,34 @@ Because each part has two possible suppliers, one neglected buyer can never bloc
 
 Mistakes slow the player down but never take progress away.
 
-- **Missed due window:** the order stays open as late. Delivering it pays full coin and half rapport.
-- **Abandoning an order:** costs 5% of the rapport needed for the next tier, never below the current tier's floor.
+- **Missed due window:** the order stays open as late. Its pay and its rapport shrink together, down to half (question 245).
+- **Abandoning an order:** free, as dropping a contract is today (question 245).
 - **Declining an offer:** always free.
-- **A run that ends in death or salvage:** accepted contracts stay accepted and rapport is unchanged. Only what was carried on that run is lost, as the existing outcome rules say. A partial delivery earns rapport for the items that made it out.
+- **The run's end:** the run is the whole game. Contracts still held, and rapport, end with it; the next run starts fresh.
 - **Rivals:** pause each other's rare orders; they never subtract rapport.
-- **Saturation:** always recovers by itself within a few runs.
-- **Buyers never leave.** No choice locks a buyer, or the endgame, out for good.
+- **Saturation:** always recovers by itself within a few market days.
+- **Buyers never leave.** No choice locks a buyer, or the endgame, out for the rest of the run.
 
 ## Tuning knobs and starting numbers
 
 Every value below is a starting point for playtesting and belongs in data files, not code.
 
-| Knob                     | Starting value                 | What it shapes                        |
-| ------------------------ | ------------------------------ | ------------------------------------- |
-| Contract slots           | 2, rising to 4 through unlocks | How hard each accept or decline feels |
-| Offers on the board      | 4 to 6, refreshed each run     | How much choice there is              |
-| Due window               | 3 runs                         | Planning pressure                     |
-| Rapport per order        | 10 to 40 by size               | Overall pace                          |
-| Tier thresholds          | 100, 300, 700, 1,200           | Length of the mid and late game       |
-| Favourite item bonus     | +50% rapport                   | Reason to learn each buyer            |
-| Gift rapport             | 5, once per buyer per run      | Small catch-up lever                  |
-| Late delivery rapport    | ×0.5                           | Softness of deadlines                 |
-| Abandon cost             | 5% of next tier, floored       | Softness of quitting                  |
-| Saturation cap, k, floor | 20 units, 0.5, 0.4             | How much farming one buyer pays       |
-| Exclusive deal pause     | 3 runs                         | Strength of rivalry                   |
-| Patron gate              | Partner with any 2 buyers      | When the endgame opens                |
+| Knob                     | Starting value                | What it shapes                        |
+| ------------------------ | ----------------------------- | ------------------------------------- |
+| Contract slots           | The best camp's level, 1 to 4 | How hard each accept or decline feels |
+| Offers on the board      | 3 to 7, each market day       | How much choice there is              |
+| Due window               | 10, 20 or 30 shifts by tier   | Planning pressure                     |
+| Rapport per order        | 10 to 40 by size              | Overall pace                          |
+| Tier thresholds          | 100, 300, 700, 1,200          | Length of the mid and late game       |
+| Favourite item bonus     | +50% rapport                  | Reason to learn each buyer            |
+| Gift rapport             | 5, once a buyer a market day  | Small catch-up lever                  |
+| Late delivery rapport    | Cut like the pay, to half     | Softness of deadlines                 |
+| Abandon cost             | None                          | Softness of quitting                  |
+| Saturation cap, k, floor | 20 units, 0.5, 0.4            | How much farming one buyer pays       |
+| Exclusive deal pause     | 3 market days                 | Strength of rivalry                   |
+| Patron gate              | Partner with any 2 buyers     | When the endgame opens                |
 
-**Pacing targets:** Regular with a first buyer by run 2 to 4, Trusted by run 8 to 12, Partner with two buyers by run 25 to 35. At the current run length of 20 to 40 minutes, that puts the endgame between about 8 and 23 hours, near 15 in the middle.
+**Pacing targets (within one run):** Regular with a first buyer by about shift 20, Trusted with one by about shift 45, Partner with two by about shift 70, leaving time to fill the Patron's commission before shift 100. The thresholds above were set for many runs and are too high for one: a careful simulated player delivered a median of 29 contracts a run in note 0062, which at 10 to 40 rapport each is roughly 600 to 700 rapport over all four buyers, not the 1,400 two Partners need. Set the thresholds and the per-contract rapport with the simulator before the tiers open anything (step 3).
 
 ## Open questions
 
@@ -198,11 +198,11 @@ Every value below is a starting point for playtesting and belongs in data files,
 
 Found while reconciling this doc on 2026-12-13. Each needs a decision before the part it touches is built. The recommended answers are in the PR conversation.
 
-1. **Pacing in runs.** "Regular by run 2 to 4 … Partner with two buyers by run 25 to 35" assumed 20 to 40 minute runs. A 100-shift run is many times longer. In note 0062 (engine 0.9.0) a careful simulated player delivered a median of 29 contracts a run. At 10 to 40 rapport each, spread over four buyers, that is roughly Regular with all of them and Trusted with one or two in a first run. The thresholds and targets need setting again, in shifts.
+1. **Pacing in runs.** Settled by the owner: every game is contained in a run, so the targets are now within one run (Tuning knobs). The thresholds still need setting with the simulator.
 2. **"The run-start pick."** There is no pick at the start of a run. The board appears on market days (Core contract loop, step 1; "refreshed each run").
 3. **Slots "2 at the start, up to 4 later, through unlocks".** The limit is the best camp's level: 1 at the start, up to 4.
-4. **Due window "3 runs" and late rapport.** Due windows are 10, 20 or 30 shifts by tier, and a late contract already pays less coin (down to half). The doc's "late pays full coin and half rapport" contradicts the coin rule. Decide whether rapport is cut too, and by the same curve or by half.
-5. **Abandoning costs rapport.** Today dropping is free and gives nothing back. The playtests also found the code refuses Drop while the market is open, though the app offers it (bal-r1).
+4. **Settled (question 245): late rapport is cut like the pay.** Was: **Due window "3 runs" and late rapport.** Due windows are 10, 20 or 30 shifts by tier, and a late contract already pays less coin (down to half). The doc's "late pays full coin and half rapport" contradicts the coin rule. Decide whether rapport is cut too, and by the same curve or by half.
+5. **Settled (question 245): dropping stays free.** Was: **Abandoning costs rapport.** Today dropping is free and gives nothing back. The playtests also found the code refuses Drop while the market is open, though the app offers it (bal-r1).
 6. **Quality grades have no source.** There is no AP or "extra time"; every tap costs 1. Hazards don't damage items. Smelting turns ore into another item (an ingot), not a better grade. Items in the store are plain counts with no grade. "Finished with a tier 3 tool" has no meaning: the tools are the pickaxe, the drills, the auger and the lantern. Grades would be a new mechanic: a way to make them, a store that keeps them apart, and market prices for each.
 7. **The Collector wants relics.** The family's heirlooms and keystones are never sold or asked for by a contract (owner, after the 0.28.0 build; design doc sections 0 and 8). Fossils, odd finds and caverns don't exist. The Collector needs a new want, or waits until such finds exist.
 8. **The Alchemist wants unstable ore, gas samples and lava glass.** Unstable ore and lava are dropped (design doc section 10). Gas is a hazard, but nothing can be collected from it.
@@ -210,7 +210,7 @@ Found while reconciling this doc on 2026-12-13. Each needs a decision before the
 10. **"Unlocks lean toward…" names tools the game doesn't have:** cutting and polishing tools, supports (retired for good, question 153), scanners, haul carts, sealants. Each unlock must be chosen from what exists or is planned.
 11. **Tier 5's "cheaper endgame parts"** and Partner's "exclusive deals" read as raw power, which section 9 rules out. They may be fine as options, but that needs saying.
 12. **The commission's keystone and escape.** "Mine one deep-band rare yourself … the deep rare is its keystone, and the run ends with the usual escape": there is no escape, and keystones can't be asked for. Use another deep rare (such as a gem or a platinum bar) or one placed for the commission, and leave the run's end alone.
-13. **"A run that ends in death or salvage" and "what was carried on that run".** The crew is never lost, and everything goes straight into the store. That rule can go; the cosy rules already hold.
+13. **Settled: replaced by "The run's end" in the cosy rules.** Was: **"A run that ends in death or salvage" and "what was carried on that run".** The crew is never lost, and everything goes straight into the store. That rule can go; the cosy rules already hold.
 14. **Saturation counts "per run"** and recovers "each run". Count it over market days. It must also work with the price trends (market days only, design doc section 6a) and the rule that the market is no money pump.
 15. **Price in the grades table.** Contracts pay fixed coins, and the market buys at fixed lot prices. Decide whether a grade multiplies the contract's pay, the market's price, or both. A ×4 grade could make the market a money pump, which section 8 forbids.
 16. **"Mining Game" in the title.** The game is called Cosy Miner (note 0097).
