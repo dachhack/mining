@@ -14,8 +14,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 
 import { BLOCKS, ITEMS, blockDefByCode } from '../../src/data';
+import { FRONTIER_BUYERS } from '../../src/data/buyers';
 import type { BlockId, ItemId, ItemStack } from '../../src/data';
 import {
+  FRONTIER_CONTRACTS,
   FRONTIER_DEEP_CAMP,
   FRONTIER_DEFENSE,
   FRONTIER_ENCOUNTER,
@@ -86,6 +88,8 @@ import {
   healingOf,
   troopsOf,
   minersHeld,
+  emergencyPay,
+  emergencyRefusal,
 } from '../../src/engine';
 import type {
   FrontierAction,
@@ -685,6 +689,13 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
   if (take !== null) {
     return `takeContract ${take[1] ?? ''}`;
   }
+  // "urgent ID" (or "urgent ID 25"): delivers an emergency need.
+  const urgent = /^urgent ([a-z0-9-]+)(?: (\d+))?$/.exec(text);
+  if (urgent !== null) {
+    return urgent[2] === undefined
+      ? `deliverEmergency ${urgent[1] ?? ''}`
+      : `deliverEmergency ${urgent[1] ?? ''} ${urgent[2]}`;
+  }
   // "deliver ID 25": sold 25% cheaper for more rapport (selling cheap).
   const cheapDeliver = /^deliver ([a-z0-9-]+) (\d+)$/.exec(text);
   if (cheapDeliver !== null) {
@@ -1007,6 +1018,15 @@ function goalLines(state: FrontierState): string[] {
       `  Contract ${c.id}: ${c.name} (tier ${c.tier}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins today (${contractTiming(state, c).text}).${ready} "drop ${c.id}" gives it up.`,
     );
   }
+  for (const e of state.emergencies) {
+    const def = FRONTIER_CONTRACTS.find((c) => c.id === e.contract);
+    if (def === undefined) continue;
+    const ready =
+      emergencyRefusal(state, e.contract) === null ? ` READY: "urgent ${e.contract}".` : '';
+    lines.push(
+      `  URGENT ${e.contract}: ${FRONTIER_BUYERS.find((b) => b.id === e.buyer)?.name ?? 'A buyer'} needs ${stacksText(def.asks)} by shift ${e.due} for ${emergencyPay(e.contract)} coins.${ready}`,
+    );
+  }
   const done = state.contractsDone;
   if (done.some((n) => n > 0)) {
     lines.push(
@@ -1026,7 +1046,7 @@ function marketLines(state: FrontierState): string[] {
   }
   return [
     'Market: OPEN, before the day. "sell ITEM N" or "buy ITEM N" trades N lots, "take ID" a contract, "fill ID" fills one at once',
-    '  from your store, "deliver ID" delivers one held; no taps. "leave" starts the day.',
+    '  from your store, "deliver ID" delivers one held, "urgent ID" an emergency need; no taps. "leave" starts the day.',
     // Today's lots, with the price trends (trends.ts).
     `  Sell (coins a lot): ${lotsText(FRONTIER_MARKET.sellPrices.map((l) => lotNow(state, 'sell', l.item) ?? l))}.`,
     `  Buy (coins a lot): ${lotsText(FRONTIER_MARKET.buyPrices.filter((l) => lotIsOpen(state, l)).map((l) => lotNow(state, 'buy', l.item) ?? l))}.`,

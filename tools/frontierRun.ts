@@ -73,6 +73,7 @@ import {
   smelterRefusal,
   upgradeCostFrom,
   upgradeRefusal,
+  emergencyRefusal,
 } from '../src/engine';
 import type { FrontierAction, FrontierState, WorkCampKind } from '../src/engine';
 import { APPLE_TREE, MAPLE_TREE, NO_FEATURE, TREE, cropOf } from '../src/engine/frontier/state';
@@ -137,8 +138,16 @@ export function actionOf(step: FrontierStep): FrontierAction {
   }
   // "deliver ID OFF" and "fillContract ID OFF": sold OFF percent cheaper for
   // more rapport (FRONTIER_RAPPORT.cheap); without OFF, at full price.
-  if ((verb === 'fillContract' || verb === 'deliver') && arg !== undefined && third !== undefined) {
+  if (
+    (verb === 'fillContract' || verb === 'deliver' || verb === 'deliverEmergency') &&
+    arg !== undefined &&
+    third !== undefined
+  ) {
     return { kind: verb, id: arg, off: Number(third) };
+  }
+  // "deliverEmergency ID": an emergency need (emergencies.ts), by its contract's id.
+  if (verb === 'deliverEmergency' && arg !== undefined) {
+    return { kind: verb, id: arg };
   }
   if (
     (verb === 'takeContract' ||
@@ -631,7 +640,8 @@ function keepsUpgrade(state: FrontierState, id: string): boolean {
 const GATHERER_CONTRACT_PATIENCE = 20;
 
 /**
- * Contracts (progression plan section 5), in order: deliver one held if
+ * Contracts (progression plan section 5), in order: deliver an emergency
+ * need if it can (emergencies.ts; it pays double); deliver one held if
  * it can; drop one held GATHERER_CONTRACT_PATIENCE shifts, on a day after
  * the market; while fewer are held than the best camp's level allows, take
  * the board's contract whose asks the store holds the most of (as a
@@ -639,6 +649,10 @@ const GATHERER_CONTRACT_PATIENCE = 20;
  * can be done.
  */
 export function contractStep(state: FrontierState): FrontierStep | null {
+  for (const urgent of state.emergencies) {
+    if (emergencyRefusal(state, urgent.contract) === null && keepsUpgrade(state, urgent.contract))
+      return `deliverEmergency ${urgent.contract}`;
+  }
   for (const held of state.contracts) {
     if (deliverRefusal(state, held.id) === null && keepsUpgrade(state, held.id))
       return `deliver ${held.id}`;

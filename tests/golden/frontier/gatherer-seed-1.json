@@ -3,8 +3,8 @@
   "recordedWith": "gatherer",
   "engineVersion": "0.60.0",
   "seed": 1,
-  "stepCount": 1008,
-  "expectedHash": "34923c63fa1cb3fb",
+  "stepCount": 1009,
+  "expectedHash": "c2bbd81b461cbaed",
   "steps": [
     "tap 14,9",
     "tap 15,7",
@@ -914,6 +914,7 @@
     "takeContract t1-hay",
     "closeMarket",
     "buildPen 1",
+    "deliverEmergency t1-firewood",
     "penIn 1",
     "tap 12,31",
     "penIn 1",
@@ -1012,7 +1013,7 @@
     "tap 24,2",
     "tap 30,8",
     "tap 27,4",
-    "tap 10,22",
+    "tap 28,5",
     "endShift"
   ]
 }

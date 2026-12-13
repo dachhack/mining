@@ -91,6 +91,7 @@ import {
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
   noRapport,
+  emergencyRefusal,
 } from '../../engine';
 import type { TroopKind } from '../../data/frontier';
 import type { DigHazards } from '../../engine/frontier/dig';
@@ -104,6 +105,7 @@ import type {
   FrontierHeldContract,
   FrontierTrend,
   FrontierPlaytest,
+  FrontierEmergency,
   FrontierRapport,
   FrontierState,
   FrontierStatus,
@@ -167,6 +169,8 @@ export interface CampTurn {
   contractsDone: number[];
   /** Rapport with each buyer (the engine's rapport.ts). */
   rapport: FrontierRapport;
+  /** The emergency needs open (the engine's emergencies.ts). */
+  emergencies: FrontierEmergency[];
   /** The contracts taken or filled from today's board: gone from it until the next market day. */
   boardUsed: string[];
   /** The accomplishments earned in the run (the engine's feats.ts), by id. */
@@ -188,6 +192,7 @@ export function firstTurn(): CampTurn {
     contracts: [],
     contractsDone: [0, 0, 0],
     rapport: noRapport(),
+    emergencies: [],
     boardUsed: [],
     feats: [],
     marketOpen: false,
@@ -274,6 +279,7 @@ export function toFrontier(world: CampWorld): FrontierState {
     contracts: world.turn.contracts,
     contractsDone: world.turn.contractsDone,
     rapport: world.turn.rapport,
+    emergencies: world.turn.emergencies,
     boardUsed: world.turn.boardUsed,
     feats: world.turn.feats,
     marketOpen: world.turn.marketOpen,
@@ -325,6 +331,7 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
       contracts: state.contracts,
       contractsDone: state.contractsDone,
       rapport: state.rapport,
+      emergencies: state.emergencies,
       boardUsed: state.boardUsed,
       feats: state.feats,
       marketOpen: state.marketOpen,
@@ -871,16 +878,21 @@ export function contractRefusal(
     | { kind: 'takeContract'; id: string }
     | { kind: 'fillContract'; id: string }
     | { kind: 'deliver'; id: string }
+    | { kind: 'deliverEmergency'; id: string }
     | { kind: 'dropContract'; id: string },
 ): string | null {
   // Delivering and dropping cost no tap (owner, after the 0.20.0 build: "Free,
   // any time"): only a run that has ended stops them.
-  const free = action.kind === 'deliver' || action.kind === 'dropContract';
+  const free =
+    action.kind === 'deliver' ||
+    action.kind === 'dropContract' ||
+    action.kind === 'deliverEmergency';
   const turn = turnRefusal(world);
   if (turn !== null && !(free && turn === 'noTaps')) return turn;
   const state = toFrontier(world);
   if (action.kind === 'takeContract') return engineTakeRefusal(state, action.id);
   if (action.kind === 'fillContract') return engineFillRefusal(state, action.id);
+  if (action.kind === 'deliverEmergency') return emergencyRefusal(state, action.id);
   return action.kind === 'deliver'
     ? engineDeliverRefusal(state, action.id)
     : engineDropRefusal(state, action.id);
@@ -893,6 +905,7 @@ export function contractCamp(
     | { kind: 'takeContract'; id: string }
     | { kind: 'fillContract'; id: string }
     | { kind: 'deliver'; id: string }
+    | { kind: 'deliverEmergency'; id: string }
     | { kind: 'dropContract'; id: string },
 ): CampWorld {
   return act(world, action).world;
@@ -1327,6 +1340,7 @@ export type CampStep =
   | { kind: 'takeContract'; id: string }
   | { kind: 'fillContract'; id: string }
   | { kind: 'deliver'; id: string }
+  | { kind: 'deliverEmergency'; id: string }
   | { kind: 'dropContract'; id: string }
   // A pen at a camp, and an animal into it or out of it (progression PR 4).
   | { kind: 'buildPen'; id: number }
@@ -1417,6 +1431,7 @@ export function applyCampStep(world: CampWorld, step: CampStep): CampWorld {
     step.kind === 'takeContract' ||
     step.kind === 'fillContract' ||
     step.kind === 'deliver' ||
+    step.kind === 'deliverEmergency' ||
     step.kind === 'dropContract'
   ) {
     return contractCamp(world, step);

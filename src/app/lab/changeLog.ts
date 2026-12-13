@@ -25,6 +25,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Contracts come from eight buyers: Builder, Smith, Jeweler, Cook, Potter, Brewer, Mint, Quartermaster.',
       'Delivering their contracts earns rapport: more for big ones and favourite goods, less when late.',
       'Deliver cheap to win a buyer over: 25% off for half as much rapport again, 50% off for double.',
+      'Urgent orders: after a raid, a fire or a dragon, or now and then, a buyer pays double within 3 shifts.',
       'Rapport lasts for the run. You will meet the buyers on the market card soon.',
     ],
   },

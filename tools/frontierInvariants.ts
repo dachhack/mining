@@ -105,6 +105,7 @@ import {
   FRONTIER_SMELTER,
   FRONTIER_WATER,
 } from '../src/data/frontier';
+import { FRONTIER_EMERGENCIES } from '../src/data/buyers';
 import {
   SQUARE_STEPS,
   campAt,
@@ -112,6 +113,8 @@ import {
   contractPay,
   contractRapport,
   coverLevelAt,
+  emergencyPay,
+  emergencyRapport,
   coverLevels,
   depthAt,
   isLevelPatch,
@@ -233,8 +236,9 @@ export function checkStep(
     if (after.tapsLeft !== before.tapsLeft + more) say(`a market action changed the taps`);
   } else if (verb === 'digArea') {
     // Its own cost, checked above.
-  } else if (verb === 'deliver' || verb === 'dropContract') {
-    // Delivering or dropping a contract held is free (owner, after the 0.20.0 build).
+  } else if (verb === 'deliver' || verb === 'dropContract' || verb === 'deliverEmergency') {
+    // Delivering or dropping a contract held is free (owner, after the 0.20.0
+    // build), and so is delivering an emergency need.
     if (after.tapsLeft !== before.tapsLeft) say(`${verb} changed the taps`);
   } else if (verb !== 'close' && after.tapsLeft !== before.tapsLeft - 1) {
     say(`taps went from ${before.tapsLeft} to ${after.tapsLeft}`);
@@ -842,11 +846,42 @@ export function checkStep(
         : undefined;
     for (const buyer of Object.keys(before.rapport) as (keyof typeof before.rapport)[]) {
       const off = Number(step.split(' ')[2] ?? 0);
-      const gain = def !== undefined && def.buyer === buyer ? contractRapport(before, id, off) : 0;
+      const urgent =
+        verb === 'deliverEmergency' && outcome.done
+          ? FRONTIER_CONTRACTS.find((c) => c.id === id)
+          : undefined;
+      const gain =
+        def !== undefined && def.buyer === buyer
+          ? contractRapport(before, id, off)
+          : urgent !== undefined && urgent.buyer === buyer
+            ? emergencyRapport(id, off)
+            : 0;
       const change = after.rapport[buyer] - before.rapport[buyer];
       if (change !== gain) say(`rapport with ${buyer} changed by ${change}, not ${gain}`);
     }
   }
+
+  // Emergency needs (emergencies.ts): only the night changes them (late ones
+  // go, at most one comes, never more than FRONTIER_EMERGENCIES.mostOpen),
+  // and delivering one takes away just that one, paying emergencyPay.
+  if (verb === 'deliverEmergency' && outcome.done) {
+    const id = step.split(' ')[1] ?? '';
+    const off = Number(step.split(' ')[2] ?? 0);
+    const def = FRONTIER_CONTRACTS.find((c) => c.id === id);
+    if (def === undefined || !before.emergencies.some((e) => e.contract === id))
+      say('delivered an emergency that was not open');
+    if (after.emergencies.length !== before.emergencies.length - 1)
+      say('delivering an emergency did not take just it away');
+    const coins = (after.inventory.get('coin') ?? 0) - (before.inventory.get('coin') ?? 0);
+    if (def !== undefined && coins !== emergencyPay(id, off))
+      say(`an emergency paid ${coins} coins`);
+  } else if (
+    !endsShift &&
+    JSON.stringify(after.emergencies) !== JSON.stringify(before.emergencies)
+  ) {
+    say('the emergencies changed outside the night');
+  }
+  if (after.emergencies.length > FRONTIER_EMERGENCIES.mostOpen) say('too many emergencies open');
 
   // Price trends (trends.ts): only End shift changes them; at most
   // FRONTIER_TRENDS.most, one a resource, each on a listed resource, and

@@ -14,10 +14,14 @@ import { FRONTIER_STATE_VERSION } from './state';
 import type { FrontierState } from './state';
 
 /** What a save holds: the state, with the cube serialised and the inventory as pairs. */
-interface SavedFrontier extends Omit<FrontierState, 'cube' | 'inventory' | 'rapport'> {
+interface SavedFrontier extends Omit<
+  FrontierState,
+  'cube' | 'inventory' | 'rapport' | 'emergencies'
+> {
   cube: SerialisedState;
   /** Missing from a save of state version 46, the build before rapport. */
   rapport?: FrontierState['rapport'];
+  emergencies?: FrontierState['emergencies'];
   inventory: [string, number][];
 }
 
@@ -47,6 +51,7 @@ export function loadFrontier(text: string | null): FrontierState | null {
     if (saved.version === FRONTIER_STATE_VERSION - 1 && saved.rapport === undefined) {
       saved.version = FRONTIER_STATE_VERSION;
       saved.rapport = noRapport();
+      saved.emergencies = [];
     }
     if (saved.version !== FRONTIER_STATE_VERSION) {
       return null;
@@ -54,6 +59,7 @@ export function loadFrontier(text: string | null): FrontierState | null {
     return {
       ...saved,
       rapport: saved.rapport ?? noRapport(),
+      emergencies: saved.emergencies ?? [],
       cube: deserialise(saved.cube),
       inventory: new Map(saved.inventory),
     };

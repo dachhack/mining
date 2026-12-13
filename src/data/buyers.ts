@@ -199,3 +199,40 @@ export const FRONTIER_RAPPORT = {
   /** The Patron arrives once the player is a Partner (tier 4) with this many buyers. */
   patronPartners: 2,
 };
+
+/** What sets an emergency off (emergencies.ts). */
+export type EmergencyCause = 'raid' | 'troll' | 'dragon' | 'fire' | 'flood' | 'night' | 'market';
+
+/**
+ * Emergency needs (owner, question 247: "emergency needs"; asked, all three
+ * kinds): a buyer urgently needs one of their tier-1 orders, due in a few
+ * shifts, paying more coin and more rapport. It can be delivered on any
+ * shift; one not delivered in time simply goes, at no cost. Every number is
+ * a [Default].
+ * - set off by the night's events: raiders or a cave troll coming send the
+ *   Quartermaster, a dragon the Smith, a fire or spreading water the Builder;
+ * - now and then on any other night (`nightPercent`), from any buyer;
+ * - now and then on a market day (`marketPercent`), beside the board.
+ */
+export const FRONTIER_EMERGENCIES = {
+  /** Which buyer each event sends. */
+  eventBuyer: {
+    raid: 'quartermaster',
+    troll: 'quartermaster',
+    dragon: 'smith',
+    fire: 'builder',
+    flood: 'builder',
+  } as Record<'raid' | 'troll' | 'dragon' | 'fire' | 'flood', BuyerId>,
+  /** The chance, in percent, of one on a night that is not a market day and had no event. */
+  nightPercent: 8,
+  /** The chance, in percent, of one on the night that starts a market day. */
+  marketPercent: 35,
+  /** Due this many shifts after it comes (it can be delivered on its due shift). */
+  dueShifts: 3,
+  /** It pays this percent of its order's plain pay. */
+  payPercent: 200,
+  /** It earns this percent of its order's rapport. */
+  rapportPercent: 200,
+  /** At most this many open at once. */
+  mostOpen: 2,
+};

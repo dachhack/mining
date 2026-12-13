@@ -36,6 +36,7 @@ const quiet: ShiftReport = {
   campUpgradesBurned: 0,
   dragonCame: false,
   trendsStarted: [],
+  emergency: null,
   dragonAttacks: false,
   raidComing: null,
   trollCame: null,
@@ -123,5 +124,20 @@ describe('the night card', () => {
       '🪓 Lumberjack camp did no work: out of syrup. It needs 2 food and 1 syrup each time the crew eats.',
       '🚜 Farm camp did no work: not enough food after the crew ate. It needs 2 food each time the crew eats.',
     ]);
+  });
+
+  it('says who urgently needs what after a fire', () => {
+    const lines = plain(
+      nightLines(
+        {
+          ...quiet,
+          emergency: { contract: 't1-stone', buyer: 'builder', cause: 'fire', cameOn: 12, due: 15 },
+        },
+        turn,
+        [],
+        [],
+      ),
+    );
+    expect(lines).toEqual(['🚨 The Builder urgently needs 100 stone by shift 15: double pay.']);
   });
 });

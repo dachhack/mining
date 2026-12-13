@@ -680,6 +680,7 @@ export function createFrontier(seed: number): FrontierState {
     contracts: [],
     contractsDone: [0, 0, 0],
     rapport: noRapport(),
+    emergencies: [],
     boardUsed: [],
     feats: [],
     marketOpen: false,
