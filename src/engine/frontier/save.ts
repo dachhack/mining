@@ -9,12 +9,15 @@
 
 import { deserialise, serialise } from '../serialise';
 import type { SerialisedState } from '../serialise';
+import { noRapport } from './rapport';
 import { FRONTIER_STATE_VERSION } from './state';
 import type { FrontierState } from './state';
 
 /** What a save holds: the state, with the cube serialised and the inventory as pairs. */
-interface SavedFrontier extends Omit<FrontierState, 'cube' | 'inventory'> {
+interface SavedFrontier extends Omit<FrontierState, 'cube' | 'inventory' | 'rapport'> {
   cube: SerialisedState;
+  /** Missing from a save of state version 46, the build before rapport. */
+  rapport?: FrontierState['rapport'];
   inventory: [string, number][];
 }
 
@@ -39,10 +42,21 @@ export function loadFrontier(text: string | null): FrontierState | null {
   try {
     // `as`: the version is checked first; a save of this version has this shape.
     const saved = JSON.parse(text) as SavedFrontier;
+    // A save from the build before rapport (state version 46) carries on,
+    // with no rapport yet, so a run in progress is not lost.
+    if (saved.version === FRONTIER_STATE_VERSION - 1 && saved.rapport === undefined) {
+      saved.version = FRONTIER_STATE_VERSION;
+      saved.rapport = noRapport();
+    }
     if (saved.version !== FRONTIER_STATE_VERSION) {
       return null;
     }
-    return { ...saved, cube: deserialise(saved.cube), inventory: new Map(saved.inventory) };
+    return {
+      ...saved,
+      rapport: saved.rapport ?? noRapport(),
+      cube: deserialise(saved.cube),
+      inventory: new Map(saved.inventory),
+    };
   } catch {
     return null; // not JSON, or a cube this build cannot read
   }

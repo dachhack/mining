@@ -110,6 +110,7 @@ import {
   campAt,
   contractBoard,
   contractPay,
+  contractRapport,
   coverLevelAt,
   coverLevels,
   depthAt,
@@ -828,6 +829,22 @@ export function checkStep(
   after.contractsDone.forEach((n, i) => {
     if (n < (before.contractsDone[i] ?? 0)) say(`tier ${i + 1}'s contracts done fell`);
   });
+
+  // Rapport with the buyers (rapport.ts): only a delivery changes it, and
+  // only its buyer's, by what that contract earns (the tier's rapport, more
+  // for the buyer's favourite, cut like the pay when late). It never falls.
+  {
+    const id = step.split(' ')[1] ?? '';
+    const def =
+      (verb === 'deliver' || verb === 'fillContract') && outcome.done
+        ? FRONTIER_CONTRACTS.find((c) => c.id === id)
+        : undefined;
+    for (const buyer of Object.keys(before.rapport) as (keyof typeof before.rapport)[]) {
+      const gain = def !== undefined && def.buyer === buyer ? contractRapport(before, id) : 0;
+      const change = after.rapport[buyer] - before.rapport[buyer];
+      if (change !== gain) say(`rapport with ${buyer} changed by ${change}, not ${gain}`);
+    }
+  }
 
   // Price trends (trends.ts): only End shift changes them; at most
   // FRONTIER_TRENDS.most, one a resource, each on a listed resource, and

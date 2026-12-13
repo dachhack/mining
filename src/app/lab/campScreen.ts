@@ -67,6 +67,8 @@ import type { HigherNeighbour, SquareDirection } from '../../engine';
 import {
   BUILDING_COSTS,
   SQUARE_STEPS,
+  keptRapport,
+  readRapport,
   isBuildingKind,
   isWorkCamp,
   areaCost,
@@ -106,6 +108,7 @@ import type {
   BuildingKind,
   DragonAttack,
   FrontierBuilding,
+  FrontierRapport,
   TradeSide,
   CampTroop,
 } from '../../engine';
@@ -570,6 +573,36 @@ function loadBestGlory(): number {
   }
 }
 
+/**
+ * Where what runs hand on to the next is kept: the rapport with each buyer,
+ * at the floor of the tier reached (contracts plan, step 2; the engine's
+ * `keptRapport`). It lasts across New run, as the best glory does.
+ */
+const FAMILY_KEY = 'mining-game.family';
+
+/** The rapport earlier runs handed on, or none. */
+function loadFamilyRapport(): FrontierRapport | undefined {
+  try {
+    const text = window.localStorage.getItem(FAMILY_KEY);
+    if (text === null) return undefined;
+    // `as`: readRapport checks the shape.
+    const family = JSON.parse(text) as { rapport?: unknown };
+    return readRapport(family.rapport) ?? undefined;
+  } catch {
+    return undefined; // not JSON, or no storage
+  }
+}
+
+/** Hand on what `rapport` has reached, keeping what earlier runs handed on. */
+function saveFamilyRapport(rapport: FrontierRapport): void {
+  try {
+    const kept = keptRapport(rapport, loadFamilyRapport());
+    window.localStorage.setItem(FAMILY_KEY, JSON.stringify({ rapport: kept }));
+  } catch {
+    // No storage (private mode): nothing is handed on.
+  }
+}
+
 /** Keep `glory` if it beats the best so far. */
 function saveBestGlory(glory: number): void {
   try {
@@ -829,6 +862,7 @@ function saveRun(world: CampWorld): void {
   } catch {
     // No storage, or it is full: the run goes on, unsaved.
   }
+  saveFamilyRapport(world.turn.rapport);
 }
 
 /** The pinned recipes saved last time, or the first pins (recipes.ts). */
@@ -863,7 +897,10 @@ export function mountCampLab(
   /** True while the world on screen is the prepared one (e2e tests only). */
   let isPrepared = prepared !== null;
   const saved = asGame && seed === null ? loadRun() : null;
-  let world: CampWorld = prepared ?? saved ?? newCampWorld(seed ?? randomSeed(Math.random));
+  let world: CampWorld =
+    prepared ??
+    saved ??
+    newCampWorld(seed ?? randomSeed(Math.random), asGame ? loadFamilyRapport() : undefined);
   if (asGame) {
     saveRun(world);
   }
@@ -8051,7 +8088,7 @@ export function mountCampLab(
     if (asGame) {
       top.newWorld.textContent = 'New run';
     }
-    startWorld(newCampWorld(randomSeed(Math.random)));
+    startWorld(newCampWorld(randomSeed(Math.random), asGame ? loadFamilyRapport() : undefined));
     setHint(HINT, false);
     tellStory();
   });

@@ -3,6 +3,8 @@
 // engine: the same seed gives the same world as Lab 2 does (a unit test
 // checks 50 seeds). The numbers are in src/data/frontier.ts.
 
+import { noRapport } from './rapport';
+import type { FrontierRapport } from './rapport';
 import { BLOCKS, CONTRACT_IDS, DEFAULT_LOADOUT_ID } from '../../data';
 import type { BlockId } from '../../data';
 import {
@@ -591,9 +593,10 @@ function plantStartWood(
  * timber-root, clay in the layers under the ground), its surface (grass,
  * trees, apple trees, animals), and one free level-1 camp near the middle on
  * a patch whose ring pays for the next camp. The same seed always gives the
- * same world, and it is the world Lab 2 opens on that seed.
+ * same world, and it is the world Lab 2 opens on that seed. `rapport` is
+ * what earlier runs handed on (rapport.ts `keptRapport`); none if not given.
  */
-export function createFrontier(seed: number): FrontierState {
+export function createFrontier(seed: number, rapport?: FrontierRapport): FrontierState {
   const cube = frontierCube(seed);
   // First a plain surface, to choose where the first camp goes. Its forests
   // and paths make their ground soil (the same squares on the second draw:
@@ -678,6 +681,7 @@ export function createFrontier(seed: number): FrontierState {
     treesFelled: 0,
     contracts: [],
     contractsDone: [0, 0, 0],
+    rapport: rapport === undefined ? noRapport() : { ...rapport },
     boardUsed: [],
     feats: [],
     marketOpen: false,

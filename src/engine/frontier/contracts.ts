@@ -67,6 +67,7 @@ import { gained } from './surface';
 import { deepestDug } from './raids';
 import type { FrontierHeldContract, FrontierState } from './state';
 import { trendOf } from './trends';
+import { contractRapport } from './rapport';
 
 /** True if `state` has reached the milestone `needs` names (FRONTIER_STAGES). */
 function milestoneReached(
@@ -375,17 +376,24 @@ export function contractTrendPercent(state: FrontierState, id: string): number {
   return percent;
 }
 
-/** Deliver held contract `id`: its items go, its coins come, and it counts as done for its tier. */
+/**
+ * Deliver held contract `id`: its items go, its coins come, it counts as
+ * done for its tier, and its buyer's rapport grows (rapport.ts).
+ */
 export function deliverContract(state: FrontierState, id: string): FrontierState {
   const held = contractById(id);
   if (held === null || deliverRefusal(state, id) !== null) return state;
+  const rapport = {
+    ...state.rapport,
+    [held.buyer]: state.rapport[held.buyer] + contractRapport(state, id),
+  };
   const contractsDone = state.contractsDone.map((n, i) => (i === held.tier - 1 ? n + 1 : n));
   const inventory = gained(pay(state.inventory, held.asks), {
     item: FRONTIER_MARKET.coin,
     count: contractPay(state, id),
   });
   const contracts = state.contracts.filter((c) => c.id !== id);
-  return { ...state, inventory, contracts, contractsDone };
+  return { ...state, inventory, contracts, contractsDone, rapport };
 }
 
 /** Drop held contract `id`: nothing back, nothing lost. */

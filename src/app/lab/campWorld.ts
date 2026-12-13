@@ -90,6 +90,7 @@ import {
   sightAt as engineSightAt,
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
+  noRapport,
 } from '../../engine';
 import type { TroopKind } from '../../data/frontier';
 import type { DigHazards } from '../../engine/frontier/dig';
@@ -103,6 +104,7 @@ import type {
   FrontierHeldContract,
   FrontierTrend,
   FrontierPlaytest,
+  FrontierRapport,
   FrontierState,
   FrontierStatus,
   GameState,
@@ -163,6 +165,8 @@ export interface CampTurn {
   contracts: FrontierHeldContract[];
   /** Contracts delivered, by tier: [tier 1, tier 2, tier 3]. */
   contractsDone: number[];
+  /** Rapport with each buyer (the engine's rapport.ts). */
+  rapport: FrontierRapport;
   /** The contracts taken or filled from today's board: gone from it until the next market day. */
   boardUsed: string[];
   /** The accomplishments earned in the run (the engine's feats.ts), by id. */
@@ -183,6 +187,7 @@ export function firstTurn(): CampTurn {
     status: 'active',
     contracts: [],
     contractsDone: [0, 0, 0],
+    rapport: noRapport(),
     boardUsed: [],
     feats: [],
     marketOpen: false,
@@ -268,6 +273,7 @@ export function toFrontier(world: CampWorld): FrontierState {
     status: world.turn.status,
     contracts: world.turn.contracts,
     contractsDone: world.turn.contractsDone,
+    rapport: world.turn.rapport,
     boardUsed: world.turn.boardUsed,
     feats: world.turn.feats,
     marketOpen: world.turn.marketOpen,
@@ -318,6 +324,7 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
       status: state.status,
       contracts: state.contracts,
       contractsDone: state.contractsDone,
+      rapport: state.rapport,
       boardUsed: state.boardUsed,
       feats: state.feats,
       marketOpen: state.marketOpen,
@@ -512,10 +519,11 @@ export function startSquare(state: GameState): { x: number; y: number } {
  * apple trees, animals, clay), and one free level-1 camp near the middle on
  * a patch whose ring pays for the next camp.
  */
-export function newCampWorld(seed: number): CampWorld {
+export function newCampWorld(seed: number, rapport?: FrontierRapport): CampWorld {
   // The world is the engine's (plans A1 to A4): its cube with clay as real
-  // blocks, its surface and animals, its first camp, and shift 1.
-  return campWorldOf(createFrontier(seed));
+  // blocks, its surface and animals, its first camp, and shift 1; and the
+  // rapport earlier runs handed on, if any (contracts plan, step 2).
+  return campWorldOf(createFrontier(seed, rapport));
 }
 
 /** A combat playtest world (the engine's `createCombatPlaytest`): a camp with an army, a fight every morning. */
