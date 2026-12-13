@@ -4,7 +4,7 @@
   "engineVersion": "0.60.0",
   "seed": 2,
   "stepCount": 80,
-  "expectedHash": "b06e4a9264a4c049",
+  "expectedHash": "50c6c434f6aee689",
   "steps": [
     "endShift",
     "endShift",

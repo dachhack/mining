@@ -8,8 +8,9 @@
 // BuyerId is one of those four strings and nothing else, like a Literal
 // type in Python. `as const` is not used, so the tables stay plain objects.
 
-/** Which buyer: one of the four at launch. */
-export type BuyerId = 'builder' | 'smith' | 'jeweler' | 'cook';
+/** Which buyer: the four at launch, and the four the owner added ("Let's add more buyers"). */
+export type BuyerId =
+  'builder' | 'smith' | 'jeweler' | 'cook' | 'potter' | 'brewer' | 'mint' | 'quartermaster';
 
 /** One buyer: who they are, what they like, and what they say. */
 export interface BuyerDef {
@@ -87,6 +88,66 @@ export const FRONTIER_BUYERS: BuyerDef[] = [
       "There's always a bowl of stew here for you.",
       "The inn's full every night, and half of it is your harvest.",
       'Come by for supper. The whole town wants to thank you.',
+    ],
+  },
+  {
+    id: 'potter',
+    name: 'The Potter',
+    buys: 'Clay in every amount, and coal for the kiln.',
+    favourite: 'coal',
+    dislike: 'rawIronOre',
+    portrait: 'portraits/potter.webp',
+    lines: [
+      'Clay, please. Good wet clay.',
+      'Your clay throws well. Barely a crack in the firing.',
+      'Half the jugs in town were your clay once.',
+      "I've saved you a shelf in the kiln. Bring what you like.",
+      "I'm making something for your family's hall. Come and see.",
+    ],
+  },
+  {
+    id: 'brewer',
+    name: 'The Brewer',
+    buys: 'Cider, apples, wheat and corn for the brewhouse.',
+    favourite: 'cider',
+    dislike: 'coal',
+    portrait: 'portraits/brewer.webp',
+    lines: [
+      "Apples or grain? I'll take either.",
+      'That last batch? Best the brewhouse has turned out.',
+      "There's a cask with your name chalked on it.",
+      "The fair wouldn't be the fair without your cider.",
+      'A toast to you, every night, in every tavern in the valley.',
+    ],
+  },
+  {
+    id: 'mint',
+    name: 'The Mint',
+    buys: 'Copper, bronze, silver and gold, to strike into coin.',
+    favourite: 'goldIngot',
+    dislike: 'hay',
+    portrait: 'portraits/mint.webp',
+    lines: [
+      'Metal, weighed and assayed. No promises.',
+      'Your bars weigh true. That is rarer than you think.',
+      'Every coin in the valley rings a little brighter now.',
+      'I would trust your metal without the scales.',
+      'We struck a coin with your family crest. The first is yours.',
+    ],
+  },
+  {
+    id: 'quartermaster',
+    name: 'The Quartermaster',
+    buys: 'Food and iron for the garrison that guards the valley.',
+    favourite: 'potato',
+    dislike: 'crystal',
+    portrait: 'portraits/quartermaster.webp',
+    lines: [
+      'The garrison eats. What can you spare?',
+      'Fed soldiers watch better. Good work.',
+      'The watch knows your camps by name now.',
+      'When the raiders come, my soldiers will come for you.',
+      'The garrison would march for your family. Just ask.',
     ],
   },
 ];

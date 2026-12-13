@@ -22,7 +22,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
     version: '0.60.0',
     title: 'The buyers start to remember you',
     points: [
-      'Every contract now comes from one of four buyers: the Builder, the Smith, the Jeweler or the Cook.',
+      'Every contract now comes from one of eight buyers: Builder, Smith, Jeweler, Cook, Potter, Brewer, Mint, Quartermaster.',
       'Delivering their contracts earns rapport: more for big ones and favourite goods, less when late.',
       'Rapport lasts for the run. You will meet the buyers on the market card soon.',
     ],

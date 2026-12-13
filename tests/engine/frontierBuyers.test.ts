@@ -10,9 +10,18 @@ import { ITEMS } from '../../src/data/items';
 const ids = FRONTIER_BUYERS.map((b) => b.id);
 
 describe('the buyers', () => {
-  it('are four, each named once', () => {
-    expect(ids).toEqual(['builder', 'smith', 'jeweler', 'cook']);
-    expect(new Set(FRONTIER_BUYERS.map((b) => b.name)).size).toBe(4);
+  it('are eight, each named once', () => {
+    expect(ids).toEqual([
+      'builder',
+      'smith',
+      'jeweler',
+      'cook',
+      'potter',
+      'brewer',
+      'mint',
+      'quartermaster',
+    ]);
+    expect(new Set(FRONTIER_BUYERS.map((b) => b.name)).size).toBe(8);
   });
 
   it('every contract has one of them as its buyer, and each buyer offers some', () => {
@@ -25,9 +34,9 @@ describe('the buyers', () => {
     }
   });
 
-  it('every stage-1 contract comes from the Builder or the Cook, so a run meets them first', () => {
+  it('every stage-1 contract comes from the Builder, the Cook or the Potter, so a run meets them first', () => {
     for (const c of FRONTIER_CONTRACTS.filter((c) => c.stage === 1)) {
-      expect(['builder', 'cook'], c.id).toContain(c.buyer);
+      expect(['builder', 'cook', 'potter'], c.id).toContain(c.buyer);
     }
   });
 
