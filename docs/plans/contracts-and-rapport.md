@@ -13,14 +13,42 @@ Once the player can mine anything they need, the mid and late game lose their de
 
 ## How this fits the game
 
-The contract system plugs into the existing Mining Game, the turn-based roguelike on a 32×32×32 cube. Today each run takes 1 of 3 anonymous contracts, ends with a deep keystone and an escape, and pays credits for unlocks between runs.
+(Rewritten on 2026-12-13 for the game as it is now: design doc sections 0, 5.1, 6a, 8 and 9, and `docs/plans/progression-phases.md` section 5. The first draft described the old run, with keystone escapes, credits and 1-of-3 contracts. "Conflicts with the current design", at the end, lists what else in this doc still needs a decision.)
 
-- **Named buyers on the board:** the run-start pick shows offers from buyers instead of anonymous contracts, and a run can carry 2 to 4 of them instead of 1.
-- **One main contract still ends the run:** the contract with the keystone triggers the escape; the others are side orders filled on the way.
-- **Rapport persists between runs:** it sits beside credits and unlocks as meta-progression.
-- **Buyers map to depth bands:** the Builder to the upper band, the Smith to the middle, the Jeweler and Collector to the deep band and its caverns.
+**The game today.** Cosy Miner is the turn-based roguelike on a 32×32×32 cube:
 
-Rewards follow the existing rule that unlocks add options, never raw power.
+- **A run is 100 shifts**, the season before winter closes the pass. The crew is never lost. A run ends after its last shift, or sooner if the player closes the mine.
+- **The score is the coins held at the end.** There is no escape. Keystones and heirlooms are the family's own goals, brought up for glory; they are never sold, and no contract asks for them.
+- **Nothing is kept between runs yet**, apart from the best glory on the phone. Design doc section 9 still speaks of credits and unlocks; neither is built.
+
+**The contract board today** (design doc section 8):
+
+- **On market days** (every 10, 5 or 3 shifts, by the best camp's level), the market's card shows 3 to 7 anonymous contracts.
+- **Stages 1 to 5 decide which items can be asked for.** Each stage opens with a milestone and a count of contracts delivered.
+- **Each contract has a tier (1, 2 or 3) that says how big it is:** about 40 to 120 coins, 150 to 450 (up to 1,400 for stone by the thousand), and 500 to 1,500.
+- **Only contracts the world can still fill are offered.**
+- **Taking** is done only at the market. As many can be held as the best camp's level (1 to 4).
+- **Delivering** is free, on any shift.
+- **Dropping** is free and gives nothing back.
+- **Timing:** a contract is due 10, 20 or 30 shifts after it is taken, by tier. Delivered early it pays up to 25% more; late, it pays less, down to half. It is never lost.
+
+**How buyers fit in:**
+
+- **Named buyers on the existing board.** Each contract the board draws comes from a buyer. The board keeps its cadence, its size (3 to 7), its stages and its rule of offering only what can be filled. Buyers change who asks, not how the board is drawn.
+- **The doc's "slots" are the existing contract limit.** The best camp's level already gives 1 to 4 places, rising as camps level up. No separate slot unlock is needed.
+- **Two kinds of tier.** A contract's tier (1 to 3) stays its size. Rapport tiers (Stranger to Confidant) are per buyer. Stages decide which items any buyer can ask for. A buyer's rapport tier decides how big and how special that buyer's orders get.
+- **Time is counted in shifts and market days, not runs.** Due windows are already in shifts. The doc's other "per run" numbers (gifts, saturation recovery, the exclusive-deal pause) become per market day or per shift. One run already holds about 10 to 33 market days.
+- **Pay is coins, and coins are the score.** Rapport rewards are options, such as recipes, market stock, bigger orders or a hint, never raw power, as section 9 requires.
+- **Rapport is the first thing kept between runs.** It needs a family save beside the run's own save. A run's starting rapport becomes part of its starting state, so the same seed, starting rapport and inputs still give the same run.
+- **Buyers map to today's bands and stages:**
+  - the Builder: clay, stone, wood and coal (the upper band, stages 1 and 2);
+  - the Smith: raw iron, copper and tin, and ingots and bronze (the middle band, stages 2 and 4);
+  - the Jeweler: crystal, gems, platinum, silver and gold (the deep band, stage 5).
+
+  The surface's goods (hay, apples, animals, crops, syrup, mushrooms, lumber) make up a third of today's contracts (17 of 51), and no buyer in this doc wants them. The Collector and the Alchemist want things the game doesn't have.
+
+- **No contract ends the run.** The Patron's commission is a big contract like any other. Finishing it earns glory and its accomplishment; the run goes on to its last shift.
+- **Why now.** Playtest round bal-r1 (`docs/playtests/bal-r1/evaluation.md`, on an unmerged branch) found that coins stop mattering from about shift 25 to 45, and that the late game has few decisions. Buyers with tastes, rivals and saturation give the late game a choice each market day.
 
 ## Core contract loop
 
@@ -165,3 +193,24 @@ Every value below is a starting point for playtesting and belongs in data files,
 6. What is the endgame item, and does finishing it end the game or open a postgame?
 7. Can one delivery count toward two orders from different buyers?
 8. Should rapport show as numbers, or only as hearts and dialogue?
+
+## Conflicts with the current design
+
+Found while reconciling this doc on 2026-12-13. Each needs a decision before the part it touches is built. The recommended answers are in the PR conversation.
+
+1. **Pacing in runs.** "Regular by run 2 to 4 … Partner with two buyers by run 25 to 35" assumed 20 to 40 minute runs. A 100-shift run is many times longer. In note 0062 (engine 0.9.0) a careful simulated player delivered a median of 29 contracts a run. At 10 to 40 rapport each, spread over four buyers, that is roughly Regular with all of them and Trusted with one or two in a first run. The thresholds and targets need setting again, in shifts.
+2. **"The run-start pick."** There is no pick at the start of a run. The board appears on market days (Core contract loop, step 1; "refreshed each run").
+3. **Slots "2 at the start, up to 4 later, through unlocks".** The limit is the best camp's level: 1 at the start, up to 4.
+4. **Due window "3 runs" and late rapport.** Due windows are 10, 20 or 30 shifts by tier, and a late contract already pays less coin (down to half). The doc's "late pays full coin and half rapport" contradicts the coin rule. Decide whether rapport is cut too, and by the same curve or by half.
+5. **Abandoning costs rapport.** Today dropping is free and gives nothing back. The playtests also found the code refuses Drop while the market is open, though the app offers it (bal-r1).
+6. **Quality grades have no source.** There is no AP or "extra time"; every tap costs 1. Hazards don't damage items. Smelting turns ore into another item (an ingot), not a better grade. Items in the store are plain counts with no grade. "Finished with a tier 3 tool" has no meaning: the tools are the pickaxe, the drills, the auger and the lantern. Grades would be a new mechanic: a way to make them, a store that keeps them apart, and market prices for each.
+7. **The Collector wants relics.** The family's heirlooms and keystones are never sold or asked for by a contract (owner, after the 0.28.0 build; design doc sections 0 and 8). Fossils, odd finds and caverns don't exist. The Collector needs a new want, or waits until such finds exist.
+8. **The Alchemist wants unstable ore, gas samples and lava glass.** Unstable ore and lava are dropped (design doc section 10). Gas is a hazard, but nothing can be collected from it.
+9. **No buyer for the surface's goods.** A third of today's contracts (17 of 51) ask for hay, apples, animals, crops, syrup, mushrooms or lumber. A fifth buyer (a Cook or Innkeeper, a placeholder) would cover them.
+10. **"Unlocks lean toward…" names tools the game doesn't have:** cutting and polishing tools, supports (retired for good, question 153), scanners, haul carts, sealants. Each unlock must be chosen from what exists or is planned.
+11. **Tier 5's "cheaper endgame parts"** and Partner's "exclusive deals" read as raw power, which section 9 rules out. They may be fine as options, but that needs saying.
+12. **The commission's keystone and escape.** "Mine one deep-band rare yourself … the deep rare is its keystone, and the run ends with the usual escape": there is no escape, and keystones can't be asked for. Use another deep rare (such as a gem or a platinum bar) or one placed for the commission, and leave the run's end alone.
+13. **"A run that ends in death or salvage" and "what was carried on that run".** The crew is never lost, and everything goes straight into the store. That rule can go; the cosy rules already hold.
+14. **Saturation counts "per run"** and recovers "each run". Count it over market days. It must also work with the price trends (market days only, design doc section 6a) and the rule that the market is no money pump.
+15. **Price in the grades table.** Contracts pay fixed coins, and the market buys at fixed lot prices. Decide whether a grade multiplies the contract's pay, the market's price, or both. A ×4 grade could make the market a money pump, which section 8 forbids.
+16. **"Mining Game" in the title.** The game is called Cosy Miner (note 0097).
