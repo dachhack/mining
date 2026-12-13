@@ -48,9 +48,8 @@ import type { GameState } from './state';
  * 0.54.0: after the 371 build: the strike that beats the last marauder ends the raid at once,
  *   with no round left to end.
  * 0.60.0: after the 0.59.0 build: rapport with the contract board's buyers (rapport.ts;
- *        contracts plan, step 2): delivering a buyer's contract earns it, and a new run starts
- *        at the tier each buyer had reached (createFrontier's `rapport`); state version 47
- *        (a 46 save loads with none). Nothing shows it yet.
+ *        contracts plan, step 2): delivering a buyer's contract earns it, within the run;
+ *        state version 47 (a 46 save loads with none). Nothing shows it yet.
  * 0.59.0: after the 0.58.0 build: a demolished camp's guards, archers and knights move to
  *        the other camps' barracks the player chooses (the demolish action's `homes`; left
  *        out, the nearest with room), and one with no new home gives back half what it was
@@ -696,14 +695,7 @@ export {
 } from './frontier/contracts';
 export type { ContractRefusal } from './frontier/contracts';
 // Rapport with the buyers (contracts plan, step 2).
-export {
-  contractRapport,
-  keptRapport,
-  noRapport,
-  rapportFloor,
-  rapportTier,
-  readRapport,
-} from './frontier/rapport';
+export { contractRapport, noRapport, rapportFloor, rapportTier } from './frontier/rapport';
 export type { FrontierRapport } from './frontier/rapport';
 // What the whole world still holds, for the contract board (owner, on the hazards build).
 export { groundStock, worldCanFill, worldStock } from './frontier/stock';

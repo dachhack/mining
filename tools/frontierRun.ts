@@ -74,7 +74,7 @@ import {
   upgradeCostFrom,
   upgradeRefusal,
 } from '../src/engine';
-import type { FrontierAction, FrontierRapport, FrontierState, WorkCampKind } from '../src/engine';
+import type { FrontierAction, FrontierState, WorkCampKind } from '../src/engine';
 import { APPLE_TREE, MAPLE_TREE, NO_FEATURE, TREE, cropOf } from '../src/engine/frontier/state';
 
 /**
@@ -100,8 +100,6 @@ export interface FrontierGolden {
   recordedWith: string;
   engineVersion: string;
   seed: number;
-  /** The rapport earlier runs handed on, if any (contracts plan, step 2); none if missing. */
-  rapport?: FrontierRapport;
   /** How many steps were taken. */
   stepCount: number;
   expectedHash: string;
@@ -242,13 +240,9 @@ export function applyFrontierStep(state: FrontierState, step: FrontierStep): Fro
   return outcome.state;
 }
 
-/** A new world on `seed`, starting with `rapport` if given, with `steps` taken in order. */
-export function replayFrontier(
-  seed: number,
-  steps: FrontierStep[],
-  rapport?: FrontierRapport,
-): FrontierState {
-  let state = createFrontier(seed, rapport);
+/** A new world on `seed` with `steps` taken in order. */
+export function replayFrontier(seed: number, steps: FrontierStep[]): FrontierState {
+  let state = createFrontier(seed);
   for (const step of steps) {
     state = applyFrontierStep(state, step);
   }

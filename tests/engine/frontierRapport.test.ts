@@ -1,7 +1,7 @@
 // Rapport with the buyers (docs/plans/contracts-and-rapport.md, step 2):
 // delivering a buyer's contract earns rapport with them, by its size, more
-// for their favourite, cut like the pay when late; a tier once reached is
-// handed on to the next run; old saves carry on.
+// for their favourite, cut like the pay when late. Rapport belongs to the
+// run: nothing is kept between runs (owner). Old saves carry on.
 import { describe, expect, it } from 'vitest';
 import { FRONTIER_RAPPORT } from '../../src/data/buyers';
 import { FRONTIER_CONTRACTS } from '../../src/data/frontier';
@@ -10,12 +10,10 @@ import {
   createFrontier,
   frontierAct,
   hashFrontier,
-  keptRapport,
   loadFrontier,
   noRapport,
   rapportFloor,
   rapportTier,
-  readRapport,
   saveFrontier,
 } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
@@ -86,33 +84,15 @@ describe('rapport tiers', () => {
     expect(rapportFloor(99)).toBe(0);
   });
 
-  it("a run hands on each buyer's tier floor, and never less than earlier runs did", () => {
-    const run = { builder: 250, smith: 40, jeweler: 0, cook: 1300 };
-    expect(keptRapport(run)).toEqual({ builder: 100, smith: 0, jeweler: 0, cook: 1200 });
-    const before = { builder: 300, smith: 0, jeweler: 0, cook: 0 };
-    expect(keptRapport(run, before)).toEqual({ builder: 300, smith: 0, jeweler: 0, cook: 1200 });
+  it('a run hands nothing on: every new run starts with no rapport (owner)', () => {
+    expect(createFrontier(7).rapport).toEqual(noRapport());
+    expect(createFrontier.length).toBe(1); // only a seed: no rapport can be passed in
   });
 
-  it('a new run starts with what was handed on, in the same world', () => {
-    const kept = { builder: 100, smith: 0, jeweler: 0, cook: 300 };
-    const plain = createFrontier(7);
-    const handed = createFrontier(7, kept);
-    expect(handed.rapport).toEqual(kept);
-    expect({ ...handed, rapport: plain.rapport }).toEqual(plain);
-  });
-
-  it('the same seed, rapport and steps give the same hash; other rapport gives another', () => {
-    const kept = { builder: 100, smith: 0, jeweler: 0, cook: 0 };
-    expect(hashFrontier(createFrontier(7, kept))).toBe(hashFrontier(createFrontier(7, kept)));
-    expect(hashFrontier(createFrontier(7, kept))).not.toBe(hashFrontier(createFrontier(7)));
-  });
-
-  it('reads rapport kept in storage or a play log, and refuses anything else', () => {
-    expect(readRapport({ builder: 100 })).toEqual({ builder: 100, smith: 0, jeweler: 0, cook: 0 });
-    expect(readRapport({ builder: -1 })).toBeNull();
-    expect(readRapport({ builder: 1.5 })).toBeNull();
-    expect(readRapport('lots')).toBeNull();
-    expect(readRapport(null)).toBeNull();
+  it('rapport is part of the state the hash covers', () => {
+    const state = createFrontier(7);
+    const more = { ...state, rapport: { ...noRapport(), builder: 100 } };
+    expect(hashFrontier(more)).not.toBe(hashFrontier(state));
   });
 });
 

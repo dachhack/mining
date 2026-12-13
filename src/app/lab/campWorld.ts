@@ -519,11 +519,10 @@ export function startSquare(state: GameState): { x: number; y: number } {
  * apple trees, animals, clay), and one free level-1 camp near the middle on
  * a patch whose ring pays for the next camp.
  */
-export function newCampWorld(seed: number, rapport?: FrontierRapport): CampWorld {
+export function newCampWorld(seed: number): CampWorld {
   // The world is the engine's (plans A1 to A4): its cube with clay as real
-  // blocks, its surface and animals, its first camp, and shift 1; and the
-  // rapport earlier runs handed on, if any (contracts plan, step 2).
-  return campWorldOf(createFrontier(seed, rapport));
+  // blocks, its surface and animals, its first camp, and shift 1.
+  return campWorldOf(createFrontier(seed));
 }
 
 /** A combat playtest world (the engine's `createCombatPlaytest`): a camp with an army, a fight every morning. */

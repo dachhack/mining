@@ -4,8 +4,8 @@
 // Delivering one of their contracts adds to it: more for a bigger contract,
 // more again when it asks for their favourite item, and less when it is late
 // (cut by the same percent as its pay). A rapport tier once reached is never
-// lost, and a new run starts at the tier each buyer had reached: that is the
-// one thing a run hands on to the next (`keptRapport`).
+// lost. Rapport belongs to the run: a new run starts with none (owner, on
+// step 2: "Nothing should be tracked between runs").
 //
 // Nothing shows rapport yet: step 3 puts the buyers on the board.
 
@@ -72,34 +72,4 @@ export function contractRapport(state: FrontierState, id: string): number {
 export function withRapport(state: FrontierState, buyer: BuyerId, points: number): FrontierState {
   if (points === 0) return state;
   return { ...state, rapport: { ...state.rapport, [buyer]: state.rapport[buyer] + points } };
-}
-
-/**
- * What a run hands on to the next: for each buyer, the floor of the tier
- * reached (`rapportFloor`), never less than `before` (what earlier runs
- * handed on). A new run starts from this (`createFrontier`).
- */
-export function keptRapport(rapport: FrontierRapport, before?: FrontierRapport): FrontierRapport {
-  const kept = noRapport();
-  for (const buyer of FRONTIER_BUYERS) {
-    kept[buyer.id] = Math.max(rapportFloor(rapport[buyer.id]), before?.[buyer.id] ?? 0);
-  }
-  return kept;
-}
-
-/**
- * `value` read as rapport, if it is one (from storage or a play log): an
- * object with a whole number of at least 0 for each buyer. Missing buyers
- * count as 0; anything else gives `null`.
- */
-export function readRapport(value: unknown): FrontierRapport | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const rapport = noRapport();
-  for (const buyer of FRONTIER_BUYERS) {
-    const n: unknown = (value as Record<string, unknown>)[buyer.id];
-    if (n === undefined) continue;
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return null;
-    rapport[buyer.id] = n;
-  }
-  return rapport;
 }

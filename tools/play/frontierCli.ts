@@ -86,12 +86,10 @@ import {
   healingOf,
   troopsOf,
   minersHeld,
-  readRapport,
 } from '../../src/engine';
 import type {
   FrontierAction,
   FrontierEncounter,
-  FrontierRapport,
   FrontierState,
   ShiftLog,
   ShiftReport,
@@ -108,8 +106,6 @@ import { contractTiming } from '../../src/app/lab/contractTiming';
 export interface FrontierLog {
   engineVersion: string;
   seed: number;
-  /** The rapport earlier runs handed on, if any (contracts plan, step 2). Missing means none. */
-  rapport?: FrontierRapport;
   steps: FrontierStep[];
 }
 
@@ -124,13 +120,11 @@ export interface FrontierSession {
 
 // ----- Sessions and logs -----
 
-/** A new run on `seed`, starting with `rapport` if given. */
-export function newFrontierSession(seed: number, rapport?: FrontierRapport): FrontierSession {
-  const state = createFrontier(seed, rapport);
-  const log: FrontierLog = { engineVersion: ENGINE_VERSION, seed, steps: [] };
-  if (rapport !== undefined) log.rapport = rapport;
+/** A new run on `seed`. */
+export function newFrontierSession(seed: number): FrontierSession {
+  const state = createFrontier(seed);
   return {
-    log,
+    log: { engineVersion: ENGINE_VERSION, seed, steps: [] },
     state,
     shiftLog: startLog(state),
     shiftStart: 0,
@@ -139,7 +133,7 @@ export function newFrontierSession(seed: number, rapport?: FrontierRapport): Fro
 
 /** A run that has played `log`. Throws if a step is refused (the rules changed). */
 export function sessionFromLog(log: FrontierLog): FrontierSession {
-  let session = newFrontierSession(log.seed, log.rapport);
+  let session = newFrontierSession(log.seed);
   for (const step of log.steps) {
     const result = act(session, step);
     if (result.refused !== null) {
@@ -166,17 +160,7 @@ export function logFrom(text: string): FrontierLog {
   ) {
     throw new Error('not a play log of the new game');
   }
-  const log: FrontierLog = {
-    engineVersion: parsed.engineVersion,
-    seed: parsed.seed,
-    steps: parsed.steps,
-  };
-  if (parsed.rapport !== undefined) {
-    const rapport = readRapport(parsed.rapport);
-    if (rapport === null) throw new Error("the play log's rapport is not one");
-    log.rapport = rapport;
-  }
-  return log;
+  return { engineVersion: parsed.engineVersion, seed: parsed.seed, steps: parsed.steps };
 }
 
 /** Save `log` to `path`, all at once (a new file, then renamed over the old one). */
@@ -1253,7 +1237,7 @@ export function runFrontierCli(args: string[]): { output: string; exitCode: numb
   try {
     if (options.replayPath !== null) {
       const log = logFrom(readFileSync(options.replayPath, 'utf8'));
-      const state = replayFrontier(log.seed, log.steps, log.rapport);
+      const state = replayFrontier(log.seed, log.steps);
       const session = sessionFromLog(log);
       return {
         output: `${frontierView(session)}\n\nReplayed ${log.steps.length} steps on seed ${log.seed}. Hash ${hashFrontier(state)}.`,

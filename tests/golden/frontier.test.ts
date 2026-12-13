@@ -46,9 +46,7 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
     it(`${name} replays to its hash`, () => {
       const golden = load(name);
       expect(golden.steps).toHaveLength(golden.stepCount);
-      expect(hashFrontier(replayFrontier(golden.seed, golden.steps, golden.rapport))).toBe(
-        golden.expectedHash,
-      );
+      expect(hashFrontier(replayFrontier(golden.seed, golden.steps))).toBe(golden.expectedHash);
     });
   }
 
@@ -57,7 +55,7 @@ describe('the new game’s golden runs (plan A3)', { timeout: 30000 }, () => {
     const fireCount = (x: FrontierState): number => x.hazards.fires.filter((f) => f).length;
     for (const name of files) {
       const golden = load(name);
-      let state = createFrontier(golden.seed, golden.rapport);
+      let state = createFrontier(golden.seed);
       for (const step of golden.steps) {
         const next = applyFrontierStep(state, step);
         const verb = step.split(' ')[0] ?? '';

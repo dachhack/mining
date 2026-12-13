@@ -24,7 +24,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
     points: [
       'Every contract now comes from one of four buyers: the Builder, the Smith, the Jeweler or the Cook.',
       'Delivering their contracts earns rapport: more for big ones and favourite goods, less when late.',
-      'Rapport you reach is kept for your next run. You will meet the buyers on the market card soon.',
+      'Rapport lasts for the run. You will meet the buyers on the market card soon.',
     ],
   },
   {
