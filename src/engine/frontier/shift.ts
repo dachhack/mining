@@ -178,8 +178,8 @@ export type FrontierAction =
   // Take contract `id` from today's board, deliver the one held, or drop it (contracts.ts).
   | { kind: 'takeContract'; id: string }
   // Fill contract `id` from today's board at once, holding its asks (market only).
-  | { kind: 'fillContract'; id: string }
-  | { kind: 'deliver'; id: string }
+  | { kind: 'fillContract'; id: string; off?: number }
+  | { kind: 'deliver'; id: string; off?: number }
   | { kind: 'dropContract'; id: string }
   // Build a pen at camp `id`, or put an animal in or take one out (pens.ts).
   | { kind: 'buildPen'; id: number }
@@ -851,12 +851,14 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     }
     // Filling a contract from the board, or delivering one held (contracts.ts).
     if (action.kind === 'fillContract') {
-      const why = fillRefusal(state, action.id);
-      return why === null ? free(fillContract(state, action.id)) : refused(state, why);
+      const off = action.off ?? 0;
+      const why = fillRefusal(state, action.id, off);
+      return why === null ? free(fillContract(state, action.id, off)) : refused(state, why);
     }
     if (action.kind === 'deliver') {
-      const why = deliverRefusal(state, action.id);
-      return why === null ? free(deliverContract(state, action.id)) : refused(state, why);
+      const off = action.off ?? 0;
+      const why = deliverRefusal(state, action.id, off);
+      return why === null ? free(deliverContract(state, action.id, off)) : refused(state, why);
     }
     if (action.kind !== 'close') return refused(state, 'market');
   }
@@ -878,8 +880,9 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
   // Delivering or dropping a contract held costs no tap, even with none
   // left (owner, after the 0.20.0 build: "Free, any time"), as at the market.
   if (action.kind === 'deliver') {
-    const why = deliverRefusal(state, action.id);
-    return why === null ? free(deliverContract(state, action.id)) : refused(state, why);
+    const off = action.off ?? 0;
+    const why = deliverRefusal(state, action.id, off);
+    return why === null ? free(deliverContract(state, action.id, off)) : refused(state, why);
   }
   if (action.kind === 'dropContract') {
     const why = dropRefusal(state, action.id);

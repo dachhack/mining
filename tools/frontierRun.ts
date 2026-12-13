@@ -135,6 +135,11 @@ export function actionOf(step: FrontierStep): FrontierAction {
   if (verb === 'endShift' || verb === 'endRound' || verb === 'close' || verb === 'closeMarket') {
     return { kind: verb };
   }
+  // "deliver ID OFF" and "fillContract ID OFF": sold OFF percent cheaper for
+  // more rapport (FRONTIER_RAPPORT.cheap); without OFF, at full price.
+  if ((verb === 'fillContract' || verb === 'deliver') && arg !== undefined && third !== undefined) {
+    return { kind: verb, id: arg, off: Number(third) };
+  }
   if (
     (verb === 'takeContract' ||
       verb === 'fillContract' ||

@@ -807,6 +807,7 @@ export function checkStep(
   }
   if (verb === 'deliver' || verb === 'fillContract') {
     const id = step.split(' ')[1] ?? '';
+    const off = Number(step.split(' ')[2] ?? 0);
     const isHeld = verb === 'fillContract' || before.contracts.some((c) => c.id === id);
     const held = isHeld ? FRONTIER_CONTRACTS.find((c) => c.id === id) : undefined;
     if (held === undefined) {
@@ -815,7 +816,7 @@ export function checkStep(
       const expected = new Map<string, number>(held.asks.map((a) => [a.item, -a.count]));
       // A held contract pays its tip or its cut for the shift (contract timing);
       // a filled one was never held before, so it pays its plain pay.
-      expected.set('coin', (expected.get('coin') ?? 0) + contractPay(before, id));
+      expected.set('coin', (expected.get('coin') ?? 0) + contractPay(before, id, off));
       const items = new Set([...before.inventory.keys(), ...after.inventory.keys()]);
       for (const key of items) {
         const change = (after.inventory.get(key) ?? 0) - (before.inventory.get(key) ?? 0);
@@ -840,7 +841,8 @@ export function checkStep(
         ? FRONTIER_CONTRACTS.find((c) => c.id === id)
         : undefined;
     for (const buyer of Object.keys(before.rapport) as (keyof typeof before.rapport)[]) {
-      const gain = def !== undefined && def.buyer === buyer ? contractRapport(before, id) : 0;
+      const off = Number(step.split(' ')[2] ?? 0);
+      const gain = def !== undefined && def.buyer === buyer ? contractRapport(before, id, off) : 0;
       const change = after.rapport[buyer] - before.rapport[buyer];
       if (change !== gain) say(`rapport with ${buyer} changed by ${change}, not ${gain}`);
     }

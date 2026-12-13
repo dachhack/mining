@@ -93,6 +93,46 @@ describe('rapport', () => {
   });
 });
 
+describe('selling cheap for rapport (owner, question 247)', () => {
+  /** `state` after delivering `id` `off` percent cheaper; throws if it is refused. */
+  function deliverCheap(state: FrontierState, id: string, off: number): FrontierState {
+    const outcome = frontierAct(state, { kind: 'deliver', id, off });
+    if (!outcome.done) throw new Error(`delivering ${id} at ${off}% off was refused`);
+    return outcome.state;
+  }
+  const coins = (state: FrontierState): number => state.inventory.get('coin') ?? 0;
+
+  it('25% off pays three quarters of the coins for half as much rapport again', () => {
+    const def = FRONTIER_CONTRACTS.find((c) => c.id === 't1-stone');
+    const after = deliverCheap(holding('t1-stone', 40), 't1-stone', 25);
+    expect(coins(after)).toBe(Math.round((def?.pays ?? 0) * 0.75));
+    expect(after.rapport.builder).toBe(15);
+  });
+
+  it('50% off pays half the coins for double the rapport', () => {
+    const def = FRONTIER_CONTRACTS.find((c) => c.id === 't2-coal');
+    const after = deliverCheap(holding('t2-coal', 50), 't2-coal', 50);
+    expect(coins(after)).toBe(Math.round((def?.pays ?? 0) * 0.5));
+    expect(after.rapport.smith).toBe(50);
+  });
+
+  it('it stacks with the rest: a late favourite sold at half price', () => {
+    // t1-lumber: 10, +50% for the Builder's lumber, -20% for 4 shifts late, x2 for 50% off.
+    expect(deliverCheap(holding('t1-lumber', 44), 't1-lumber', 50).rapport.builder).toBe(24);
+  });
+
+  it('only the listed cuts are allowed', () => {
+    const outcome = frontierAct(holding('t1-stone', 40), {
+      kind: 'deliver',
+      id: 't1-stone',
+      off: 10,
+    });
+    expect(outcome.done).toBe(false);
+    expect(outcome.refusal).toBe('discount');
+    expect(FRONTIER_RAPPORT.cheap.map((c) => c.offPercent)).toEqual([25, 50]);
+  });
+});
+
 describe('rapport tiers', () => {
   it('Stranger, Regular, Trusted, Partner, Confidant at 0, 100, 300, 700 and 1,200', () => {
     expect([0, 99, 100, 299, 300, 700, 1199, 1200, 5000].map(rapportTier)).toEqual([
