@@ -1,4 +1,5 @@
 import type { BlockId } from './blocks';
+import type { BuyerId } from './buyers';
 import type { ItemStack } from './types';
 import type { ItemId } from './items';
 
@@ -1144,6 +1145,8 @@ export interface FrontierContractDef {
   id: string;
   /** 1, 2 or 3. */
   tier: number;
+  /** The buyer who offers it (src/data/buyers.ts; not read by the engine yet). */
+  buyer: BuyerId;
   /** What the board calls it. */
   name: string;
   asks: ItemStack[];
@@ -1206,6 +1209,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Tier 1: coal, stone, raw ore, or ingots for more.
   {
     id: 't1-coal',
+    buyer: 'smith',
     tier: 1,
     stage: 2,
     name: 'Coal for the forge',
@@ -1214,6 +1218,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-stone',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Stone for a wall',
@@ -1223,6 +1228,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-iron',
+    buyer: 'smith',
     stage: 2,
     tier: 1,
     name: 'Raw iron',
@@ -1231,6 +1237,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-copper',
+    buyer: 'smith',
     tier: 1,
     stage: 2,
     name: 'Raw copper',
@@ -1240,6 +1247,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Tin, and the bronze smelted from it and copper (owner, after the 0.28.0 build).
   {
     id: 't1-tin',
+    buyer: 'smith',
     tier: 1,
     stage: 2,
     name: 'Raw tin',
@@ -1248,6 +1256,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-bronze',
+    buyer: 'smith',
     tier: 1,
     stage: 4,
     name: 'Bronze for bells',
@@ -1256,6 +1265,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-iron-ingots',
+    buyer: 'smith',
     tier: 1,
     stage: 4,
     name: 'Iron ingots',
@@ -1264,6 +1274,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-copper-ingots',
+    buyer: 'smith',
     tier: 1,
     stage: 4,
     name: 'Copper ingots',
@@ -1272,6 +1283,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-mixed',
+    buyer: 'smith',
     tier: 1,
     stage: 2,
     name: 'Coal and iron',
@@ -1286,6 +1298,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // and roads"). A base camp mines clay, layers 1 to 3.
   {
     id: 't1-pottery',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Clay for pottery',
@@ -1294,6 +1307,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-bricks',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Clay for bricks',
@@ -1306,6 +1320,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // as a level-1 camp mines only dirt and clay).
   {
     id: 't1-kiln',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Clay for a kiln',
@@ -1315,6 +1330,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-hearth',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Stone for a hearth',
@@ -1328,6 +1344,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Mushrooms (owner, after the 0.17.0 build: "Contracts for mushrooms in the market").
   {
     id: 't1-mushrooms',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Mushrooms for the cook',
@@ -1337,6 +1354,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-firewood',
+    buyer: 'builder',
     tier: 1,
     stage: 1,
     name: 'Firewood for the winter',
@@ -1347,6 +1365,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-hay',
+    buyer: 'cook',
     tier: 1,
     stage: 1,
     name: 'Hay for the stables',
@@ -1356,6 +1375,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-sheep',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Sheep for a farm',
@@ -1365,6 +1385,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-apples',
+    buyer: 'cook',
     tier: 1,
     stage: 2,
     name: 'Apples for the market',
@@ -1375,6 +1396,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Cider, pressed at a cider house (owner, after the 0.29.0 build).
   {
     id: 't1-cider',
+    buyer: 'cook',
     tier: 1,
     stage: 2,
     name: 'Cider for the inn',
@@ -1384,6 +1406,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-syrup',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Syrup for pancakes',
@@ -1393,6 +1416,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-grain',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Grain for the mill',
@@ -1402,6 +1426,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-corn',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Corn for the fair',
@@ -1411,6 +1436,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-stew',
+    buyer: 'cook',
     tier: 1,
     stage: 3,
     name: 'Vegetables for a stew',
@@ -1423,6 +1449,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't1-lumber',
+    buyer: 'builder',
     tier: 1,
     stage: 2,
     name: 'Lumber for a shed',
@@ -1433,6 +1460,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Tier 2: bulk stone, ore, ingots and clay.
   {
     id: 't2-stone',
+    buyer: 'builder',
     tier: 2,
     stage: 4,
     name: 'Stone for a bridge',
@@ -1443,6 +1471,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // mining stone"; asked, bigger stone contracts): the rock moved late on pays.
   {
     id: 't2-quarry',
+    buyer: 'builder',
     tier: 2,
     stage: 4,
     name: 'Stone for a city wall',
@@ -1451,6 +1480,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-coal',
+    buyer: 'smith',
     tier: 2,
     stage: 4,
     name: 'Coal for a winter',
@@ -1461,6 +1491,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-iron',
+    buyer: 'smith',
     tier: 2,
     stage: 4,
     name: 'Iron ore in bulk',
@@ -1469,6 +1500,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-copper-ingots',
+    buyer: 'smith',
     tier: 2,
     stage: 4,
     name: 'Copper for wire',
@@ -1477,6 +1509,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-ingots',
+    buyer: 'smith',
     tier: 2,
     stage: 4,
     name: 'Ingots for a works',
@@ -1488,6 +1521,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-bronze',
+    buyer: 'smith',
     tier: 2,
     stage: 4,
     name: 'Bronze for a foundry',
@@ -1496,6 +1530,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-road',
+    buyer: 'builder',
     tier: 2,
     stage: 4,
     name: 'Clay for a road',
@@ -1504,6 +1539,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-town',
+    buyer: 'builder',
     tier: 2,
     stage: 4,
     name: 'Bricks for a town',
@@ -1512,6 +1548,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-mushrooms',
+    buyer: 'cook',
     tier: 2,
     stage: 4,
     name: 'Mushrooms for a feast',
@@ -1521,6 +1558,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-lumber',
+    buyer: 'builder',
     tier: 2,
     stage: 4,
     name: 'Lumber for a barn',
@@ -1530,6 +1568,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-cider',
+    buyer: 'cook',
     tier: 2,
     stage: 4,
     name: 'Cider for the harvest fair',
@@ -1539,6 +1578,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-syrup',
+    buyer: 'cook',
     tier: 2,
     stage: 4,
     name: 'Syrup for the town',
@@ -1548,6 +1588,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-provisions',
+    buyer: 'cook',
     tier: 2,
     stage: 4,
     name: 'Provisions for a camp',
@@ -1561,6 +1602,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't2-flock',
+    buyer: 'cook',
     tier: 2,
     stage: 4,
     name: 'A flock',
@@ -1571,6 +1613,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Tier 3: crystal, rare ore and relics.
   {
     id: 't3-crystal',
+    buyer: 'jeweler',
     stage: 5,
     tier: 3,
     name: 'Crystal',
@@ -1579,6 +1622,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-rare',
+    buyer: 'jeweler',
     stage: 5,
     tier: 3,
     name: 'Raw platinum',
@@ -1587,6 +1631,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-stone',
+    buyer: 'builder',
     tier: 3,
     stage: 5,
     name: 'Stone for a cathedral',
@@ -1598,6 +1643,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   // Silver, gold and the gems (owner, after the 0.28.0 build): the steel drill mines them.
   {
     id: 't3-silver-ore',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Raw silver',
@@ -1606,6 +1652,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-silver',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Silver for a mint',
@@ -1614,6 +1661,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-gold-ore',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Raw gold',
@@ -1622,6 +1670,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-gold',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Gold for a crown',
@@ -1630,6 +1679,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-rubies',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Rubies',
@@ -1638,6 +1688,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-sapphires',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Sapphires',
@@ -1646,6 +1697,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-emeralds',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'Emeralds',
@@ -1654,6 +1706,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-jeweller',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'A jeweller’s order',
@@ -1667,6 +1720,7 @@ export const FRONTIER_CONTRACTS: FrontierContractDef[] = [
   },
   {
     id: 't3-collection',
+    buyer: 'jeweler',
     tier: 3,
     stage: 5,
     name: 'A collector’s order',
