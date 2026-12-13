@@ -17,6 +17,7 @@ Every gameplay number and recipe from the design doc lives here, as plain TypeSc
 | `tells.ts`      | Tells: how near ore or a pocket must be for a block to show | Design doc 3.7; 0012    |
 | `shift.ts`      | AP per shift, fuel upkeep, fixed action costs               | Design doc 4, 4.1; 0005 |
 | `loadouts.ts`   | Starting kits; the placeholder contract id                  | 0005 items 22, 23       |
+| `buyers.ts`     | The contract board's buyers and the rapport numbers         | Contracts plan; 0135    |
 | `labCamps.ts`   | UI lab 2 only: camp rings and costs, the surface and clay   | #118, #121; 0042, 0043  |
 | `types.ts`      | The shape of each table                                     |                         |
 | `validate.ts`   | `validateData()`: checks the tables against each other      | 0005 item 24            |
