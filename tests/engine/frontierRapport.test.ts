@@ -134,12 +134,12 @@ describe('selling cheap for rapport (owner, question 247)', () => {
 });
 
 describe('rapport tiers', () => {
-  it('Stranger, Regular, Trusted, Partner, Confidant at 0, 100, 300, 700 and 1,200', () => {
-    expect([0, 99, 100, 299, 300, 700, 1199, 1200, 5000].map(rapportTier)).toEqual([
+  it('Stranger, Regular, Trusted, Partner, Confidant at 0, 30, 80, 150 and 250 (one run)', () => {
+    expect([0, 29, 30, 79, 80, 150, 249, 250, 5000].map(rapportTier)).toEqual([
       0, 0, 1, 1, 2, 3, 3, 4, 4,
     ]);
-    expect(rapportFloor(250)).toBe(100);
-    expect(rapportFloor(99)).toBe(0);
+    expect(rapportFloor(100)).toBe(80);
+    expect(rapportFloor(29)).toBe(0);
   });
 
   it('a run hands nothing on: every new run starts with no rapport (owner)', () => {
