@@ -31,6 +31,8 @@
 // is 'finished'. On a market day (market.ts) the player may
 // sell and buy, 1 tap a trade. The numbers are in src/data/frontier.ts.
 
+import { deliverEmergency, emergencyRefusal, nightOfEmergencies } from './emergencies';
+import type { FrontierEmergency } from './emergencies';
 import { BLOCKS } from '../../data';
 import type { TroopKind } from '../../data/frontier';
 import type { ItemStack } from '../../data';
@@ -180,6 +182,8 @@ export type FrontierAction =
   // Fill contract `id` from today's board at once, holding its asks (market only).
   | { kind: 'fillContract'; id: string; off?: number }
   | { kind: 'deliver'; id: string; off?: number }
+  // Deliver an emergency need (emergencies.ts), by its contract's id.
+  | { kind: 'deliverEmergency'; id: string; off?: number }
   | { kind: 'dropContract'; id: string }
   // Build a pen at camp `id`, or put an animal in or take one out (pens.ts).
   | { kind: 'buildPen'; id: number }
@@ -258,6 +262,8 @@ export interface ShiftReport {
   dragonCame: boolean;
   /** The price trends that started tonight, for the market day that is starting (trends.ts). */
   trendsStarted: FrontierTrend[];
+  /** The emergency need the night brought (emergencies.ts), or `null`. */
+  emergency: FrontierEmergency | null;
   /** True if a dragon attacks this morning: its encounter has begun (dragons.ts). */
   dragonAttacks: boolean;
   /**
@@ -515,9 +521,18 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
   const smelting = nightOfSmelters(grownCrops.state);
   // Price trends: yesterday's run out, and a market day may bring new ones (trends.ts).
   const trending = nightOfTrends(smelting.state, rng);
-  const next: FrontierState = { ...trending.state, rng };
+  const opened: FrontierState = { ...trending.state, rng };
   // A market day's market opens now, after the night, before the day (market.ts).
-  next.marketOpen = isMarketDay(next);
+  opened.marketOpen = isMarketDay(opened);
+  // Emergency needs: late ones go, and the night's events may bring one (emergencies.ts).
+  const urgent = nightOfEmergencies(opened, {
+    raid: raidedOnly.hazards.encounter !== null && coming !== null,
+    troll: troll !== null,
+    dragon: dragon.came || raided.hazards.encounter?.kind === 'dragon',
+    fire: fire.burned > 0 || fire.spread > 0,
+    flood: wetter.spread > 0,
+  });
+  const next = urgent.state;
   return {
     state: next,
     done: true,
@@ -552,6 +567,7 @@ export function endFrontierShift(day: FrontierState): FrontierOutcome {
       campUpgradesBurned: fire.campUpgradesLost,
       dragonCame: dragon.came,
       trendsStarted: trending.started,
+      emergency: urgent.came,
       dragonAttacks: raided.hazards.encounter?.kind === 'dragon',
       // `null` too when they found no way to the camp (encounters.ts).
       raidComing: raidedOnly.hazards.encounter === null ? null : coming,
@@ -860,6 +876,7 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
       const why = deliverRefusal(state, action.id, off);
       return why === null ? free(deliverContract(state, action.id, off)) : refused(state, why);
     }
+    if (action.kind === 'deliverEmergency') return emergencyAct(state, action.id, action.off ?? 0);
     if (action.kind !== 'close') return refused(state, 'market');
   }
   if (action.kind === 'closeMarket') {
@@ -884,6 +901,7 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
     const why = deliverRefusal(state, action.id, off);
     return why === null ? free(deliverContract(state, action.id, off)) : refused(state, why);
   }
+  if (action.kind === 'deliverEmergency') return emergencyAct(state, action.id, action.off ?? 0);
   if (action.kind === 'dropContract') {
     const why = dropRefusal(state, action.id);
     return why === null ? free(dropContract(state, action.id)) : refused(state, why);
@@ -1023,4 +1041,10 @@ function actAlone(state: FrontierState, action: FrontierAction): FrontierOutcome
           ? demolishFrontierCamp(state, action.id, action.homes)
           : state;
   return next === state ? refused(state, action.kind) : spent(next);
+}
+
+/** Deliver emergency `id` (emergencies.ts), for no tap; refused with its reason if it cannot be. */
+function emergencyAct(state: FrontierState, id: string, off: number): FrontierOutcome {
+  const why = emergencyRefusal(state, id, off);
+  return why === null ? free(deliverEmergency(state, id, off)) : refused(state, why);
 }

@@ -5,7 +5,9 @@
 import { ITEMS } from '../../data';
 import type { ItemId } from '../../data';
 import { LAB_ITEMS } from '../../data/labCamps';
-import type { FrontierCamp } from '../../engine';
+import { FRONTIER_BUYERS, FRONTIER_EMERGENCIES } from '../../data/buyers';
+import { FRONTIER_CONTRACTS } from '../../data/frontier';
+import type { FrontierCamp, FrontierEmergency } from '../../engine';
 import { readyText } from './campReady';
 import type { CampTurn, ShiftReport } from './campWorld';
 import { sentencesOf } from './night';
@@ -77,6 +79,8 @@ export function nightLines(
   lines.push(...sentencesOf(readyText(campsBefore, campsAfter)).map(shortReady));
   // Which camp, what ran short and what it needs (unfedText.ts).
   lines.push(...unfedLines(report.workCampsUnfed));
+  // An emergency need (emergencies.ts): who needs what, and by when.
+  if (report.emergency !== null) lines.push(emergencyLine(report.emergency));
   // What it brought, on one line.
   const gains: string[] = [];
   if (report.born > 0) gains.push(`🐑 +${report.born}`);
@@ -102,4 +106,17 @@ function shortReady(sentence: string): string {
   if (sentence.includes('out of coal')) return '🔥 Smelter out of coal.';
   if (sentence.includes('full')) return '🐑 Pen full.';
   return sentence;
+}
+
+/**
+ * The night card's line for an emergency need: "🚨 The Builder urgently
+ * needs 100 stone by shift 13: double pay."
+ */
+export function emergencyLine(emergency: FrontierEmergency): string {
+  const buyer = FRONTIER_BUYERS.find((b) => b.id === emergency.buyer)?.name ?? 'A buyer';
+  const def = FRONTIER_CONTRACTS.find((c) => c.id === emergency.contract);
+  const asks = (def?.asks ?? []).map((a) => `${a.count} ${name(a.item)}`).join(', ');
+  const percent = FRONTIER_EMERGENCIES.payPercent;
+  const pays = percent === 200 ? 'double pay' : `${percent}% pay`;
+  return `🚨 ${buyer} urgently needs ${asks} by shift ${emergency.due}: ${pays}.`;
 }

@@ -60,13 +60,16 @@ import {
   FRONTIER_STEEL_DRILL,
   FRONTIER_AUGER,
   FRONTIER_CAMP_PLACE,
+  FRONTIER_CONTRACTS,
 } from '../../data/frontier';
 import type { FrontierContractDef, FrontierLot, TroopKind } from '../../data/frontier';
+import { FRONTIER_BUYERS } from '../../data/buyers';
 import { LAB_ITEMS, LAB_NEW_CAMP_COST } from '../../data/labCamps';
 import type { HigherNeighbour, SquareDirection } from '../../engine';
 import {
   BUILDING_COSTS,
   SQUARE_STEPS,
+  emergencyPay,
   isBuildingKind,
   isWorkCamp,
   areaCost,
@@ -106,6 +109,7 @@ import type {
   BuildingKind,
   DragonAttack,
   FrontierBuilding,
+  FrontierEmergency,
   TradeSide,
   CampTroop,
 } from '../../engine';
@@ -714,6 +718,7 @@ type ContractStep =
   | { kind: 'takeContract'; id: string }
   | { kind: 'fillContract'; id: string }
   | { kind: 'deliver'; id: string }
+  | { kind: 'deliverEmergency'; id: string }
   | { kind: 'dropContract'; id: string };
 
 /** Something drawn over the map for a short while. */
@@ -4415,6 +4420,11 @@ export function mountCampLab(
     // Those held are not offered again; up to the best camp's level are held at once.
     const held = state.contracts.map((c) => c.id);
     const board = contractBoard(state).filter((c) => !held.includes(c.id));
+    // Emergency needs can be delivered here too (emergencies.ts).
+    if (state.emergencies.length > 0) {
+      section('Urgent');
+      for (const emergency of state.emergencies) list.append(emergencyRow(emergency));
+    }
     // Contracts held can be delivered here too (owner, on the hazards build).
     const heldDefs = heldContracts(state);
     if (heldDefs.length > 0) {
@@ -4629,6 +4639,11 @@ export function mountCampLab(
     );
     stageLine.dataset['testid'] = 'lab2-contract-stage';
     list.append(stageLine);
+    // Emergency needs first: they are due soon (emergencies.ts).
+    if (state.emergencies.length > 0) {
+      section('Urgent');
+      for (const emergency of state.emergencies) list.append(emergencyRow(emergency));
+    }
     // Up to the best camp's level of contracts at once (owner).
     const held = heldContracts(state);
     const limit = contractLimit(state);
@@ -4790,6 +4805,50 @@ export function mountCampLab(
     return row;
   }
 
+  /**
+   * An emergency need (emergencies.ts; owner, question 247): who needs it,
+   * what it asks for (have/need), what it pays, when it is due, and Deliver.
+   */
+  function emergencyRow(emergency: FrontierEmergency): HTMLElement {
+    const def = FRONTIER_CONTRACTS.find((c) => c.id === emergency.contract);
+    const row = element('div', 'lab2-recipe lab2-emergency');
+    row.dataset['testid'] = `lab2-emergency-${emergency.contract}`;
+    const text = element('div', 'lab2-recipe-text');
+    const buyer = FRONTIER_BUYERS.find((b) => b.id === emergency.buyer)?.name ?? 'A buyer';
+    const left = emergency.due - world.turn.shift;
+    text.append(
+      element(
+        'span',
+        'lab2-recipe-name',
+        `🚨 ${buyer}: ${def?.name ?? emergency.contract} → ${emergencyPay(emergency.contract)} 🪙`,
+      ),
+      element(
+        'span',
+        'lab2-contract-due lab2-contract-due-late',
+        left <= 0
+          ? 'Due today'
+          : `Due in ${left} ${left === 1 ? 'shift' : 'shifts'} (shift ${emergency.due})`,
+      ),
+      costRow(def?.asks ?? [], `lab2-emergency-${emergency.contract}`),
+    );
+    const buttons = element('div', 'lab2-recipe-buttons lab2-market-buttons');
+    const action: ContractStep = { kind: 'deliverEmergency', id: emergency.contract };
+    const b = button('lab2-recipe-make', 'Deliver');
+    b.dataset['testid'] = `lab2-emergency-deliver-${emergency.contract}`;
+    b.disabled = contractRefusal(world, action) !== null;
+    b.addEventListener('click', () => {
+      const paid = emergencyPay(emergency.contract);
+      const next = contractCamp(world, action);
+      if (next === world) return;
+      remember(action);
+      bookNote.textContent = `Delivered to ${buyer}, just in time: ${paid} coins.`;
+      setWorld(next);
+    });
+    buttons.append(b);
+    row.append(text, buttons);
+    return row;
+  }
+
   /** Take, deliver or drop a contract from the market's card, for 1 tap. */
   function contractInMarket(action: ContractStep, contract: FrontierContractDef): void {
     const paid = contractPay(toFrontier(world), contract.id); // with today's tip or cut, if it is held
@@ -4800,6 +4859,7 @@ export function mountCampLab(
       takeContract: `Taken: ${contract.name}. Deliver it from 🎯 once you hold everything: early pays a tip, late pays less.`,
       fillContract: `Filled: ${contract.name}, for ${paid} coins.`,
       deliver: `Delivered: ${contract.name}, for ${paid} coins.`,
+      deliverEmergency: `Delivered: ${contract.name}, for ${paid} coins.`,
       dropContract: `Dropped: ${contract.name}.`,
     };
     bookNote.textContent = notes[action.kind];

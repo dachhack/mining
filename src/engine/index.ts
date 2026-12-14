@@ -697,6 +697,15 @@ export type { ContractRefusal } from './frontier/contracts';
 // Rapport with the buyers (contracts plan, step 2).
 export { contractRapport, noRapport, rapportFloor, rapportTier } from './frontier/rapport';
 export type { FrontierRapport } from './frontier/rapport';
+// Emergency needs (question 247).
+export {
+  deliverEmergency,
+  emergencyOrders,
+  emergencyPay,
+  emergencyRapport,
+  emergencyRefusal,
+} from './frontier/emergencies';
+export type { FrontierEmergency } from './frontier/emergencies';
 // What the whole world still holds, for the contract board (owner, on the hazards build).
 export { groundStock, worldCanFill, worldStock } from './frontier/stock';
 // Animal pens (PR 4).
