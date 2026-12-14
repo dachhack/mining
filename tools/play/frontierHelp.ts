@@ -209,6 +209,8 @@ export function frontierHelpText(): string {
     `  A contract is due ${FRONTIER_CONTRACT_TIMING.dueShifts.join(', ')} shifts after it is taken (tier 1, 2, 3). Early, it pays ${FRONTIER_CONTRACT_TIMING.tipPercentPerShift}% more for each shift left (at most ${FRONTIER_CONTRACT_TIMING.tipMostPercent}%); late, ${FRONTIER_CONTRACT_TIMING.latePercentPerShift}% less for each shift late (at most ${FRONTIER_CONTRACT_TIMING.lateMostPercent}%). A filled contract, or one delivered on the shift it was taken, pays its plain pay. A contract the market sells everything for (wood, hay, apples, animals, clay) pays no tip.`,
     '  At the market, "fill ID" fills a contract on the board at once if your store holds everything it asks for (it',
     '  needs no free place), and "deliver ID" delivers one held; neither costs a tap there.',
+    '  Every contract comes from a buyer, and delivering it earns rapport with them. "deliver ID 25" or "deliver ID 50"',
+    '  (and "fill ID 25") sells it that much cheaper for more rapport: 25% off for half again, 50% off for double.',
     '  The view names your phase and goal.',
     `- "deep X,Y" places a deep camp on any lit 3 x 3 whose deepest square is at depth ${FRONTIER_DEEP_CAMP.minDepth} or more: its concrete foundation digs the other squares down to it (${cost(FRONTIER_DEEP_CAMP.cost)}; the market sells the kit after a tier-1 contract).`,
     `  Its ring is ${FRONTIER_DEEP_CAMP.radius}; it mines as a level ${FRONTIER_DEEP_CAMP.level} camp and is never upgraded. ("deepen N" takes it to level 2 for a lot: ring ${FRONTIER_DEEP_CAMP.level2.radius}, and "sink N" digs its own ground down a level.)`,

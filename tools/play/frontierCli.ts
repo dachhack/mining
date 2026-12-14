@@ -675,13 +675,20 @@ export function stepOf(typed: string, listed: FrontierStep[]): FrontierStep | nu
     const lot = lots.find((l) => l.item.toLowerCase() === tradeStep[2]);
     return lot === undefined ? null : `${tradeStep[1] ?? ''} ${lot.item} ${tradeStep[3] ?? ''}`;
   }
-  const fill = /^fill ([a-z0-9-]+)$/.exec(text);
+  const fill = /^fill ([a-z0-9-]+)(?: (\d+))?$/.exec(text);
   if (fill !== null) {
-    return `fillContract ${fill[1] ?? ''}`;
+    return fill[2] === undefined
+      ? `fillContract ${fill[1] ?? ''}`
+      : `fillContract ${fill[1] ?? ''} ${fill[2]}`;
   }
   const take = /^take ([a-z0-9-]+)$/.exec(text);
   if (take !== null) {
     return `takeContract ${take[1] ?? ''}`;
+  }
+  // "deliver ID 25": sold 25% cheaper for more rapport (selling cheap).
+  const cheapDeliver = /^deliver ([a-z0-9-]+) (\d+)$/.exec(text);
+  if (cheapDeliver !== null) {
+    return `deliver ${cheapDeliver[1] ?? ''} ${cheapDeliver[2] ?? ''}`;
   }
   const contractVerb = /^(deliver|drop) ([a-z0-9-]+)$/.exec(text);
   if (contractVerb !== null) {

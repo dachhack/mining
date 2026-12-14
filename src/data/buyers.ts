@@ -178,6 +178,16 @@ export const FRONTIER_RAPPORT = {
   favouriteBonusPercent: 50,
   /** A late contract's rapport is cut by the same percent as its pay (recommended answer to open question 3). */
   lateFollowsPay: true,
+  /**
+   * Selling cheap for rapport (owner, question 247: "under cutting other
+   * buyers for repore"; asked: take less coin on a delivery for more
+   * rapport). Each choice takes `offPercent` off the pay and adds
+   * `rapportPercent` to the rapport. Delivering at full price is always there too.
+   */
+  cheap: [
+    { offPercent: 25, rapportPercent: 50 },
+    { offPercent: 50, rapportPercent: 100 },
+  ],
   /** Dropping a contract costs no rapport (recommended answer to conflict question 10). */
   dropCost: 0,
   /** A gift of a liked item outside a contract: this much rapport, once a market day per buyer. */

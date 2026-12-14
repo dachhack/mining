@@ -49,10 +49,11 @@ export function rapportFloor(points: number): number {
  * The rapport delivering contract `id` now would earn with its buyer: the
  * tier's rapport (FRONTIER_RAPPORT.perContract), `favouriteBonusPercent` more
  * if it asks for that buyer's favourite item, and, when late, cut by the same
- * percent as its pay. A tip for being early adds nothing. Rounded to the
+ * percent as its pay; sold cheap (`off` percent less coin), more again by
+ * FRONTIER_RAPPORT.cheap. A tip for being early adds nothing. Rounded to the
  * nearest whole number; 0 for a contract not known.
  */
-export function contractRapport(state: FrontierState, id: string): number {
+export function contractRapport(state: FrontierState, id: string, off = 0): number {
   const def = contractById(id);
   if (def === null) return 0;
   const per = FRONTIER_RAPPORT.perContract;
@@ -65,6 +66,8 @@ export function contractRapport(state: FrontierState, id: string): number {
   if (FRONTIER_RAPPORT.lateFollowsPay && percent < 0) {
     points = (points * (100 + percent)) / 100;
   }
+  const cheap = FRONTIER_RAPPORT.cheap.find((c) => c.offPercent === off);
+  if (cheap !== undefined) points = (points * (100 + cheap.rapportPercent)) / 100;
   return Math.round(points);
 }
 

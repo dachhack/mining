@@ -57,6 +57,7 @@ import {
   FRONTIER_STAGES,
   FRONTIER_TRENDS,
 } from '../../data/frontier';
+import { FRONTIER_RAPPORT } from '../../data/buyers';
 import type { ItemStack } from '../../data';
 import type { FrontierContractDef } from '../../data/frontier';
 import { createRng, nextInt } from '../rng';
@@ -253,9 +254,18 @@ export function heldContracts(state: FrontierState): FrontierContractDef[] {
  * - 'closed': taking one while the market is not open;
  * - 'unknown': taking one that is not on today's board, or is held already;
  * - 'none': delivering or dropping one that is not held;
- * - 'cost': delivering one without everything it asks for.
+ * - 'cost': delivering one without everything it asks for;
+ * - 'discount': a price cut that is not one of FRONTIER_RAPPORT.cheap's.
  */
-export type ContractRefusal = 'holding' | 'closed' | 'unknown' | 'none' | 'cost';
+export type ContractRefusal = 'holding' | 'closed' | 'unknown' | 'none' | 'cost' | 'discount';
+
+/**
+ * True if `off` is a price cut a delivery may take: 0 (full price), or one
+ * of FRONTIER_RAPPORT.cheap's `offPercent` (selling cheap for rapport).
+ */
+export function isCheapOff(off: number): boolean {
+  return off === 0 || FRONTIER_RAPPORT.cheap.some((c) => c.offPercent === off);
+}
 
 export function takeRefusal(state: FrontierState, id: string): ContractRefusal | null {
   if (state.contracts.length >= contractLimit(state)) return 'holding';
@@ -265,9 +275,10 @@ export function takeRefusal(state: FrontierState, id: string): ContractRefusal |
   return null;
 }
 
-export function deliverRefusal(state: FrontierState, id: string): ContractRefusal | null {
+export function deliverRefusal(state: FrontierState, id: string, off = 0): ContractRefusal | null {
   const held = state.contracts.some((c) => c.id === id) ? contractById(id) : null;
   if (held === null) return 'none';
+  if (!isCheapOff(off)) return 'discount';
   return canAfford(state.inventory, held.asks) ? null : 'cost';
 }
 
@@ -296,18 +307,22 @@ export function takeContract(state: FrontierState, id: string): FrontierState {
  * held already: deliver that one instead), 'cost' (the store does not hold
  * everything it asks for).
  */
-export function fillRefusal(state: FrontierState, id: string): ContractRefusal | null {
+export function fillRefusal(state: FrontierState, id: string, off = 0): ContractRefusal | null {
   if (!marketIsOpen(state)) return 'closed';
+  if (!isCheapOff(off)) return 'discount';
   const offered = contractBoard(state).find((c) => c.id === id);
   if (offered === undefined || state.contracts.some((c) => c.id === id)) return 'unknown';
   return canAfford(state.inventory, offered.asks) ? null : 'cost';
 }
 
-/** Fill contract `id` from today's board at once. If `fillRefusal` says no, the very same state comes back. */
-export function fillContract(state: FrontierState, id: string): FrontierState {
-  if (fillRefusal(state, id) !== null) return state;
+/**
+ * Fill contract `id` from today's board at once, `off` percent cheaper (0, or
+ * selling cheap for rapport). If `fillRefusal` says no, the very same state comes back.
+ */
+export function fillContract(state: FrontierState, id: string, off = 0): FrontierState {
+  if (fillRefusal(state, id, off) !== null) return state;
   // Taken and delivered in one go: it is never held. It leaves today's board.
-  const done = deliverContract(takeAnyway(state, id), id);
+  const done = deliverContract(takeAnyway(state, id), id, off);
   return { ...done, boardUsed: [...done.boardUsed, id] };
 }
 
@@ -348,14 +363,14 @@ export function contractPayPercent(state: FrontierState, id: string): number {
 /**
  * The coins contract `id` would pay if delivered on this shift: its pay,
  * with the tip or the cut of `contractPayPercent` and of the price trends
- * (`contractTrendPercent`), to the nearest coin. A
- * contract not held (one on the board) pays its plain pay.
+ * (`contractTrendPercent`), less `off` percent when sold cheap for rapport,
+ * to the nearest coin. A contract not held (one on the board) pays its plain pay.
  */
-export function contractPay(state: FrontierState, id: string): number {
+export function contractPay(state: FrontierState, id: string, off = 0): number {
   const def = contractById(id);
   if (def === null) return 0;
   const percent = contractPayPercent(state, id) + contractTrendPercent(state, id);
-  return Math.round((def.pays * (100 + percent)) / 100);
+  return Math.round((def.pays * (100 + percent) * (100 - off)) / 10000);
 }
 
 /**
@@ -378,19 +393,20 @@ export function contractTrendPercent(state: FrontierState, id: string): number {
 
 /**
  * Deliver held contract `id`: its items go, its coins come, it counts as
- * done for its tier, and its buyer's rapport grows (rapport.ts).
+ * done for its tier, and its buyer's rapport grows (rapport.ts). `off` is a
+ * price cut for more rapport (selling cheap: FRONTIER_RAPPORT.cheap), 0 for full price.
  */
-export function deliverContract(state: FrontierState, id: string): FrontierState {
+export function deliverContract(state: FrontierState, id: string, off = 0): FrontierState {
   const held = contractById(id);
-  if (held === null || deliverRefusal(state, id) !== null) return state;
+  if (held === null || deliverRefusal(state, id, off) !== null) return state;
   const rapport = {
     ...state.rapport,
-    [held.buyer]: state.rapport[held.buyer] + contractRapport(state, id),
+    [held.buyer]: state.rapport[held.buyer] + contractRapport(state, id, off),
   };
   const contractsDone = state.contractsDone.map((n, i) => (i === held.tier - 1 ? n + 1 : n));
   const inventory = gained(pay(state.inventory, held.asks), {
     item: FRONTIER_MARKET.coin,
-    count: contractPay(state, id),
+    count: contractPay(state, id, off),
   });
   const contracts = state.contracts.filter((c) => c.id !== id);
   return { ...state, inventory, contracts, contractsDone, rapport };
