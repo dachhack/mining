@@ -38,13 +38,31 @@ function deliver(state: FrontierState, id: string): FrontierState {
 
 describe('rapport', () => {
   it('a new run has none with anyone', () => {
-    expect(createFrontier(7).rapport).toEqual({ builder: 0, smith: 0, jeweler: 0, cook: 0 });
-    expect(noRapport()).toEqual({ builder: 0, smith: 0, jeweler: 0, cook: 0 });
+    expect(createFrontier(7).rapport).toEqual({
+      builder: 0,
+      smith: 0,
+      jeweler: 0,
+      cook: 0,
+      potter: 0,
+      brewer: 0,
+      mint: 0,
+      quartermaster: 0,
+    });
+    expect(noRapport()).toEqual({
+      builder: 0,
+      smith: 0,
+      jeweler: 0,
+      cook: 0,
+      potter: 0,
+      brewer: 0,
+      mint: 0,
+      quartermaster: 0,
+    });
   });
 
   it("delivering a tier-1 contract on its due shift earns 10 with its buyer, and no one else's changes", () => {
     const after = deliver(holding('t1-stone', 40), 't1-stone'); // the Builder's; due on 40
-    expect(after.rapport).toEqual({ builder: 10, smith: 0, jeweler: 0, cook: 0 });
+    expect(after.rapport).toEqual({ ...noRapport(), builder: 10 });
   });
 
   it('bigger contracts earn more: 10, 25 and 40 by tier', () => {
@@ -98,7 +116,10 @@ describe('rapport tiers', () => {
 
 describe('saves', () => {
   it('a save keeps the rapport', () => {
-    const state = { ...createFrontier(3), rapport: { builder: 5, smith: 6, jeweler: 7, cook: 8 } };
+    const state = {
+      ...createFrontier(3),
+      rapport: { ...noRapport(), builder: 5, smith: 6, jeweler: 7, cook: 8, mint: 9 },
+    };
     expect(loadFrontier(saveFrontier(state))?.rapport).toEqual(state.rapport);
   });
 
