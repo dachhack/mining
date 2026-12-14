@@ -19,6 +19,15 @@ export interface ChangeLogEntry {
 
 export const CHANGE_LOG: ChangeLogEntry[] = [
   {
+    version: '0.60.0',
+    title: 'The buyers start to remember you',
+    points: [
+      'Every contract now comes from one of four buyers: the Builder, the Smith, the Jeweler or the Cook.',
+      'Delivering their contracts earns rapport: more for big ones and favourite goods, less when late.',
+      'Rapport lasts for the run. You will meet the buyers on the market card soon.',
+    ],
+  },
+  {
     version: '0.59.0',
     title: 'Troops find a new barracks, and the auger',
     points: [

@@ -3,6 +3,7 @@
 // engine: the same seed gives the same world as Lab 2 does (a unit test
 // checks 50 seeds). The numbers are in src/data/frontier.ts.
 
+import { noRapport } from './rapport';
 import { BLOCKS, CONTRACT_IDS, DEFAULT_LOADOUT_ID } from '../../data';
 import type { BlockId } from '../../data';
 import {
@@ -678,6 +679,7 @@ export function createFrontier(seed: number): FrontierState {
     treesFelled: 0,
     contracts: [],
     contractsDone: [0, 0, 0],
+    rapport: noRapport(),
     boardUsed: [],
     feats: [],
     marketOpen: false,

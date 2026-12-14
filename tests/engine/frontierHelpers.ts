@@ -10,6 +10,7 @@ import {
 import { campRadius, seenWith } from '../../src/engine/frontier/camps';
 import { FRONTIER_STATE_VERSION, NO_FEATURE, noHazards } from '../../src/engine/frontier/state';
 import type { Feature, FrontierAnimal, FrontierState } from '../../src/engine/frontier/state';
+import { noRapport } from '../../src/engine/frontier/rapport';
 import { buildState } from './helpers';
 
 /** The side of the square test cube: wide enough for a level-2 ring, and then some. */
@@ -114,6 +115,7 @@ export function world(options: WorldOptions = {}): FrontierState {
     treesFelled: 0,
     contracts: [],
     contractsDone: [0, 0, 0],
+    rapport: noRapport(),
     boardUsed: [],
     feats: [],
     marketOpen: false,

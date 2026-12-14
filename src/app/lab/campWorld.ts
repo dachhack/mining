@@ -90,6 +90,7 @@ import {
   sightAt as engineSightAt,
   sightMap as engineSightMap,
   upgradeRefusal as engineUpgradeRefusal,
+  noRapport,
 } from '../../engine';
 import type { TroopKind } from '../../data/frontier';
 import type { DigHazards } from '../../engine/frontier/dig';
@@ -103,6 +104,7 @@ import type {
   FrontierHeldContract,
   FrontierTrend,
   FrontierPlaytest,
+  FrontierRapport,
   FrontierState,
   FrontierStatus,
   GameState,
@@ -163,6 +165,8 @@ export interface CampTurn {
   contracts: FrontierHeldContract[];
   /** Contracts delivered, by tier: [tier 1, tier 2, tier 3]. */
   contractsDone: number[];
+  /** Rapport with each buyer (the engine's rapport.ts). */
+  rapport: FrontierRapport;
   /** The contracts taken or filled from today's board: gone from it until the next market day. */
   boardUsed: string[];
   /** The accomplishments earned in the run (the engine's feats.ts), by id. */
@@ -183,6 +187,7 @@ export function firstTurn(): CampTurn {
     status: 'active',
     contracts: [],
     contractsDone: [0, 0, 0],
+    rapport: noRapport(),
     boardUsed: [],
     feats: [],
     marketOpen: false,
@@ -268,6 +273,7 @@ export function toFrontier(world: CampWorld): FrontierState {
     status: world.turn.status,
     contracts: world.turn.contracts,
     contractsDone: world.turn.contractsDone,
+    rapport: world.turn.rapport,
     boardUsed: world.turn.boardUsed,
     feats: world.turn.feats,
     marketOpen: world.turn.marketOpen,
@@ -318,6 +324,7 @@ export function fromFrontier(world: CampWorld, state: FrontierState): CampWorld 
       status: state.status,
       contracts: state.contracts,
       contractsDone: state.contractsDone,
+      rapport: state.rapport,
       boardUsed: state.boardUsed,
       feats: state.feats,
       marketOpen: state.marketOpen,
