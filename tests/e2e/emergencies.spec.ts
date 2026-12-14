@@ -3,7 +3,7 @@
 // double, for no taps, on any shift.
 import { expect, test } from '@playwright/test';
 import { FRONTIER_SHIFT } from '../../src/data/frontier';
-import { createFrontier, emergencyPay, saveFrontier } from '../../src/engine';
+import { createFrontier, emergencyPay, emergencyRapport, saveFrontier } from '../../src/engine';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -31,7 +31,7 @@ test('deliver an urgent order from the goals card, for double pay', async ({ pag
   const paid = emergencyPay('t1-stone');
   await page.getByTestId('lab2-emergency-deliver-t1-stone').click();
   await expect(page.getByTestId('lab2-book-note')).toHaveText(
-    `Delivered to The Builder, just in time: ${paid} coins.`,
+    `Delivered to The Builder, just in time: ${paid} coins. +${emergencyRapport('t1-stone')} ♥.`,
   );
   await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(paid));
   await expect(page.getByTestId('lab2-emergency-t1-stone')).toHaveCount(0);

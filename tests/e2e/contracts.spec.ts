@@ -5,12 +5,21 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { FRONTIER_CONTRACT_TIMING, FRONTIER_PHASES, FRONTIER_SHIFT } from '../../src/data/frontier';
-import { contractBoard, createFrontier, marketCanFill, saveFrontier } from '../../src/engine';
+import {
+  contractBoard,
+  contractRapport,
+  createFrontier,
+  marketCanFill,
+  saveFrontier,
+} from '../../src/engine';
+import { FRONTIER_BUYERS } from '../../src/data/buyers';
 import type { FrontierState } from '../../src/engine';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
 const RUN_KEY = 'mining-game.run';
+
+const buyerName = (id: string): string => FRONTIER_BUYERS.find((b) => b.id === id)?.name ?? id;
 
 async function openGame(page: Page, state: FrontierState): Promise<void> {
   await page.goto('/');
@@ -75,7 +84,7 @@ test('fill a contract at the market at once when the store holds what it asks fo
   await expect(page.getByTestId(`lab2-contract-take-${offer.id}`)).toHaveCount(0);
   await page.getByTestId(`lab2-contract-fill-${offer.id}`).click();
   await expect(page.getByTestId('lab2-book-note')).toHaveText(
-    `Filled: ${offer.name}, for ${offer.pays} coins.`,
+    `Filled: ${offer.name}, for ${offer.pays} coins. +${contractRapport(base, offer.id)} ♥ with ${buyerName(offer.buyer)}.`,
   );
   await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(offer.pays));
   await page.getByTestId('lab2-market-close').click();
@@ -113,7 +122,7 @@ test('deliver a contract held from the goals card during the day, for its coins'
   await expect(page.getByTestId('lab2-book-card')).toContainText('Your contracts · 1 of 3');
   await page.getByTestId(`lab2-contract-deliver-${offer.id}`).click();
   await expect(page.getByTestId('lab2-book-note')).toHaveText(
-    `Delivered: ${offer.name}, for ${offer.pays} coins.`,
+    `Delivered: ${offer.name}, for ${offer.pays} coins. +${contractRapport(state, offer.id)} ♥ with ${buyerName(offer.buyer)}.`,
   );
   await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(offer.pays));
   await expect(page.getByTestId('lab2-goal')).toHaveText(FRONTIER_PHASES[3]?.next ?? '');
