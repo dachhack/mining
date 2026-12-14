@@ -26,7 +26,9 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Delivering their contracts earns rapport: more for big ones and favourite goods, less when late.',
       'Deliver cheap to win a buyer over: 25% off for half as much rapport again, 50% off for double.',
       'Urgent orders: after a raid, a fire or a dragon, or now and then, a buyer pays double within 3 shifts.',
-      'Rapport lasts for the run. You will meet the buyers on the market card soon.',
+      'Each contract shows its buyer, their hearts, and the rapport it earns. 🎯 lists the buyers you know.',
+      "Tap a contract's price chip to sell it 25% or 50% cheaper for more rapport.",
+      'Rapport lasts for the run: Regular at 30, Trusted 80, Partner 150, Confidant 250.',
     ],
   },
   {

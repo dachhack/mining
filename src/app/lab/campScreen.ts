@@ -63,13 +63,25 @@ import {
   FRONTIER_CONTRACTS,
 } from '../../data/frontier';
 import type { FrontierContractDef, FrontierLot, TroopKind } from '../../data/frontier';
-import { FRONTIER_BUYERS } from '../../data/buyers';
+import { FRONTIER_BUYERS, FRONTIER_RAPPORT } from '../../data/buyers';
+import type { BuyerId } from '../../data/buyers';
+import {
+  buyerOf,
+  buyerSays,
+  cheapChoices,
+  cheapLabel,
+  heartsText,
+  nextTierText,
+  tierName,
+} from './buyerText';
 import { LAB_ITEMS, LAB_NEW_CAMP_COST } from '../../data/labCamps';
 import type { HigherNeighbour, SquareDirection } from '../../engine';
 import {
   BUILDING_COSTS,
   SQUARE_STEPS,
   emergencyPay,
+  emergencyRapport,
+  contractRapport,
   isBuildingKind,
   isWorkCamp,
   areaCost,
@@ -716,9 +728,9 @@ function placeRefusalText(refusal: PlaceRefusal): string {
 /** A contract action, as a step (progression PR 5). */
 type ContractStep =
   | { kind: 'takeContract'; id: string }
-  | { kind: 'fillContract'; id: string }
-  | { kind: 'deliver'; id: string }
-  | { kind: 'deliverEmergency'; id: string }
+  | { kind: 'fillContract'; id: string; off?: number }
+  | { kind: 'deliver'; id: string; off?: number }
+  | { kind: 'deliverEmergency'; id: string; off?: number }
   | { kind: 'dropContract'; id: string };
 
 /** Something drawn over the map for a short while. */
@@ -4664,6 +4676,19 @@ export function mountCampLab(
         ),
       );
     }
+    // The buyers you have met, and how well they know you (plan step 3).
+    section('Buyers');
+    const met = FRONTIER_BUYERS.filter((b) => (world.turn.rapport[b.id] ?? 0) > 0);
+    if (met.length === 0) {
+      list.append(
+        element(
+          'p',
+          'lab2-market-when',
+          'Deliver a contract to get to know its buyer. The more you deliver, the warmer they get.',
+        ),
+      );
+    }
+    for (const buyer of met) list.append(buyerCard(buyer.id));
     // Accomplishments: this run's, with its glory and the family's standing.
     // Today's price trends (there are none but on a market day).
     const trends = trendsNow(state);
@@ -4753,6 +4778,106 @@ export function mountCampLab(
   }
 
   /**
+   * The price chosen for each contract (by id; an emergency's by
+   * "urgent-ID"), when sold cheap (question 247). Forgotten on a new run.
+   */
+  const cheapOff = new Map<string, number>();
+
+  /**
+   * The price chip: tap it to go round full price and each cheap choice
+   * (FRONTIER_RAPPORT.cheap). The row's pay, rapport and Deliver follow it.
+   */
+  function priceChip(key: string, off: number): HTMLElement {
+    const chip = button('lab2-price-chip', cheapLabel(off));
+    chip.dataset['testid'] = `lab2-price-${key}`;
+    chip.dataset['off'] = String(off);
+    if (off > 0) chip.classList.add('lab2-price-chip-cheap');
+    chip.addEventListener('click', () => {
+      const choices = cheapChoices();
+      const next = choices[(choices.indexOf(off) + 1) % choices.length] ?? 0;
+      cheapOff.set(key, next);
+      redrawCards();
+    });
+    return chip;
+  }
+
+  /**
+   * A buyer you have met, on the goals card: face, name, tier and hearts,
+   * how far to the next tier, what they say, and their favourite.
+   */
+  function buyerCard(id: BuyerId): HTMLElement {
+    const buyer = buyerOf(id);
+    const points = world.turn.rapport[id] ?? 0;
+    const row = element('div', 'lab2-recipe lab2-buyer-card');
+    row.dataset['testid'] = `lab2-buyer-card-${id}`;
+    row.dataset['rapport'] = String(points);
+    if (buyer !== undefined) {
+      const face = element('img', 'lab2-buyer-portrait');
+      face.alt = '';
+      face.addEventListener('error', () => face.remove());
+      face.src = artUrl(buyer.portrait);
+      row.append(face);
+    }
+    const text = element('div', 'lab2-recipe-text');
+    text.append(
+      element(
+        'span',
+        'lab2-recipe-name',
+        `${buyer?.name ?? id} · ${tierName(points)} ${heartsText(points)}`,
+      ),
+      element('span', 'lab2-contract-due', nextTierText(points)),
+      element(
+        'span',
+        'lab2-buyer-says',
+        buyer === undefined ? '' : `“${buyerSays(buyer, points)}”`,
+      ),
+      element(
+        'span',
+        'lab2-contract-due',
+        buyer === undefined
+          ? ''
+          : `Favourite: ${itemName(buyer.favourite)} (+${FRONTIER_RAPPORT.favouriteBonusPercent}% ♥)`,
+      ),
+    );
+    row.append(text);
+    return row;
+  }
+
+  /** Draw the open card again, keeping where its list was scrolled to. */
+  function redrawCards(): void {
+    const list = bookCard.querySelector('.lab2-book-list');
+    const top = list?.scrollTop ?? 0;
+    showTray();
+    const again = bookCard.querySelector('.lab2-book-list');
+    if (again !== null) again.scrollTop = top;
+  }
+
+  /**
+   * A contract's buyer: their face, name and hearts, and the rapport this
+   * delivery would earn (plan step 3).
+   */
+  function buyerLine(id: BuyerId, gain: number, key: string): HTMLElement {
+    const buyer = buyerOf(id);
+    const points = world.turn.rapport[id] ?? 0;
+    const line = element('span', 'lab2-buyer-line');
+    line.dataset['testid'] = `lab2-buyer-${key}`;
+    line.dataset['buyer'] = id;
+    if (buyer !== undefined) {
+      const face = element('img', 'lab2-buyer-face');
+      face.alt = '';
+      face.addEventListener('error', () => face.remove());
+      face.src = artUrl(buyer.portrait);
+      line.append(face);
+    }
+    line.append(
+      element('span', 'lab2-buyer-name', buyer?.name ?? id),
+      element('span', 'lab2-buyer-hearts', heartsText(points)),
+      element('span', 'lab2-buyer-gain', `+${gain} ♥`),
+    );
+    return line;
+  }
+
+  /**
    * A contract: its name, tier and pay, what it asks for (have/need), and
    * its buttons: for one on the board, Fill when the store holds everything
    * it asks for (owner, on the hazards build: "Should be able to immediately
@@ -4772,27 +4897,34 @@ export function mountCampLab(
     const timing = contractTiming(state, contract);
     const due = element('span', `lab2-contract-due lab2-contract-due-${timing.kind}`, timing.text);
     due.dataset['testid'] = `lab2-contract-due-${contract.id}`;
+    // Selling cheap (question 247): the price chosen for this contract, if any.
+    const fill: ContractStep = { kind: 'fillContract', id: contract.id };
+    const canFill = as === 'offer' && contractRefusal(world, fill) === null;
+    const delivers = as !== 'offer' || canFill;
+    const off = delivers ? (cheapOff.get(contract.id) ?? 0) : 0;
+    const pay =
+      as === 'offer' && !canFill
+        ? contractPay(state, contract.id)
+        : Math.round((contractPay(state, contract.id) * (100 - off)) / 100);
     text.append(
-      element(
-        'span',
-        'lab2-recipe-name',
-        `T${contract.tier} · ${contract.name} → ${contractPay(state, contract.id)} 🪙`,
-      ),
+      element('span', 'lab2-recipe-name', `T${contract.tier} · ${contract.name} → ${pay} 🪙`),
+      buyerLine(contract.buyer, contractRapport(state, contract.id, off), contract.id),
       due,
       costRow(contract.asks, `lab2-contract-${contract.id}`),
     );
+    if (delivers) text.append(priceChip(contract.id, off));
     const buttons = element('div', 'lab2-recipe-buttons lab2-market-buttons');
-    const fill: ContractStep = { kind: 'fillContract', id: contract.id };
+    const offAt = off === 0 ? {} : { off };
     const actions: { label: string; action: ContractStep }[] =
       as === 'offer'
-        ? contractRefusal(world, fill) === null
-          ? [{ label: 'Fill', action: fill }]
+        ? canFill
+          ? [{ label: 'Fill', action: { ...fill, ...offAt } }]
           : [{ label: 'Take', action: { kind: 'takeContract', id: contract.id } }]
         : as === 'marketHeld'
-          ? [{ label: 'Deliver', action: { kind: 'deliver', id: contract.id } }]
+          ? [{ label: 'Deliver', action: { kind: 'deliver', id: contract.id, ...offAt } }]
           : [
               { label: 'Drop', action: { kind: 'dropContract', id: contract.id } },
-              { label: 'Deliver', action: { kind: 'deliver', id: contract.id } },
+              { label: 'Deliver', action: { kind: 'deliver', id: contract.id, ...offAt } },
             ];
     for (const { label, action } of actions) {
       const b = button(label === 'Drop' ? 'lab2-recipe-pin' : 'lab2-recipe-make', label);
@@ -4811,6 +4943,8 @@ export function mountCampLab(
    */
   function emergencyRow(emergency: FrontierEmergency): HTMLElement {
     const def = FRONTIER_CONTRACTS.find((c) => c.id === emergency.contract);
+    const key = `urgent-${emergency.contract}`;
+    const off = cheapOff.get(key) ?? 0;
     const row = element('div', 'lab2-recipe lab2-emergency');
     row.dataset['testid'] = `lab2-emergency-${emergency.contract}`;
     const text = element('div', 'lab2-recipe-text');
@@ -4820,7 +4954,7 @@ export function mountCampLab(
       element(
         'span',
         'lab2-recipe-name',
-        `🚨 ${buyer}: ${def?.name ?? emergency.contract} → ${emergencyPay(emergency.contract)} 🪙`,
+        `🚨 ${buyer}: ${def?.name ?? emergency.contract} → ${emergencyPay(emergency.contract, off)} 🪙`,
       ),
       element(
         'span',
@@ -4829,19 +4963,29 @@ export function mountCampLab(
           ? 'Due today'
           : `Due in ${left} ${left === 1 ? 'shift' : 'shifts'} (shift ${emergency.due})`,
       ),
+      buyerLine(
+        emergency.buyer,
+        emergencyRapport(emergency.contract, off),
+        `urgent-${emergency.contract}`,
+      ),
       costRow(def?.asks ?? [], `lab2-emergency-${emergency.contract}`),
+      priceChip(key, off),
     );
     const buttons = element('div', 'lab2-recipe-buttons lab2-market-buttons');
-    const action: ContractStep = { kind: 'deliverEmergency', id: emergency.contract };
+    const action: ContractStep =
+      off === 0
+        ? { kind: 'deliverEmergency', id: emergency.contract }
+        : { kind: 'deliverEmergency', id: emergency.contract, off };
     const b = button('lab2-recipe-make', 'Deliver');
     b.dataset['testid'] = `lab2-emergency-deliver-${emergency.contract}`;
     b.disabled = contractRefusal(world, action) !== null;
     b.addEventListener('click', () => {
-      const paid = emergencyPay(emergency.contract);
+      const paid = emergencyPay(emergency.contract, off);
+      const gained = emergencyRapport(emergency.contract, off);
       const next = contractCamp(world, action);
       if (next === world) return;
       remember(action);
-      bookNote.textContent = `Delivered to ${buyer}, just in time: ${paid} coins.`;
+      bookNote.textContent = `Delivered to ${buyer}, just in time: ${paid} coins. +${gained} ♥.`;
       setWorld(next);
     });
     buttons.append(b);
@@ -4851,14 +4995,18 @@ export function mountCampLab(
 
   /** Take, deliver or drop a contract from the market's card, for 1 tap. */
   function contractInMarket(action: ContractStep, contract: FrontierContractDef): void {
-    const paid = contractPay(toFrontier(world), contract.id); // with today's tip or cut, if it is held
+    // With today's tip or cut, if it is held, and less if sold cheap.
+    const off = 'off' in action ? (action.off ?? 0) : 0;
+    const paid = Math.round((contractPay(toFrontier(world), contract.id) * (100 - off)) / 100);
+    const gained = contractRapport(toFrontier(world), contract.id, off);
+    const buyer = buyerOf(contract.buyer)?.name ?? 'the buyer';
     const next = contractCamp(world, action);
     if (next === world) return; // the button is off whenever this would happen
     remember(action);
     const notes = {
       takeContract: `Taken: ${contract.name}. Deliver it from 🎯 once you hold everything: early pays a tip, late pays less.`,
-      fillContract: `Filled: ${contract.name}, for ${paid} coins.`,
-      deliver: `Delivered: ${contract.name}, for ${paid} coins.`,
+      fillContract: `Filled: ${contract.name}, for ${paid} coins. +${gained} ♥ with ${buyer}.`,
+      deliver: `Delivered: ${contract.name}, for ${paid} coins. +${gained} ♥ with ${buyer}.`,
       deliverEmergency: `Delivered: ${contract.name}, for ${paid} coins.`,
       dropContract: `Dropped: ${contract.name}.`,
     };

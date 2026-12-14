@@ -15,6 +15,7 @@ import { dirname } from 'node:path';
 
 import { BLOCKS, ITEMS, blockDefByCode } from '../../src/data';
 import { FRONTIER_BUYERS } from '../../src/data/buyers';
+import { nextTierText, tierName } from '../../src/app/lab/buyerText';
 import type { BlockId, ItemId, ItemStack } from '../../src/data';
 import {
   FRONTIER_CONTRACTS,
@@ -90,6 +91,7 @@ import {
   minersHeld,
   emergencyPay,
   emergencyRefusal,
+  contractRapport,
 } from '../../src/engine';
 import type {
   FrontierAction,
@@ -1005,6 +1007,11 @@ function trendLines(state: FrontierState): string[] {
   );
 }
 
+/** A buyer's name: "The Builder". */
+function buyerName(id: string): string {
+  return FRONTIER_BUYERS.find((b) => b.id === id)?.name ?? id;
+}
+
 /** The phase, its goal, the contract held, and contracts done. */
 function goalLines(state: FrontierState): string[] {
   const phase = runPhase(state);
@@ -1015,7 +1022,7 @@ function goalLines(state: FrontierState): string[] {
   for (const c of held) {
     const ready = deliverRefusal(state, c.id) === null ? ` READY: "deliver ${c.id}".` : '';
     lines.push(
-      `  Contract ${c.id}: ${c.name} (tier ${c.tier}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins today (${contractTiming(state, c).text}).${ready} "drop ${c.id}" gives it up.`,
+      `  Contract ${c.id}: ${c.name} (tier ${c.tier}, ${buyerName(c.buyer)}, +${contractRapport(state, c.id)} rapport): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins today (${contractTiming(state, c).text}).${ready} "drop ${c.id}" gives it up.`,
     );
   }
   for (const e of state.emergencies) {
@@ -1025,6 +1032,12 @@ function goalLines(state: FrontierState): string[] {
       emergencyRefusal(state, e.contract) === null ? ` READY: "urgent ${e.contract}".` : '';
     lines.push(
       `  URGENT ${e.contract}: ${FRONTIER_BUYERS.find((b) => b.id === e.buyer)?.name ?? 'A buyer'} needs ${stacksText(def.asks)} by shift ${e.due} for ${emergencyPay(e.contract)} coins.${ready}`,
+    );
+  }
+  const met = FRONTIER_BUYERS.filter((b) => state.rapport[b.id] > 0);
+  if (met.length > 0) {
+    lines.push(
+      `Buyers: ${met.map((b) => `${b.name} ${tierName(state.rapport[b.id])} (${nextTierText(state.rapport[b.id])})`).join('; ')}.`,
     );
   }
   const done = state.contractsDone;
@@ -1053,7 +1066,7 @@ function marketLines(state: FrontierState): string[] {
     ...trendLines(state),
     ...contractBoard(state).map(
       (c) =>
-        `  Contract "${fillRefusal(state, c.id) === null ? 'fill' : 'take'} ${c.id}" (tier ${c.tier}, ${c.name}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins.`,
+        `  Contract "${fillRefusal(state, c.id) === null ? 'fill' : 'take'} ${c.id}" (tier ${c.tier}, ${c.name}, ${buyerName(c.buyer)}): ${stacksText(c.asks)} for ${contractPay(state, c.id)} coins.`,
     ),
   ];
 }

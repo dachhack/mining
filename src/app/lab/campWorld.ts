@@ -876,9 +876,9 @@ export function contractRefusal(
   world: CampWorld,
   action:
     | { kind: 'takeContract'; id: string }
-    | { kind: 'fillContract'; id: string }
-    | { kind: 'deliver'; id: string }
-    | { kind: 'deliverEmergency'; id: string }
+    | { kind: 'fillContract'; id: string; off?: number }
+    | { kind: 'deliver'; id: string; off?: number }
+    | { kind: 'deliverEmergency'; id: string; off?: number }
     | { kind: 'dropContract'; id: string },
 ): string | null {
   // Delivering and dropping cost no tap (owner, after the 0.20.0 build: "Free,
@@ -891,10 +891,12 @@ export function contractRefusal(
   if (turn !== null && !(free && turn === 'noTaps')) return turn;
   const state = toFrontier(world);
   if (action.kind === 'takeContract') return engineTakeRefusal(state, action.id);
-  if (action.kind === 'fillContract') return engineFillRefusal(state, action.id);
-  if (action.kind === 'deliverEmergency') return emergencyRefusal(state, action.id);
+  if (action.kind === 'fillContract') return engineFillRefusal(state, action.id, action.off ?? 0);
+  if (action.kind === 'deliverEmergency') {
+    return emergencyRefusal(state, action.id, action.off ?? 0);
+  }
   return action.kind === 'deliver'
-    ? engineDeliverRefusal(state, action.id)
+    ? engineDeliverRefusal(state, action.id, action.off ?? 0)
     : engineDropRefusal(state, action.id);
 }
 
@@ -903,9 +905,9 @@ export function contractCamp(
   world: CampWorld,
   action:
     | { kind: 'takeContract'; id: string }
-    | { kind: 'fillContract'; id: string }
-    | { kind: 'deliver'; id: string }
-    | { kind: 'deliverEmergency'; id: string }
+    | { kind: 'fillContract'; id: string; off?: number }
+    | { kind: 'deliver'; id: string; off?: number }
+    | { kind: 'deliverEmergency'; id: string; off?: number }
     | { kind: 'dropContract'; id: string },
 ): CampWorld {
   return act(world, action).world;
@@ -1338,9 +1340,9 @@ export type CampStep =
   | { kind: 'closeMarket' }
   // Take, deliver or drop a contract (progression PR 5).
   | { kind: 'takeContract'; id: string }
-  | { kind: 'fillContract'; id: string }
-  | { kind: 'deliver'; id: string }
-  | { kind: 'deliverEmergency'; id: string }
+  | { kind: 'fillContract'; id: string; off?: number }
+  | { kind: 'deliver'; id: string; off?: number }
+  | { kind: 'deliverEmergency'; id: string; off?: number }
   | { kind: 'dropContract'; id: string }
   // A pen at a camp, and an animal into it or out of it (progression PR 4).
   | { kind: 'buildPen'; id: number }

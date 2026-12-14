@@ -167,10 +167,15 @@ export const FRONTIER_RAPPORT = {
   /** Stranger first. A tier once reached is never lost (its `needs` is a floor). */
   tiers: [
     { name: 'Stranger', needs: 0 },
-    { name: 'Regular', needs: 100 },
-    { name: 'Trusted', needs: 300 },
-    { name: 'Partner', needs: 700 },
-    { name: 'Confidant', needs: 1200 },
+    // Set for one 100-shift run (plan step 3): the careful simulated player,
+    // which spreads its deliveries over every buyer and never sells cheap,
+    // reached 30 to 50 with its best buyer by shift 20, 40 to 110 by shift 45,
+    // and 125 to 250 by shift 100 (seeds 1 to 6). A player who favours one
+    // buyer and sells cheap goes about twice as fast.
+    { name: 'Regular', needs: 30 },
+    { name: 'Trusted', needs: 80 },
+    { name: 'Partner', needs: 150 },
+    { name: 'Confidant', needs: 250 },
   ] as RapportTierDef[],
   /** Rapport for delivering a contract, by its tier (size): [tier 1, tier 2, tier 3]. */
   perContract: [10, 25, 40],
