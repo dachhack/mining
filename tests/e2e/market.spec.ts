@@ -67,17 +67,21 @@ test('trade for no taps, then close the market to start the day; it does not ope
   await openGame(page, worldOn(10, { wood: wood.count * 20 }, true));
   // A run saved with its market open opens it again.
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
-  await expect(page.getByTestId('lab2-buy-one-animal')).toBeDisabled();
-  // The market's picture (the owner's, public/art/scenes) heads its lists.
+  // The market's picture (the owner's, public/art/scenes) heads its contracts
+  // tab, which it opens on.
   const art = page.getByTestId('lab2-market-art');
   await expect(art).toBeVisible();
   await expect
     .poll(() => art.evaluate((el) => (el as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
+  await page.getByTestId('lab2-market-tab-buy').click();
+  await expect(page.getByTestId('lab2-buy-one-animal')).toBeDisabled();
+  await page.getByTestId('lab2-market-tab-sell').click();
   await page.getByTestId('lab2-sell-all-wood').click();
   await expect(page.getByTestId('lab2-book-note')).toHaveText(
     `Sold ${wood.count * 20} wood for ${wood.coins * 20} coins.`,
   );
+  await page.getByTestId('lab2-market-tab-buy').click();
   await page.getByTestId('lab2-buy-one-animal').click();
   await expect(page.getByTestId('lab-coins')).toHaveAttribute(
     'data-count',
@@ -139,6 +143,7 @@ test('the market shows what you own of each thing to buy, and an info chip says 
   // does ... Maybe do it in an info chip to save space."
   await openGame(page, worldOn(10, { coin: 100, pump: 1 }, true));
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
+  await page.getByTestId('lab2-market-tab-buy').click();
   await expect(page.getByTestId('lab2-buy-have-pump')).toContainText('Own 1');
   await expect(page.getByTestId('lab2-buy-have-pump')).toContainText('100 coins');
   // Closed until tapped; a tap opens one line on what it does, another closes it.
@@ -156,6 +161,7 @@ test('a lot not on sale yet is not shown', async ({ page }) => {
   // after the first tier-1 contract; the drill with a level-3 camp. Apples
   // and wood are on sale from the start (owner, after the 0.17.0 build).
   await openGame(page, worldOn(10, { coin: 100 }, true));
+  await page.getByTestId('lab2-market-tab-buy').click();
   await expect(page.getByTestId('lab2-buy-one-apple')).toBeEnabled();
   await expect(page.getByTestId('lab2-buy-one-pump')).toBeVisible();
   await expect(page.getByTestId('lab2-buy-campKit')).toHaveCount(0);
@@ -169,11 +175,13 @@ test('an item you have and would gain nothing from buying again is not on sale',
   // remove that item from the market." A pump still helps (one a flood).
   await openGame(page, worldOn(10, { coin: 100, axe: 1, pump: 1 }, true));
   await expect(page.getByTestId('lab2-book-card')).toBeVisible();
+  await page.getByTestId('lab2-market-tab-buy').click();
   await expect(page.getByTestId('lab2-buy-have-pump')).toContainText('Own 1');
   await expect(page.getByTestId('lab2-buy-have-axe')).toHaveCount(0);
   await expect(page.getByTestId('lab2-buy-one-axe')).toHaveCount(0);
   // Without one, the axe is on sale.
   await openGame(page, worldOn(10, { coin: 100 }, true));
+  await page.getByTestId('lab2-market-tab-buy').click();
   await expect(page.getByTestId('lab2-buy-one-axe')).toBeVisible();
 });
 
@@ -185,6 +193,7 @@ test('a miner hired at the market adds its taps to the day at once, and the note
   await openGame(page, worldOn(10, { coin: 250 }, true));
   const hud = page.getByTestId('lab2-hud');
   await expect(hud).toHaveAttribute('data-taps', String(FRONTIER_SHIFT.taps));
+  await page.getByTestId('lab2-market-tab-buy').click();
   await page.getByTestId('lab2-buy-one-miner').click();
   const first = FRONTIER_MINERS.levels[0];
   await expect(hud).toHaveAttribute('data-taps', String(first?.taps ?? 0));
@@ -223,15 +232,45 @@ test('price trends: on a market day the market says what is in demand, and it se
   );
   // Coal sells for double.
   const doubled = coal.coins * FRONTIER_TRENDS.upSellTimes;
+  await page.getByTestId('lab2-market-tab-sell').click();
   await expect(page.getByTestId('lab2-sell-coal')).toContainText(`→ ${doubled} 🪙 📈`);
   await page.getByTestId('lab2-sell-one-coal').click();
   await expect(page.getByTestId('lab-coins')).toHaveAttribute('data-count', String(50 + doubled));
   // Wood is in demand: it can be bought, at the higher price.
   const dearer = wood.coins * FRONTIER_TRENDS.upBuyTimes;
+  await page.getByTestId('lab2-market-tab-buy').click();
   await expect(page.getByTestId('lab2-buy-wood')).toContainText(`${dearer} 🪙 →`);
   await page.getByTestId('lab2-buy-one-wood').click();
   await expect(page.getByTestId('lab-coins')).toHaveAttribute(
     'data-count',
     String(50 + doubled - dearer),
   );
+});
+
+test('the market is three tabs: contracts, sell and buy, each with its count', async ({ page }) => {
+  // Owner, after the smaller-APK build: "Lets make the market three separate
+  // menus (contacts, buy, sell) so they don't crowd the screen."
+  await openGame(page, worldOn(10, { wood: 40, coal: 6, coin: 100 }, true));
+  await expect(page.getByTestId('lab2-book-card')).toBeVisible();
+  // It opens on the contracts: no lots to trade there.
+  await expect(page.getByTestId('lab2-market-tab-contracts')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId('lab2-market-list')).toContainText('Contract board');
+  await expect(page.getByTestId('lab2-sell-wood')).toHaveCount(0);
+  await expect(page.getByTestId('lab2-buy-apple')).toHaveCount(0);
+  // Sell: only the goods in the store, two here; no contracts.
+  await expect(page.getByTestId('lab2-market-tab-sell')).toHaveText('📦 Sell 2');
+  await page.getByTestId('lab2-market-tab-sell').click();
+  await expect(page.getByTestId('lab2-sell-wood')).toBeVisible();
+  await expect(page.getByTestId('lab2-sell-coal')).toBeVisible();
+  await expect(page.getByTestId('lab2-market-list')).not.toContainText('Contract board');
+  await expect(page.getByTestId('lab2-market-art')).toHaveCount(0);
+  // Buy: the lots on sale.
+  await page.getByTestId('lab2-market-tab-buy').click();
+  await expect(page.getByTestId('lab2-market-tab-buy')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('lab2-buy-apple')).toBeVisible();
+  await expect(page.getByTestId('lab2-sell-wood')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/market-tabs-buy.png' });
 });

@@ -4396,9 +4396,17 @@ export function mountCampLab(
   }
 
   /**
-   * The market's card (progression PR 1): what it buys and sells, a lot at
-   * a time, with Sell / Sell all / Buy buttons, each 1 tap. On other days it
-   * shows the prices and when it opens, with the buttons off.
+   * Which of the market card's three tabs is open (owner, after the
+   * smaller-APK build: "Lets make the market three separate menus
+   * (contacts, buy, sell) so they don't crowd the screen"). Kept while the
+   * app is open, so the market opens where it was left.
+   */
+  let marketTab: 'contracts' | 'buy' | 'sell' = 'contracts';
+
+  /**
+   * The market's card (progression PR 1): three tabs. Contracts holds the
+   * urgent orders, your contracts, the board and the word at the market;
+   * Sell and Buy the lots, a lot at a time. Trading takes no taps.
    */
   function showMarketCard(): void {
     const head = element('div', 'lab2-panel-head');
@@ -4412,68 +4420,98 @@ export function mountCampLab(
     const when = element(
       'p',
       'lab2-market-when',
-      'Market day: trade before the day starts (no taps). Close it (×) to begin the day; it opens again only after a later night.',
+      'Market day: trade before the day starts (no taps). Close it (×) to begin the day.',
     );
     when.dataset['testid'] = 'lab2-market-when';
     const list = element('div', 'lab2-book-list');
     list.dataset['testid'] = 'lab2-market-list';
-    // The market's picture (art.ts), over its lists; gone if it cannot load.
-    const scene = element('img', 'lab2-market-art');
-    scene.dataset['testid'] = 'lab2-market-art';
-    scene.alt = '';
-    scene.addEventListener('error', () => scene.remove());
-    scene.src = artUrl('scenes/market.webp');
-    list.append(scene);
+    list.dataset['tab'] = marketTab;
     const section = (title: string): void => {
       list.append(element('span', 'lab2-market-section', title));
     };
-    // The contract board (progression PR 5): taken only here, at the market.
+    const empty = (text: string): void => {
+      list.append(element('p', 'lab2-market-when', text));
+    };
     const state = toFrontier(world);
+    // What each tab holds, worked out first so the tabs can show their counts.
+    // The contract board (progression PR 5): taken only here, at the market.
     // Those held are not offered again; up to the best camp's level are held at once.
     const held = state.contracts.map((c) => c.id);
     const board = contractBoard(state).filter((c) => !held.includes(c.id));
-    // Emergency needs can be delivered here too (emergencies.ts).
-    if (state.emergencies.length > 0) {
-      section('Urgent');
-      for (const emergency of state.emergencies) list.append(emergencyRow(emergency));
-    }
-    // Contracts held can be delivered here too (owner, on the hazards build).
     const heldDefs = heldContracts(state);
-    if (heldDefs.length > 0) {
-      section('Your contracts');
-      for (const contract of heldDefs) list.append(contractRow(contract, 'marketHeld'));
+    // Sell: only what the store holds. Today's lot, with its price trend.
+    const sells = FRONTIER_MARKET.sellPrices
+      .map((base) => lotNow(state, 'sell', base.item) ?? base)
+      .filter((lot) => (world.lab.counts.get(lot.item) ?? 0) > 0);
+    // Buy: an item a second of which adds nothing is left out once one is
+    // held (owner), and so is a lot not open yet (owner, after the
+    // helmet-icon build: "If an item is not unlocked in the market for
+    // whatever reason, just don't show it"). Today's lot, with its price trend.
+    const buys = FRONTIER_MARKET.buyPrices
+      .map((base) => lotNow(state, 'buy', base.item) ?? base)
+      .filter((lot) => !ownsUseful(state, lot.item) && lotIsOpen(state, lot));
+    const contractCount = state.emergencies.length + heldDefs.length + board.length;
+    const tabs = element('div', 'lab2-market-tabs');
+    tabs.setAttribute('role', 'tablist');
+    const tabDefs: { id: typeof marketTab; label: string; count: number }[] = [
+      { id: 'contracts', label: '📜 Contracts', count: contractCount },
+      { id: 'sell', label: '📦 Sell', count: sells.length },
+      { id: 'buy', label: '🛒 Buy', count: buys.length },
+    ];
+    for (const tab of tabDefs) {
+      const b = button('lab2-market-tab', `${tab.label} ${tab.count}`);
+      b.dataset['testid'] = `lab2-market-tab-${tab.id}`;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(tab.id === marketTab));
+      if (tab.id === marketTab) b.classList.add('lab2-market-tab-on');
+      b.addEventListener('click', () => {
+        if (marketTab === tab.id) return;
+        marketTab = tab.id;
+        bookNote.textContent = '';
+        showMarketCard();
+      });
+      tabs.append(b);
     }
-    if (board.length > 0) {
-      section(`Contract board · you hold ${held.length} of ${contractLimit(state)}`);
-      for (const offer of board) list.append(contractRow(offer, 'offer'));
-    }
-    // The word at the market: what is in demand, and what is not (trends).
-    const trends = trendsNow(state);
-    if (trends.length > 0) {
-      section('Word at the market');
-      for (const trend of trends) {
-        const line = element('p', 'lab2-market-when', trendLine(trend));
-        line.dataset['testid'] = `lab2-trend-${trend.item}`;
-        list.append(line);
+    if (marketTab === 'contracts') {
+      // The market's picture (art.ts), over the contracts; gone if it cannot load.
+      const scene = element('img', 'lab2-market-art');
+      scene.dataset['testid'] = 'lab2-market-art';
+      scene.alt = '';
+      scene.addEventListener('error', () => scene.remove());
+      scene.src = artUrl('scenes/market.webp');
+      list.append(scene);
+      // The word at the market: what is in demand, and what is not (trends).
+      const trends = trendsNow(state);
+      if (trends.length > 0) {
+        section('Word at the market');
+        for (const trend of trends) {
+          const line = element('p', 'lab2-market-when', trendLine(trend));
+          line.dataset['testid'] = `lab2-trend-${trend.item}`;
+          list.append(line);
+        }
       }
-    }
-    section('Sell');
-    for (const base of FRONTIER_MARKET.sellPrices) {
-      // Today's lot, with its price trend.
-      const lot = lotNow(state, 'sell', base.item) ?? base;
-      if ((world.lab.counts.get(lot.item) ?? 0) > 0) list.append(marketRow('sell', lot));
-    }
-    section('Buy');
-    // An item a second of which adds nothing is left out once one is held
-    // (owner), and so is a lot not open yet (owner, after the helmet-icon
-    // build: "If an item is not unlocked in the market for whatever reason,
-    // just don't show it"). Today's lot, with its price trend.
-    for (const base of FRONTIER_MARKET.buyPrices) {
-      const lot = lotNow(state, 'buy', base.item) ?? base;
-      if (!ownsUseful(state, lot.item) && lotIsOpen(state, lot)) list.append(marketRow('buy', lot));
+      // Emergency needs can be delivered here too (emergencies.ts).
+      if (state.emergencies.length > 0) {
+        section('Urgent');
+        for (const emergency of state.emergencies) list.append(emergencyRow(emergency));
+      }
+      // Contracts held can be delivered here too (owner, on the hazards build).
+      if (heldDefs.length > 0) {
+        section('Your contracts');
+        for (const contract of heldDefs) list.append(contractRow(contract, 'marketHeld'));
+      }
+      section(`Contract board · you hold ${held.length} of ${contractLimit(state)}`);
+      if (board.length === 0) empty('No contracts on the board today.');
+      for (const offer of board) list.append(contractRow(offer, 'offer'));
+    } else if (marketTab === 'sell') {
+      if (sells.length === 0) empty('Nothing to sell yet: mine or gather goods first.');
+      for (const lot of sells) list.append(marketRow('sell', lot));
+    } else {
+      if (buys.length === 0) empty('Nothing for sale today.');
+      for (const lot of buys) list.append(marketRow('buy', lot));
     }
     const inner = element('div', 'lab2-book-inner');
-    inner.append(head, when, bookNote, list);
+    inner.append(head, when, tabs, bookNote, list);
     bookCard.replaceChildren(inner);
   }
 

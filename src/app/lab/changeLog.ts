@@ -28,6 +28,7 @@ export const CHANGE_LOG: ChangeLogEntry[] = [
       'Urgent orders: after a raid, a fire or a dragon, or now and then, a buyer pays double within 3 shifts.',
       'Each contract shows its buyer, their hearts, and the rapport it earns. 🎯 lists the buyers you know.',
       "Tap a contract's price chip to sell it 25% or 50% cheaper for more rapport.",
+      'The market is three tabs, Contracts, Sell and Buy, so it no longer crowds the screen.',
       'Rapport lasts for the run: Regular at 30, Trusted 80, Partner 150, Confidant 250.',
     ],
   },
