@@ -8,7 +8,7 @@ Open the repository's GitHub Pages address: on GitHub, go to the repository's **
 
 ## As an Android app
 
-The app is a "debug" build: Android installs it like any app, but it is not from the Play Store, so the phone asks you to allow it once.
+The app is a shrunk "release" build signed with a public preview key (below): Android installs it like any app, but it is not from the Play Store, so the phone asks you to allow it once. (Until December 2026 it was a debug build; the release build strips the library code the app never uses, and installs over a debug preview, since both are signed with the same key.)
 
 ### Download it
 
@@ -63,11 +63,14 @@ There is no miner. You look down on the whole surface and tap squares (design do
 
 The launcher icon, the splash screens and the browser icons are made from
 `art-source/app-icon.jpg` by `python3 tools/make_app_icon.py` (needs Pillow).
-It writes the PNGs in `android/app/src/main/res/mipmap-*/` and `drawable*/`,
-the adaptive icon's background colour, and `public/favicon.png` and
-`public/apple-touch-icon.png`. Android 12 and later draw their own splash from
-the launcher icon on the colour in `values/splash_background.xml`, the page
-background `#14110f`; the `splash.png` files are for Android 11 and older.
+It writes the PNGs in `android/app/src/main/res/mipmap-*/`,
+`drawable-nodpi/splash_icon.webp`, the adaptive icon's background colour, and
+`public/favicon.png` and `public/apple-touch-icon.png`. Android 12 and later
+draw their own splash from the launcher icon on the colour in
+`values/splash_background.xml`, the page background `#14110f`. Android 11 and
+older show `drawable/splash.xml`: the splash icon, 144dp across, in the middle
+of that colour (one small picture instead of a full-screen one for each screen
+size and orientation).
 The icon is the miner's helmet, option 8 of the 16 ideas in
 `art-source/app-icon-options.jpg` (the first icon, a mine cart of crystals,
 could not be made out at phone size). To change it, replace the source picture

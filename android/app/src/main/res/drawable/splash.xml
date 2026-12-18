@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash on Android 11 and older: the app icon (drawable-nodpi/
+     splash_icon.webp, from tools/make_app_icon.py) in the middle of the
+     game's dark background. One small picture for every screen and both
+     orientations, instead of a full-screen picture for each. Keep the size
+     the same as SPLASH_ICON_DP in tools/make_app_icon.py. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="144dp"
+        android:height="144dp"
+        android:gravity="center"
+        android:drawable="@drawable/splash_icon" />
+</layer-list>

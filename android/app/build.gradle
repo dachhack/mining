@@ -34,9 +34,17 @@ android {
         debug {
             signingConfig signingConfigs.debug
         }
+        // The phone preview is built as a release (owner, on the 9.9 MB APK: "Why
+        // is the APK so big?"): R8 strips the library code the app never calls
+        // and shrinkResources the Android pictures nothing uses. It is signed
+        // with the same public preview key as the debug build, so it installs
+        // over an earlier preview and keeps the saved run. Capacitor's own
+        // library ships the keep rules its bridge needs.
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
