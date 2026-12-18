@@ -67,12 +67,14 @@ jobs:
           cache: gradle
       # Gradle is Android's build tool; gradlew is its launcher, committed in
       # android/. It downloads the Gradle version the project names, then
-      # builds the debug APK. The runner image already has the Android SDK.
-      - name: Build the debug APK
+      # builds the APK. The runner image already has the Android SDK. A
+      # release build, shrunk, signed with the public preview key (see
+      # android/app/build.gradle), so it installs over the last preview.
+      - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk mining-game-preview.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk mining-game-preview.apk
       - uses: actions/upload-artifact@v7
         with:
           name: mining-game-preview-apk

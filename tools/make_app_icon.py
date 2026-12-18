@@ -17,9 +17,12 @@ It makes:
     launcher masks a 108dp layer down to its own shape (circle, squircle...)
     and shows at most the middle 72dp, so the art is drawn smaller in the
     middle of a layer of its own background colour.
-  - splash.png (drawable*/): the rounded icon in the middle of the game's own
-    dark background, for Android 11 and older. Android 12 and later draw
-    their own splash from the launcher icon and the colour in styles.xml.
+  - splash_icon.webp (drawable-nodpi/): the rounded icon, for the splash on
+    Android 11 and older. drawable/splash.xml (written by hand) draws it,
+    SPLASH_ICON_DP across, in the middle of the game's own dark background
+    (values/splash_background.xml), so one small picture serves every screen
+    size and both orientations. Android 12 and later draw their own splash
+    from the launcher icon and that same colour (styles.xml).
   - public/favicon.png and public/apple-touch-icon.png: the browser tab and
     a phone's home-screen bookmark.
 """
@@ -43,22 +46,11 @@ ROUND_ART_SHARE = 0.88
 # round mask.
 ADAPTIVE_ART_DP = 66
 
-# The page background in index.html, so the splash fades into the game
-# without a flash of another colour.
-SPLASH_BACKGROUND = (0x14, 0x11, 0x0F)
-
-# The icon's width on the splash, as a share of the screen's shorter side.
-SPLASH_ICON_SHARE = 0.4
-
-# Splash sizes (width, height) for portrait; landscape swaps them. These are
-# the sizes the Capacitor template used.
-SPLASH_PORTRAIT = {
-    "mdpi": (320, 480),
-    "hdpi": (480, 800),
-    "xhdpi": (720, 1280),
-    "xxhdpi": (960, 1600),
-    "xxxhdpi": (1280, 1920),
-}
+# The splash icon's width in dp (drawable/splash.xml draws it this size; keep
+# them the same): about 40% of a phone's shorter side. Saved at xxxhdpi
+# (4 pixels a dp), so it is sharp on every screen.
+SPLASH_ICON_DP = 144
+SPLASH_ICON_PX = SPLASH_ICON_DP * 4
 
 # Legacy icons are 48dp; adaptive layers are 108dp.
 DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
@@ -109,17 +101,9 @@ def main() -> None:
             folder / "ic_launcher_foreground.png", optimize=True
         )
 
-    def splash(width: int, height: int) -> Image.Image:
-        screen = Image.new("RGB", (width, height), SPLASH_BACKGROUND)
-        side = round(min(width, height) * SPLASH_ICON_SHARE)
-        icon = rounded.resize((side, side), Image.LANCZOS)
-        screen.paste(icon, ((width - side) // 2, (height - side) // 2), icon)
-        return screen
-
-    for name, (w, h) in SPLASH_PORTRAIT.items():
-        splash(w, h).save(RES / f"drawable-port-{name}" / "splash.png", optimize=True)
-        splash(h, w).save(RES / f"drawable-land-{name}" / "splash.png", optimize=True)
-    splash(480, 320).save(RES / "drawable" / "splash.png", optimize=True)
+    splash_icon = rounded.resize((SPLASH_ICON_PX, SPLASH_ICON_PX), Image.LANCZOS)
+    (RES / "drawable-nodpi").mkdir(exist_ok=True)
+    splash_icon.save(RES / "drawable-nodpi" / "splash_icon.webp", quality=88, method=6)
 
     # Browser icons: a tab icon with rounded corners, and a square one for
     # iOS, which rounds the corners itself and shows transparency as black.
